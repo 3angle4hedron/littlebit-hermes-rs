@@ -9,13 +9,13 @@
 set -euo pipefail
 
 ROOT="${LITTLEBIT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-DEST="$ROOT/models/qwen3-0.6b-base"
+DEST="${LITTLEBIT_MODEL_DIR:-$ROOT/models/qwen3-0.6b-base}"
 
 case "${1:-}" in
   --f16)
     FILE="Qwen3-0.6B-BF16.gguf"
-    SHA=""
-    SIZE_NOTE="~1.5 GiB"
+    SHA="f9c9f1d3c1e21755b82d4e165f88dbbbd4355646d632fb5d6cef7c66ed4ee04e"
+    SIZE_NOTE="1.1 GiB"
     OUT_NAME="qwen3-0.6b-base-bf16.gguf"
     ;;
   "")
