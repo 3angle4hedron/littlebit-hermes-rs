@@ -77,6 +77,21 @@ meaningful rather than decorative.
 | `scripts/bench/` | benchmark provenance: extract figures from a session log, reject loops, check the ledger |
 | `scripts/doctor.py`, `abstain_evidence.py`, `fold_wordcount.py` | preflight, red-team probe, README fold measurement |
 
+## Hermes plugin layout
+
+Two plugins, one directory each. There is no second copy of either.
+
+| Source | Installs to | Contains |
+|---|---|---|
+| `hermes-plugin/littlebit-runtime/` | `~/.hermes/plugins/littlebit-runtime/` | runtime tools, the `post_llm_call` hook, skill packs |
+| `hermes-plugin/model-providers/littlebit/` | `~/.hermes/plugins/model-providers/littlebit/` | the `littlebit` OpenAI-compatible provider (`kind: model-provider`) |
+
+Hermes discovers a provider plugin at `plugins/model-providers/<name>/`, which is
+why the provider lives in the plural directory. An early duplicate at
+`hermes-plugin/model-provider-littlebit/` was byte-identical and unreferenced; it now
+sits in `attic/` and `tests/test_plugin_layout.py` fails if a copy reappears.
+`hub/verify_provider.py` probes the installed provider through the Hermes API.
+
 ## Training path
 
 The compressor and trainer turn a HF checkpoint into a small GGUF.

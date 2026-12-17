@@ -228,6 +228,14 @@ stack as measured right now — interpreter, `llama-server` binary, `.gguf` weig
 GPU, free ports, disk — and the exact command that fixes each gap. Run it any
 time with `make doctor`; nothing in it is assumed.
 
+### The Hermes plugin
+
+Two directories, one copy each: `hermes-plugin/littlebit-runtime/` (tools and the
+`post_llm_call` hook) and `hermes-plugin/model-providers/littlebit/` (the
+`littlebit` OpenAI-compatible provider). Install by copying each under
+`~/.hermes/plugins/` at the same relative path; `python3 hub/verify_provider.py`
+then probes the installed provider. Layout table: `docs/ARCHITECTURE.md`.
+
 ### Getting weights and the inference binary
 
 `make start` boots the console with no model at all, so the UI is useful before

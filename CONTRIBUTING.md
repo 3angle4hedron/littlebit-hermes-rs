@@ -6,6 +6,10 @@ Three things, in order: **run it before you change it**, **measure what you clai
 **say plainly what you did not measure**. The second one is enforced by CI; the third is
 enforced by reviewers.
 
+Retired material is moved to `attic/` (gitignored), never deleted outright, so the
+last copy stays on the machine that removed it. `attic/README.md` records what moved
+and why.
+
 ## Environment
 
 Supported today: **Linux x86_64** with `bash`, GNU `make`, and **Python ≥ 3.10**.
