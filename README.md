@@ -13,22 +13,20 @@ A local skill runtime for your agent: a **crystallizer** that turns a cloud work
 
 **The loop.** Run the task once with a cloud model. The crystallizer records the tool calls, scrubs the secrets, parameterizes the client-specific parts, and writes a skill with an explicit tool allowlist. The trainer distills a Qwen3-0.6B into 125 MiB; `llama-server` serves it on `:11435` at 227 tok/s, and the same GGUF runs on a Snapdragon 8 Elite.
 
-**What it won't do.** Three hard gates run before any local skill fires. A skill that was never trained and eval-verified is not attempted — the runtime says so and escalates to your primary model. No confident guess, no invented tool call, no mutation behind a read-only skill.
-
-**The limit, stated plainly.** The gates cover *work*, not trivia. Local Chat answers general questions straight from the 125 MiB model, and a 0.6B model gets facts wrong — ask it what a GGUF is and it may well confabulate. Nothing here verifies knowledge. What is verified is that it will not run a skill it was never trained on, and that it says so when it refuses.
+**What it won't do.** Three hard gates run before any local skill fires. An untrained, unverified skill is never attempted — the runtime says so and escalates to your primary model. No confident guess, no invented tool call, no mutation behind a read-only skill.
 
 ![Mission Control Local Chat: an untrained skill returns ABSTAIN — muscle_memory_untrained](docs/media/local-chat-abstain.png)
 
-*Local Chat, same machine, asked to build a landing page for a skill with 0/5 trained examples: `ABSTAIN — muscle_memory_untrained` in 10 ms, no tokens generated, the skill named, and the model told to escalate instead of guess. Reproduce the three-prompt check with `python3 scripts/abstain_evidence.py`.*
+*Local Chat, asked for an untrained skill: `ABSTAIN — muscle_memory_untrained`, 0 tokens generated.*
 
-Everything here verifies in two minutes on stock Python, no GPU, no network:
+Verify in two minutes: stock Python, no GPU, no network:
 
 - `make test` — **37 tests, 0.32 s**, nothing installed; the console imports only the stdlib.
 - A naked clone serves the console at **HTTP 200**, 62 KB, before any weights exist.
 - `./start.sh --check` names every missing piece and the fix, exiting non-zero.
 - `make model` fetches a GGUF and verifies its SHA-256 against Hugging Face metadata.
 
-Benchmark rows are single-run measurements on the hardware named in each, not vendor numbers. Every published figure traces to a run: [`scripts/bench/README.md`](scripts/bench/README.md) maps each one to its message id, records the two figures we withdrew and why, and `python3 scripts/bench/extract_benchmarks.py` re-extracts the lot. Apache-2.0, with one carve-out in five lines below.
+Benchmarks are single-run on the named hardware, not vendor numbers. Every published figure traces to a run: [`scripts/bench/README.md`](scripts/bench/README.md) maps each one to its message id, records the two figures we withdrew and why, and `python3 scripts/bench/extract_benchmarks.py` re-extracts the lot. Apache-2.0, with one carve-out in five lines below.
 
 > **Core Safety Guarantee — Abstain-First Competence Gate**
 > Small local models fail in business when they hallucinate actions they never learned. Every local reflex passes 3 hard gates before executing:
@@ -37,6 +35,8 @@ Benchmark rows are single-run measurements on the hardware named in each, not ve
 > 3. **Calibrated Confidence Gate:** Token logprobs from `llama-server` must clear `confidence_floor` and pass anti-degeneration checks.
 
 ---
+
+**The limit, stated plainly.** The gates cover *work*, not trivia. Local Chat answers general questions straight from the 125 MiB model, and a 0.6B model gets facts wrong — ask it what a GGUF is and it may well confabulate. Nothing here verifies knowledge. What is verified is that it will not run a skill it was never trained on, and that it says so when it refuses.
 
 ## Why This Exists
 
@@ -244,7 +244,7 @@ Nothing needs to be exported, but each can be:
 
 ![Reflex tab gate tester: ABSTAIN — ESCALATE with the five gate checks](docs/media/refusal.png)
 
-*The same refusal at gate level: all five checks rendered, three failing, `reason=muscle_memory_untrained` at 5 ms.*
+*The same refusal at gate level: all five checks rendered, three failing, `reason=muscle_memory_untrained` at 5 ms. Both captures reproduce with `python3 scripts/abstain_evidence.py` — three prompts, exit non-zero on any `execute`.*
 
 ## Documentation
 * [Architecture & LittleBit-3.5 Math](docs/ARCHITECTURE.md)
