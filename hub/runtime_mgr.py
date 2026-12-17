@@ -27,8 +27,25 @@ LOG_DIR = PROJECT_ROOT / "hub" / "logs"
 _env_bin = os.environ.get("LITTLEBIT_BIN", "").strip()
 LINUX_BIN_DIR = Path(_env_bin).expanduser().parent if _env_bin else PROJECT_ROOT / "dist" / "linux-x86_64"
 
-DEFAULT_LINUX_PORT = int(os.environ.get("LITTLEBIT_API_PORT", "11435"))
-DEFAULT_ANDROID_PORT = int(os.environ.get("LITTLEBIT_ANDROID_PORT", "11436"))
+def default_linux_port() -> int:
+    """The local API port, read at call time ($LITTLEBIT_API_PORT, else 11435).
+
+    As a module constant this froze whatever the environment said at import;
+    a console or a test that sets the variable afterwards kept probing the old
+    port, which is the drift every other module in this repo already avoids.
+    """
+    try:
+        return int(os.environ.get("LITTLEBIT_API_PORT") or "11435")
+    except ValueError:
+        return 11435
+
+
+def default_android_port() -> int:
+    """The ADB-forwarded Android port, read at call time ($LITTLEBIT_ANDROID_PORT, else 11436)."""
+    try:
+        return int(os.environ.get("LITTLEBIT_ANDROID_PORT") or "11436")
+    except ValueError:
+        return 11436
 
 
 def _load_state() -> dict[str, Any]:
@@ -120,7 +137,7 @@ def _reap_port(port: int) -> bool:
     return killed
 
 
-def get_server_status(port: int = DEFAULT_LINUX_PORT) -> dict[str, Any]:
+def get_server_status(port: int | None = None) -> dict[str, Any]:
     """Report what this installation started, and separately what is merely listening.
 
     A healthy endpoint on the port is not proof of ownership: another tool, a
@@ -128,6 +145,7 @@ def get_server_status(port: int = DEFAULT_LINUX_PORT) -> dict[str, Any]:
     means "a process we recorded is alive", and anything else that answers is
     reported as `foreign` with its model id, never adopted as ours.
     """
+    port = default_linux_port() if port is None else port
     st = _load_state()
     srv = st.get("linux_server") or {}
     pid = srv.get("pid")
@@ -146,7 +164,7 @@ def get_server_status(port: int = DEFAULT_LINUX_PORT) -> dict[str, Any]:
         health = None  # do not present another process's health as ours
 
     android_srv = st.get("android_server") or {}
-    ap = android_srv.get("port") or DEFAULT_ANDROID_PORT
+    ap = android_srv.get("port") or default_android_port()
     android_health = _probe_http(f"http://127.0.0.1:{ap}/health")
     android_alive = _pid_alive(android_srv.get("pid"))
     return {
@@ -176,7 +194,8 @@ def get_server_status(port: int = DEFAULT_LINUX_PORT) -> dict[str, Any]:
     }
 
 
-def stop_server(port: int = DEFAULT_LINUX_PORT) -> dict[str, Any]:
+def stop_server(port: int | None = None) -> dict[str, Any]:
+    port = default_linux_port() if port is None else port
     st = _load_state()
     srv = st.get("linux_server") or {}
     pid = srv.get("pid")
@@ -211,7 +230,7 @@ def stop_server(port: int = DEFAULT_LINUX_PORT) -> dict[str, Any]:
 def start_server(
     model: str,
     *,
-    port: int = DEFAULT_LINUX_PORT,
+    port: int | None = None,
     host: str = "127.0.0.1",
     alias: str | None = None,
     ngl: int | None = None,
@@ -228,6 +247,7 @@ def start_server(
     `force=True` — killing a colleague's or another checkout's process because
     it happens to hold the port is not something to do silently.
     """
+    port = default_linux_port() if port is None else port
     model_path = resolve_model_path(model)
     if not model_path:
         return {"ok": False, "error": f"Model not found locally: {model}. Download it first with littlebit_download."}
@@ -402,8 +422,9 @@ def android_status() -> dict[str, Any]:
     }
 
 
-def android_deploy(model: str | None = None, *, action: str = "bench", port: int = DEFAULT_ANDROID_PORT,
+def android_deploy(model: str | None = None, *, action: str = "bench", port: int | None = None,
                    prefer_vulkan: bool = False, prompt: str = "Explain quantum computing in two sentences.") -> dict[str, Any]:
+    port = default_android_port() if port is None else port
     dev = detect_s25_ultra(probe_adb=True)
     if not dev.adb_connected:
         return {
@@ -558,7 +579,7 @@ def _cli(argv: list[str] | None = None) -> int:
 
     sp = sub.add_parser("start", help="start llama-server on a model")
     sp.add_argument("model", help="model path or name under models/")
-    sp.add_argument("--port", type=int, default=DEFAULT_LINUX_PORT, help="listen port (default 11435)")
+    sp.add_argument("--port", type=int, default=default_linux_port(), help="listen port (default 11435)")
     sp.add_argument("--host", default="127.0.0.1", help="bind address (default 127.0.0.1)")
     sp.add_argument("--alias", default=None, help="model name clients pass (default: model stem)")
     sp.add_argument("--ngl", type=int, default=None, help="GPU layers to offload (default: auto from VRAM)")
@@ -570,7 +591,7 @@ def _cli(argv: list[str] | None = None) -> int:
                     help="replace whatever is already serving on the port, even if we did not start it")
 
     tp = sub.add_parser("stop", help="stop the recorded server")
-    tp.add_argument("--port", type=int, default=DEFAULT_LINUX_PORT)
+    tp.add_argument("--port", type=int, default=default_linux_port())
 
     sub.add_parser("status", help="print runtime state as JSON")
 
