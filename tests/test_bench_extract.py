@@ -1,0 +1,144 @@
+"""Tests for scripts/bench/extract_benchmarks.py.
+
+These lock the degeneracy filter and the extraction pipeline. The filter is the
+part that matters: a model stuck in a repetition loop emits one token forever and
+therefore posts the highest tok/s of any sample, so an unfiltered harness selects
+for broken models. Every fixture below is a real capture from this project's own
+logs.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import sqlite3
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE_PATH = ROOT / "scripts" / "bench" / "extract_benchmarks.py"
+
+
+def _load_module():
+    spec = importlib.util.spec_from_file_location("bench_extract", MODULE_PATH)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["bench_extract"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+bench = _load_module()
+
+
+class TestDegeneracyFilter(unittest.TestCase):
+    LOOPS = {
+        "token loop": "a Google Google Google Google Google Google Google Google Google Google",
+        "code loop": "return return return return return return return return return return",
+        "whitespace loop": "\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\",
+        "sentence loop": (
+            "Paris. The capital of the United States is Washington,"
+            "The capital of the United States is Washington,"
+            "The capital of the United States is Washington,"
+        ),
+    }
+
+    PROSE = {
+        "encyclopedic": (
+            "The capital of France is Paris, and the capital of Italy is Rome. "
+            "The capital of Spain is Madrid and the capital of China is Beijing."
+        ),
+        "newsy": (
+            " in the early 1900s, and the first computer was the first computer "
+            "to be used in the United States. The first computer was the first"
+        ),
+    }
+
+    def test_catches_observed_repetition_loops(self):
+        for name, text in self.LOOPS.items():
+            with self.subTest(name):
+                degenerate, unit = bench.is_degenerate(text)
+                self.assertTrue(degenerate, f"{name!r} should be rejected: {text[:60]!r}")
+                self.assertTrue(unit, "a rejected sample must name its repeat unit")
+
+    def test_passes_natural_prose(self):
+        for name, text in self.PROSE.items():
+            with self.subTest(name):
+                self.assertFalse(bench.is_degenerate(text)[0], f"{name!r} was over-rejected")
+
+    def test_short_text_is_not_judged(self):
+        self.assertFalse(bench.is_degenerate("ok")[0])
+
+    def test_section_header_is_not_a_completion(self):
+        # `=== LABEL ===` is periodic, so without this guard every section title
+        # would be classified as a degenerate completion.
+        self.assertTrue(bench._is_section_header("=== VERIFY 32-STEP SKELETON ==="))
+        self.assertFalse(bench._is_section_header("a Google Google Google"))
+
+
+class TestExtraction(unittest.TestCase):
+    def _make_db(self, rows):
+        tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        tmp.close()
+        con = sqlite3.connect(tmp.name)
+        con.execute(
+            "CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT,"
+            " tool_name TEXT, timestamp REAL, content TEXT)"
+        )
+        con.executemany(
+            "INSERT INTO messages (id, session_id, role, tool_name, timestamp, content)"
+            " VALUES (?,?,?,?,?,?)",
+            rows,
+        )
+        con.commit()
+        con.close()
+        self.addCleanup(Path(tmp.name).unlink)
+        return Path(tmp.name)
+
+    def test_loop_and_clean_samples_are_separated(self):
+        payload = {
+            "output": (
+                "=== BENCH ===\n"
+                "a Google Google Google Google Google Google Google Google"
+                "[prompt 5 tokens, 9.60 tok/s | generated 48 tokens, 279.55 tok/s]\n"
+                "[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]\n"
+                "qwen3 0.6B Q4_K - Medium, 10 threads\n"
+            ),
+            "exit_code": 0,
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = bench.extract(db)
+        self.assertEqual(len(rows), 2)
+
+        loop, clean = rows[0], rows[1]
+        self.assertEqual(loop["status"], "DEGENERATE")
+        self.assertEqual(loop["decode_tok_s"], 279.55)
+        self.assertEqual(clean["status"], "no-output")
+        self.assertEqual(clean["decode_tok_s"], 248.42)
+        self.assertIn("Q4_K", clean["banner"])
+
+    def test_perplexity_and_salient_are_extracted(self):
+        payload = {
+            "output": (
+                "start_ppl=1778763.37 -> end_ppl=44.88 | elapsed=96.72s | vram=2911.7 MiB\n"
+                "salient_out_err=0.24836 salient_cos=0.97957 (909ms)\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = {r["kind"]: r for r in bench.extract(db)}
+        self.assertEqual(rows["perplexity"]["end_ppl"], 44.88)
+        self.assertEqual(rows["perplexity"]["elapsed_s"], 96.72)
+        self.assertEqual(rows["salient"]["salient_out_err"], 0.24836)
+
+    def test_session_filter(self):
+        payload = {"output": "[prompt 1 tokens, 1.0 tok/s | generated 2 tokens, 3.0 tok/s]"}
+        db = self._make_db([
+            (1, "local-aaa", "tool", "terminal", 0.0, json.dumps(payload)),
+            (2, "local-bbb", "tool", "terminal", 0.0, json.dumps(payload)),
+        ])
+        self.assertEqual(len(bench.extract(db, "local-aaa")), 1)
+        self.assertEqual(len(bench.extract(db)), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

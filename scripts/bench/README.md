@@ -1,0 +1,74 @@
+# Benchmark provenance
+
+Every number in the README's benchmark section comes from a captured tool run.
+This directory exists so a stranger can check that claim instead of trusting it.
+
+```
+python3 scripts/bench/extract_benchmarks.py --help
+python3 scripts/bench/extract_benchmarks.py --db ~/.hermes/profiles/eni/state.db
+python3 scripts/bench/extract_benchmarks.py --db <state.db> --md      # markdown table
+python3 scripts/bench/extract_benchmarks.py --db <state.db> --json measurements.json
+```
+
+The script opens the database **read-only** (`mode=ro`) so a live Hermes process
+is never disturbed, and it needs nothing but the standard library.
+
+## Where each published figure lives
+
+Session `local-8f05444949…` in `~/.hermes/profiles/gemeni/state.db` is the
+benchmark session. Message ids are `messages.id` in that database.
+
+| Published figure | Message | Raw tool output |
+|---|---:|---|
+| Salient err `0.6097` / cos `0.793` (LB1) | 2011 | `salient_out_err=0.60968 salient_cos=0.79269` |
+| Salient err `0.3779` / cos `0.942` (LB2) | 2011 | `salient_out_err=0.37794 salient_cos=0.94235` |
+| Salient err `0.2894` / cos `0.969` (LB3) | 2011 | `salient_out_err=0.28941 salient_cos=0.96932` |
+| Salient err `0.2484` / cos `0.980` (LB3.5) | 2011 | `salient_out_err=0.24836 salient_cos=0.97957 (909ms)` |
+| PPL `485,165,195 → 2,046.5`, 42.2 s, 3.59 GiB | 2011 | `start: loss=57.3806 ce_ppl=485165195.41` → `end: loss=14.5842 ce_ppl=2046.52`, `vram 3680.9 MiB | elapsed: 42.2s` |
+| PPL `1,778,763 → 44.88`, 140 steps, 96.7 s, 2.84 GiB | 2013 | `140-step Skeleton Hybrid: start_ppl=1778763.37 -> end_ppl=44.88 … elapsed=96.72s | vram=2911.7 MiB` |
+| `14,490` prefill / `227.5` decode, 125 MiB | 1633 | `[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]` + live run `227.45` |
+| `11,909` prefill / `248.4` decode, 32-step skeleton | 2013 | `[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]`, banner `qwen3 0.6B Q4_K - Medium, 10 threads` |
+| `944.8` prefill / `160.8` decode, S25 Ultra | 1687 | `[prompt 128 tokens, 944.82 tok/s | generated 64 tokens, 133.69 tok/s]`, on-device `160.79` |
+
+Two figures are **not** in the table because they could not be tied to a single
+run, and are recorded here so the omission is deliberate:
+
+| Withdrawn | Why |
+|---|---|
+| `66,312 → 2,046.5 (32.4×)` | `66,312` is the end PPL of a 16-step run (msg 1919: `98862422.41 → 66312.09`); `2,046.5` is the end PPL of a different run (msg 2011) whose start was `485,165,195`. The ratio crossed two experiments. |
+| `279.6 tok/s` (140-step skeleton) | It is the decode rate of a repetition loop — `Google Google Google …` — on the **32-step** model (msg 2013). Fast because the model emitted one token forever. |
+
+## Why the repetition filter exists
+
+`llama.cpp` reports tok/s for whatever it generated. A model that locks onto one
+token generates that token until the token limit, which is the cheapest possible
+decode loop and therefore always scores highest. Sampling throughput without
+reading the completion selects for broken models.
+
+`extract_benchmarks.py` therefore judges the text printed next to each
+measurement and marks a sample `DEGENERATE` when its tail is a repeating unit.
+Observed in this project's own logs:
+
+| Sample | Decode | Output | Verdict |
+|---|---:|---|---|
+| msg 2013 | 279.55 | `Google Google Google …` | DEGENERATE |
+| msg 2013 | 268.88 | `return return return …` | DEGENERATE |
+| msg 2225 | 322.52 | 32 × newline | DEGENERATE |
+
+Thresholds: three exact repetitions of a unit up to 80 characters, or four
+consecutive identical whitespace-separated tokens. Calibrated so that natural
+prose which reuses a phrase is not rejected. A completion repeating a unit only
+twice is **not** flagged — the test trades a little sensitivity for no false
+positives, and a sample that close to the line should be re-run rather than
+published.
+
+## Rules for adding a number
+
+1. Run it, capture the raw output, keep the message id.
+2. Run it again. Two runs that agree are publishable; one run that looks good is
+   an anecdote. The table publishes single captured runs and says so.
+3. Never join a start from one run to an end from another. That mistake produced
+   the `32.4×` figure above.
+4. Never quote a tok/s figure without reading the completion it produced.
+5. `scripts/bench/extract_benchmarks.py` must still find the number after the
+   change. If it can't, the number has no provenance.

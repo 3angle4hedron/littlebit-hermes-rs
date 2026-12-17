@@ -90,16 +90,39 @@ Benchmark rows are single-run on the hardware named in each, not vendor numbers;
 | LittleBit-2 (`Joint-ITQ`) | Salient output error (`2048×2048`, `0.55 bpw`) | `0.3779` (`cos 0.942`) | 0 bytes |
 | LittleBit-3 (`Input AW-ITQ`) | Salient output error (`2048×2048`, `0.55 bpw`) | `0.2894` (`cos 0.969`) | 0 bytes |
 | **LittleBit-3.5 (`Dual DAW-ITQ`)** | **Salient output error (`2048×2048`, `0.55 bpw`)** | **`0.2484` (`-34.3%` vs LB2 · `cos 0.980`)** | **0 bytes / 0 FLOPs** |
-| **Scale-First + Sink-Free MSE (Full 0.55 bpw)** | Qwen3-0.6B CE PPL (32 steps, 42.2s, `3.59 GiB` VRAM) | `66,312 → 2,046.5` (**32.4× lower**) | Standard GGUF |
-| **Dense-Skeleton Hybrid (`DAW-ITQ` FFNs)** | Qwen3-0.6B CE PPL (140 steps, 96.7s, `2.84 GiB` VRAM) | `1,778,763 → 44.88` (`229.7 MiB` GGUF) | **279.6 tok/s Vulkan** |
+| **Scale-First + Sink-Free MSE (Full 0.55 bpw)** | Qwen3-0.6B CE PPL (`42.2 s`, `3.59 GiB` VRAM) | `485,165,195 → 2,046.5` (loss `57.38 → 14.58`, `-74.6 %`) | Standard GGUF |
+| **Dense-Skeleton Hybrid (`DAW-ITQ` FFNs)** | Qwen3-0.6B CE PPL (140 steps, 96.7s, `2.84 GiB` VRAM) | `1,778,763 → 44.88` (`229.7 MiB` GGUF) | Standard GGUF |
 
 ### 2. Inference Throughput (Patched Dual-Dialect `llama.cpp` b12257)
 | Hardware | Model | Size | Prefill | Decode |
 |---|---|---:|---:|---:|
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (`0.55 bpw`) | 125 MiB | **14,490 tok/s** | **227.5 tok/s** |
-| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton-140` (Mixed `Q1_0+Q4_K`) | 230 MiB | **11,909 tok/s** | **279.6 tok/s** |
+| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton` (`32`-step, Mixed `Q1_0+Q4_K`) | 230 MiB | **11,909 tok/s** | **248.4 tok/s** |
+| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton-140` (140-step) | 230 MiB | not captured | not captured |
 | **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | [`Qwen4-35B-A3B-Uncensored-AD-Q4_K_M`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.25 GiB` VRAM) |
 | **Samsung Galaxy S25 Ultra (`SM-S938W`, 6T `i8mm`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (`0.55 bpw`) | 125 MiB | **944.8 tok/s** | **160.8 tok/s** |
+
+Every row above is a single captured run with its raw output in a Hermes session
+log, not a best-of-N. `scripts/bench/README.md` lists the session and message id
+for each figure, and `scripts/bench/extract_benchmarks.py` re-derives the whole
+table from that log.
+
+Two honest notes on this table:
+
+- The `Scale-First + Sink-Free MSE` row previously read `66,312 → 2,046.5 (32.4× lower)`.
+  Those are two different runs stitched together: `66,312` was the end PPL of a
+  16-step run and `2,046.5` the end PPL of the 42.2 s run whose actual start was
+  `485,165,195`. The ratio was arithmetic across unrelated experiments. Both runs
+  are real; the row now quotes one run's own start and end.
+- The 140-step skeleton's throughput **was never measured**. Its training run
+  (PPL `1,778,763 → 44.88` in 96.7 s) is real, but the only generation captured
+  from it collapsed into a repetition loop — the failure the Abstain-First gate
+  exists to catch — so there is no number to publish.
+- The earlier `279.6 tok/s` in this row was that loop, and it was measured on the
+  **32-step** build, not the 140-step one. The extractor now rejects any sample
+  whose completion is a repeating unit; a loop emits one token forever and always
+  scores fastest, which is how it got in.
+
 
 The 35B row is a public model, not a private name: base
 [`Qwen/Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) (Apache-2.0),
@@ -222,6 +245,8 @@ Nothing needs to be exported, but each can be:
 
 ## Documentation
 * [Architecture & LittleBit-3.5 Math](docs/ARCHITECTURE.md)
+* [Benchmark provenance — every number traced to its run](scripts/bench/README.md)
+* [License map — what ships, what it came from](docs/LICENSE-MAP.md)
 * [Business Deployment, ROI & Privacy](docs/BUSINESS.md)
 * [Security & Abstain-First Safety Model](SECURITY.md)
 * [Contributing](CONTRIBUTING.md)

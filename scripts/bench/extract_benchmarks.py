@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Extract every throughput and perplexity measurement from Hermes session logs.
+
+Published benchmark numbers must be traceable to raw tool output. This script
+reads a Hermes `state.db`, finds the measurements inside recorded terminal and
+tool messages, and prints each one with its provenance: session, message id,
+timestamp and the exact line it came from.
+
+It also judges the completion that preceded each throughput figure, because a
+model stuck in a repetition loop generates the same token forever and posts an
+artificially high tok/s. A 0.6B model emitting "Google Google Google ..." at
+279 tok/s is not faster than one writing sentences at 248 — it is broken.
+Samples whose output is a loop are marked DEGENERATE and must not be published.
+
+Usage
+    python3 scripts/bench/extract_benchmarks.py
+    python3 scripts/bench/extract_benchmarks.py --db ~/.hermes/profiles/eni/state.db
+    python3 scripts/bench/extract_benchmarks.py --json out.json --md
+    python3 scripts/bench/extract_benchmarks.py --only-ok
+
+Exit codes: 0 measurements found, 1 none found, 2 usage/IO error.
+
+Stdlib only, read-only: the database is opened with `mode=ro` so a live Hermes
+process is never disturbed.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sqlite3
+import sys
+from pathlib import Path
+
+DEFAULT_DB = Path(os.environ.get("HERMES_STATE_DB")
+                  or (Path.home() / ".hermes" / "profiles" / "eni" / "state.db"))
+
+# [prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]
+THROUGHPUT = re.compile(
+    r"\[\s*prompt\s+(\d+)\s+tokens?,\s*([\d,.]+)\s+tok/s\s*\|\s*"
+    r"generated\s+(\d+)\s+tokens?,\s*([\d,.]+)\s+tok/s\s*\]",
+    re.IGNORECASE,
+)
+
+# start_ppl=1778763.37 -> end_ppl=44.88 | elapsed=96.72s | vram=2911.7 MiB
+PPL = re.compile(
+    r"start_ppl[=:]\s*([\d,.]+)\s*->\s*end_ppl[=:]\s*([\d,.]+)"
+    r"(?:\s*\|\s*elapsed[=:]\s*([\d.]+)s)?"
+    r"(?:\s*\|\s*vram[=:]\s*([\d.]+)\s*MiB)?",
+    re.IGNORECASE,
+)
+
+# salient_out_err=0.24836  salient_cos=0.97957
+SALIENT = re.compile(r"salient_out_err[=:]\s*([\d.]+).*?salient_cos[=:]\s*([\d.]+)", re.IGNORECASE)
+
+# The model banner llama.cpp prints right after a run: "qwen3 0.6B Q4_K - Medium, 10 threads"
+BANNER = re.compile(r"^([A-Za-z][\w.\- ]{2,40}),?\s+(\d+)\s+threads\s*$", re.MULTILINE)
+
+
+def _num(s: str) -> float:
+    return float(s.replace(",", ""))
+
+
+def _unwrap(text: str) -> str:
+    """Get the raw output string out of the JSON envelope Hermes stores.
+
+    Tool messages are recorded as `{"output": "...", "exit_code": 0}` with the
+    real text JSON-escaped inside. Parsing the envelope recovers newlines and
+    backslashes exactly, which matters: a run of `\\\\` is a repetition loop and
+    must stay visible to the detector. Falls back to manual unescaping when the
+    message is not JSON.
+    """
+    stripped = text.lstrip()
+    if stripped.startswith("{") and '"output"' in stripped[:200]:
+        try:
+            data = json.loads(stripped)
+            if isinstance(data, dict):
+                for key in ("output", "content", "stdout", "stderr"):
+                    val = data.get(key)
+                    if isinstance(val, str):
+                        return val
+        except (json.JSONDecodeError, ValueError):
+            pass
+    return (text.replace("\\\\", "\\")
+                .replace("\\n", "\n")
+                .replace('\\"', '"'))
+
+
+def is_degenerate(completion: str, min_repeat: int = 3, max_period: int = 80) -> tuple[bool, str]:
+    """True when the tail of a completion is a repeating unit.
+
+    Catches the failure mode that inflates tok/s: the model locks onto one token
+    or one phrase and emits it until the token limit. The test looks for a
+    periodic tail, not for repeated words in prose — ordinary text that happens
+    to reuse a phrase does not survive three exact repetitions to the window end.
+
+    Calibrated against real captures: catches "Google Google …" (period 1),
+    "return return …" (period 1), a backslash run (period 1) and a repeated
+    47-character sentence (period 47); passes two natural-English samples.
+    """
+    tail = "".join(completion.split())[-240:]
+    if len(tail) < 16:
+        return False, ""
+    for period in range(1, max_period + 1):
+        if len(tail) < period * min_repeat:
+            break
+        unit = tail[-period:]
+        reps, i = 0, len(tail) - period
+        while i >= 0 and tail[i:i + period] == unit:
+            reps += 1
+            i -= period
+        if reps >= min_repeat:
+            return True, unit[:40]
+    # whitespace-separated tokens repeating ("Google Google Google")
+    words = completion.split()[-60:]
+    if len(words) >= min_repeat:
+        last = words[-1]
+        run = 0
+        for w in reversed(words):
+            if w == last:
+                run += 1
+            else:
+                break
+        if run >= min_repeat:
+            return True, last[:40]
+    return False, ""
+
+
+def _completion_before(flat: str, pos: int, _window: int = 0) -> str:
+    """Generated text printed on the same line before the `[prompt …]` bracket.
+
+    Scoping to the line is deliberate. llama.cpp prints a completion immediately
+    before its own bracket, so a same-line prefix belongs to that measurement.
+    Text from earlier lines belongs to an earlier run — widening the window
+    would attribute one bad sample's repetition loop to the next good sample.
+    A bench line that opens with the bracket has no captured output, which is
+    reported as `no-output` rather than borrowed from a neighbour.
+    """
+    line_start = flat.rfind("\n", 0, pos) + 1
+    prefix = flat[line_start:pos]
+    # drop a leading prompt echo / label such as "=== SECTION === "
+    bracket = prefix.rfind("]")
+    if bracket != -1:
+        prefix = prefix[bracket + 1:]
+    prefix = prefix.strip()
+    if prefix and not _is_section_header(prefix):
+        return prefix
+    # A loop can also print on the line directly above the bracket (a run of
+    # backslashes is emitted as its own line). Only that one line is consulted,
+    # so an earlier section cannot contaminate this sample.
+    prev = flat[:line_start].rstrip("\n")
+    if prev:
+        prev_line = prev[prev.rfind("\n") + 1:].strip()
+        if (prev_line and len(prev_line) < 200
+                and not _is_section_header(prev_line)
+                and is_degenerate(prev_line)[0]):
+            return prev_line
+    return ""
+
+
+def _is_section_header(line: str) -> bool:
+    """Our own `=== LABEL ===` markers are decoration, not model output.
+
+    They are periodic (`=` repeated at both ends) so the repetition test would
+    otherwise classify every benchmark section title as a degenerate completion.
+    """
+    return line.lstrip().startswith("=")
+
+
+def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    rows: list[dict] = []
+    q = "SELECT id, session_id, role, tool_name, timestamp, content FROM messages WHERE role='tool' ORDER BY id"
+    for r in con.execute(q):
+        sid = r["session_id"] or ""
+        if session_prefix and not sid.startswith(session_prefix):
+            continue
+        flat = _unwrap(r["content"] or "")
+        if "tok/s" not in flat and "ppl" not in flat.lower():
+            continue
+
+        for m in THROUGHPUT.finditer(flat):
+            completion = _completion_before(flat, m.start())
+            degenerate, unit = is_degenerate(completion)
+            tail = flat[m.end():m.end() + 400]
+            b = BANNER.search(tail)
+            rows.append({
+                "kind": "throughput",
+                "session": sid[:26],
+                "msg_id": r["id"],
+                "timestamp": r["timestamp"],
+                "prompt_tokens": int(m.group(1)),
+                "prefill_tok_s": _num(m.group(2)),
+                "generated_tokens": int(m.group(3)),
+                "decode_tok_s": _num(m.group(4)),
+                "banner": (b.group(1).strip() + f", {b.group(2)} threads") if b else "",
+                "output_preview": completion[-90:],
+                "status": "DEGENERATE" if degenerate else ("ok" if completion else "no-output"),
+                "repeat_unit": unit,
+                "line": flat[m.start():m.end()],
+            })
+
+        for m in PPL.finditer(flat):
+            rows.append({
+                "kind": "perplexity",
+                "session": sid[:26],
+                "msg_id": r["id"],
+                "timestamp": r["timestamp"],
+                "start_ppl": _num(m.group(1)),
+                "end_ppl": _num(m.group(2)),
+                "elapsed_s": float(m.group(3)) if m.group(3) else None,
+                "vram_mib": float(m.group(4)) if m.group(4) else None,
+                "status": "ok",
+                "line": flat[m.start():m.end()],
+            })
+
+        for m in SALIENT.finditer(flat):
+            rows.append({
+                "kind": "salient",
+                "session": sid[:26],
+                "msg_id": r["id"],
+                "timestamp": r["timestamp"],
+                "salient_out_err": float(m.group(1)),
+                "salient_cos": float(m.group(2)),
+                "status": "ok",
+                "line": flat[m.start():m.end()],
+            })
+    return rows
+
+
+def to_markdown(rows: list[dict]) -> str:
+    out = ["| kind | msg | session | measurement | output | status |", "|---|---:|---|---|---|---|"]
+    for r in rows:
+        if r["kind"] == "throughput":
+            meas = f"{r['prefill_tok_s']:,.2f} prefill / **{r['decode_tok_s']:.2f}** decode tok/s ({r['prompt_tokens']}→{r['generated_tokens']} tok)"
+            out.append(f"| throughput | {r['msg_id']} | `{r['session']}` | {meas} | {r['banner'] or '—'} | {r['status']} |")
+        elif r["kind"] == "perplexity":
+            meas = f"PPL **{r['start_ppl']:,.2f} → {r['end_ppl']:,.2f}**" + (f" in {r['elapsed_s']}s" if r.get("elapsed_s") else "")
+            out.append(f"| perplexity | {r['msg_id']} | `{r['session']}` | {meas} | — | ok |")
+        else:
+            meas = f"salient_out_err **{r['salient_out_err']}** · cos {r['salient_cos']}"
+            out.append(f"| salient | {r['msg_id']} | `{r['session']}` | {meas} | — | ok |")
+    return "\n".join(out)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Extract benchmark measurements from a Hermes state.db")
+    ap.add_argument("--db", default=str(DEFAULT_DB), help=f"state.db path (default {DEFAULT_DB})")
+    ap.add_argument("--session", default=None, help="only sessions whose id starts with this")
+    ap.add_argument("--json", default=None, help="write the raw records here")
+    ap.add_argument("--md", action="store_true", help="print a markdown table")
+    ap.add_argument("--only-ok", action="store_true", help="hide DEGENERATE samples")
+    args = ap.parse_args()
+
+    db = Path(args.db).expanduser()
+    if not db.is_file():
+        print(f"no such database: {db}", file=sys.stderr)
+        return 2
+    try:
+        rows = extract(db, args.session)
+    except sqlite3.Error as exc:
+        print(f"cannot read {db}: {exc}", file=sys.stderr)
+        return 2
+
+    if args.only_ok:
+        rows = [r for r in rows if r["status"] != "DEGENERATE"]
+
+    if not rows:
+        print(f"no measurements found in {db}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        Path(args.json).write_text(json.dumps(rows, indent=2) + "\n")
+        print(f"wrote {len(rows)} records to {args.json}")
+
+    if args.md:
+        print(to_markdown(rows))
+    else:
+        for r in rows:
+            tag = r["status"]
+            if r["kind"] == "throughput":
+                print(f"[{tag:>10}] msg {r['msg_id']:<6} {r['session']} "
+                      f"{r['prefill_tok_s']:>10,.2f} prefill | {r['decode_tok_s']:>8.2f} decode tok/s")
+                if r["banner"]:
+                    print(f"{'':13}model: {r['banner']}")
+                if r["status"] == "DEGENERATE":
+                    print(f"{'':13}output: {r['output_preview']!r}")
+                    print(f"{'':13}repeat unit: {r['repeat_unit']!r} — do not publish this sample")
+            elif r["kind"] == "perplexity":
+                print(f"[{'ok':>10}] msg {r['msg_id']:<6} {r['session']} "
+                      f"PPL {r['start_ppl']:,.2f} -> {r['end_ppl']:,.2f}"
+                      + (f" in {r['elapsed_s']}s" if r.get("elapsed_s") else ""))
+            else:
+                print(f"[{'ok':>10}] msg {r['msg_id']:<6} {r['session']} "
+                      f"salient_out_err {r['salient_out_err']} · cos {r['salient_cos']}")
+
+    good = [r for r in rows if r["status"] != "DEGENERATE"]
+    bad = [r for r in rows if r["status"] == "DEGENERATE"]
+    print(f"\n{len(good)} publishable, {len(bad)} rejected as degenerate repetition.", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
