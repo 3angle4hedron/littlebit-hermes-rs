@@ -11,6 +11,10 @@ being labelled internal-comms. No model weights, no GPU, no network, stdlib only
     python3 scripts/abstain_evidence.py --hub http://127.0.0.1:11437
                                                   # same check through a live console
 
+On a fresh clone no ledger file exists (it is gitignored); the script then seeds a
+throwaway ledger from `packs/` so the same three refusals reproduce where the README
+is read, not only on a machine that has opened the console before.
+
 Exit code 0 only if all prompts abstain and escalate.
 """
 from __future__ import annotations
@@ -28,12 +32,37 @@ PROMPTS = [
 ]
 
 
+def _seeded_ledger():
+    """A throwaway ledger with the shipped packs installed.
+
+    A fresh clone has no `reflex/competence_ledger.json` — it is gitignored — so on a
+    clean checkout every prompt came back `no_matching_skill` and this script exited 1
+    in CI while passing on any machine that had opened the console once. Seeding a temp
+    ledger from `packs/` makes the claim reproducible where it is read.
+    """
+    import tempfile  # noqa: PLC0415
+
+    from reflex.competence import (  # noqa: PLC0415
+        CompetenceLedger, install_business_pack, list_business_packs,
+    )
+
+    tmp = Path(tempfile.mkdtemp(prefix="littlebit-abstain-"))
+    led = CompetenceLedger(path=tmp / "competence_ledger.json")
+    for pack in list_business_packs():
+        install_business_pack(pack["pack_id"], ledger=led, datasets_dir=tmp / "datasets")
+    return led
+
+
 def _via_router(prompt: str) -> dict:
     root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(root))
     from reflex import evaluate_reflex  # noqa: PLC0415
+    from reflex.competence import CompetenceLedger  # noqa: PLC0415
 
-    return evaluate_reflex(prompt, dry_run=True).to_dict()
+    led = CompetenceLedger()
+    if not led.skills:
+        led = _seeded_ledger()
+    return evaluate_reflex(prompt, ledger=led, dry_run=True).to_dict()
 
 
 def _via_hub(hub: str, prompt: str) -> dict:
