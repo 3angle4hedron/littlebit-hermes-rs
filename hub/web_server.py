@@ -67,6 +67,8 @@ from reflex import (
 )
 from runtime_mgr import android_deploy, get_server_status, rea_verify_artifact, start_server, stop_server
 import trainer
+from media import catalog as media_catalog
+from media import jobs as media_jobs
 
 _DL_LOCK = threading.Lock()
 _DOWNLOADS: dict[str, dict[str, Any]] = {}
@@ -328,6 +330,7 @@ HUB_HTML = r"""<!doctype html>
     <button class="tab" onclick="showTab('models', this)">Models &amp; Downloads</button>
     <button class="tab" onclick="showTab('train', this)">GPU Training</button>
     <button class="tab" onclick="showTab('chat', this)">Local Chat</button>
+    <button class="tab" onclick="showTab('media', this)">Media Studio</button>
     <button class="tab" onclick="showTab('s25', this)">S25 Ultra Edge</button>
   </div>
 
@@ -640,6 +643,36 @@ HUB_HTML = r"""<!doctype html>
     </div>
   </div>
 
+  <div id="tab-media" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Media Studio — image, speech, music, video on local models</h2>
+        <div class="sub" style="margin-bottom:10px">LittleBit plans; each generator runs in the interpreter named by <span class="mono">LITTLEBIT_MEDIA_PYTHON</span> with its own weights. Every job records seconds, seed and measured peak VRAM.</div>
+        <div class="row" style="margin-bottom:8px">
+          <select id="medEntry" onchange="medEntryChanged()"></select>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <input id="medPrompt" placeholder="a red fox in fresh snow at dawn, sharp wildlife photo" onkeydown="if(event.key==='Enter') runMediaJob()" />
+          <button class="primary" onclick="runMediaJob()">▶ Generate</button>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <label class="sub">Steps <input id="medSteps" type="number" min="1" value="1" style="width:70px;min-width:64px" /></label>
+          <label class="sub">Seed <input id="medSeed" type="number" placeholder="random" style="width:96px;min-width:86px" /></label>
+          <button onclick="refreshMediaCatalog()">Refresh</button>
+        </div>
+        <div id="medAssess" class="sub mono">Loading media catalog...</div>
+      </div>
+      <div class="card">
+        <h2>Latest output</h2>
+        <div id="medOut" class="sub">Nothing generated yet.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Media jobs</h2>
+      <div id="medJobsBox" class="mono sub">Loading...</div>
+    </div>
+  </div>
+
   <div id="tab-s25" class="panel">
     <div class="card" style="margin-bottom:14px">
       <h2>Samsung Galaxy S25 Ultra Edge Runtime</h2>
@@ -672,6 +705,7 @@ function showTab(name, btn) {
   if (name === 'bridges') refreshBridges();
   if (name === 'architect') refreshArchJobs();
   if (name === 'train') pollLive();
+  if (name === 'media') refreshMedia();
 }
 function setChip(chip, el) {
   activeChip = chip;
@@ -1194,6 +1228,87 @@ async function sendChat() {
   log.scrollTop = log.scrollHeight;
 }
 
+// --- Media Studio: manifest rows + one shared job store (media/) -----------
+let mediaEntries = [];
+async function refreshMediaCatalog() {
+  const r = await api('/api/media/catalog');
+  if (!r || !r.entries) return;
+  mediaEntries = r.entries;
+  const sel = $('medEntry');
+  const cur = sel.value;
+  sel.innerHTML = mediaEntries.map(e =>
+    `<option value="${e.id}">${e.kind} · ${e.title}${e.assess && e.assess.ready ? '' : ' — not ready'}</option>`
+  ).join('');
+  if (cur) sel.value = cur;
+  medEntryChanged();
+}
+function medEntryChanged() {
+  const e = mediaEntries.find(x => x.id === $('medEntry').value);
+  if (!e) { $('medAssess').textContent = ''; return; }
+  const a = e.assess || {};
+  const pill = a.ready ? '<span class="pill good">ready</span>' : '<span class="pill warn">not ready</span>';
+  const blockers = (a.blockers || []).length ? ' · ' + a.blockers.join(' · ') : '';
+  const vram = e.vram_mib ? ` · ${e.vram_mib} MiB VRAM` : '';
+  $('medAssess').innerHTML = `${pill} ${e.repo ? e.repo : 'no model needed'}${vram}${blockers}`;
+  if (e.defaults && e.defaults.steps) $('medSteps').value = e.defaults.steps;
+}
+async function refreshMedia() { await refreshMediaCatalog(); await refreshMediaJobs(); }
+async function runMediaJob() {
+  const entry = $('medEntry').value;
+  const prompt = $('medPrompt').value.trim();
+  if (!entry) return;
+  const params = {steps: Number($('medSteps').value || 1)};
+  const seed = $('medSeed').value.trim();
+  if (seed !== '') params.seed = Number(seed);
+  toast('Queuing ' + entry + '...');
+  const r = await api('/api/media/generate', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({entry, prompt, params})
+  });
+  if (!r.ok) { toast(r.error || 'submit failed', true); return; }
+  toast('Queued ' + r.job.id + ' — running in the background');
+  refreshMediaJobs();
+}
+async function refreshMediaJobs() {
+  const r = await api('/api/media/jobs');
+  const rows = (r && r.jobs) || [];
+  if (!rows.length) { $('medJobsBox').textContent = 'No media jobs yet.'; return; }
+  const pillCls = s => s === 'done' ? 'good' : (s === 'failed' || s === 'cancelled') ? 'bad' : 'warn';
+  $('medJobsBox').innerHTML = rows.map(j =>
+    `<div style="padding:6px 0;border-bottom:1px solid var(--border)">` +
+    `<span class="pill ${pillCls(j.status)}">${j.status}</span> <b>${j.entry}</b> ` +
+    `<span style="color:var(--dim)">${j.id}</span> ` +
+    `${j.seconds != null ? '· ' + j.seconds + 's' : ''}${j.vram_peak_mib ? ' · ' + j.vram_peak_mib + ' MiB peak' : ''}` +
+    `<div class="sub" style="margin-top:2px">${(j.prompt || '').slice(0, 140)}` +
+    `${j.error ? '<br><span style="color:var(--bad)">' + j.error.split('\n').slice(-1)[0].slice(0, 200) + '</span>' : ''}</div>` +
+    ((j.status === 'queued' || j.status === 'running') ? `<button class="bad" style="margin-top:4px" onclick="cancelMediaJob('${j.id}')">Cancel</button>` : '') +
+    `</div>`).join('');
+  const done = rows.find(j => j.status === 'done' && j.output);
+  if (done) showMediaOutput(done);
+}
+function showMediaOutput(job) {
+  const name = (job.output || '').split(/[\\/]/).pop();
+  if (!name) return;
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  const url = '/api/media/file?name=' + encodeURIComponent(name);
+  if (['png','jpg','jpeg','webp'].includes(ext)) {
+    $('medOut').innerHTML = `<img src="${url}" alt="${job.entry}" style="max-width:100%;border-radius:8px;border:1px solid var(--border)" />` +
+      `<div class="sub" style="margin-top:6px">${job.entry} · seed ${job.params && job.params.seed != null ? job.params.seed : '-'} · ` +
+      `${job.generate_seconds != null ? job.generate_seconds + 's generate' : job.seconds + 's total'} · ${job.vram_peak_mib || 0} MiB peak</div>`;
+  } else if (ext === 'wav' || ext === 'mp3') {
+    $('medOut').innerHTML = `<audio controls src="${url}" style="width:100%"></audio><div class="sub">${name}</div>`;
+  } else if (ext === 'mp4' || ext === 'webm') {
+    $('medOut').innerHTML = `<video controls src="${url}" style="max-width:100%;border-radius:8px"></video>`;
+  } else {
+    $('medOut').innerHTML = `<div class="sub">${name}</div>`;
+  }
+}
+async function cancelMediaJob(id) {
+  const r = await api('/api/media/cancel', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({job_id: id})});
+  toast(r.ok ? 'Cancelled ' + id : (r.error || 'cancel failed'), !r.ok);
+  refreshMediaJobs();
+}
+
 $('devSelect').addEventListener('change', () => refreshModels(false));
 refreshArchJobs();
 refreshReflex();
@@ -1201,7 +1316,11 @@ refreshShadow();
 refreshBridges();
 refreshModels(false);
 pollLive();
-setInterval(() => { pollLive(); refreshArchJobs(); }, 3000);
+refreshMediaCatalog();
+setInterval(() => {
+  pollLive(); refreshArchJobs();
+  if ($('tab-media').classList.contains('active')) refreshMediaJobs();
+}, 3000);
 // Installable app: the manifest + service worker make this page addable to
 // an Android home screen, a Windows desktop, or a Linux app list with no store.
 if ('serviceWorker' in navigator) {
@@ -1263,6 +1382,14 @@ self.addEventListener('fetch', (e) => {
 """
 
 
+def _media_vram_free_mib() -> int | None:
+    """Free VRAM on the Linux host, or None when there is no probe (no nvidia-smi, CI box)."""
+    try:
+        return int(detect_all_devices(probe_adb=False)["linux"].get("vram_free_mib"))
+    except Exception:
+        return None
+
+
 class HubHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         pass
@@ -1280,6 +1407,25 @@ class HubHandler(BaseHTTPRequestHandler):
     def _read_json(self) -> dict[str, Any]:
         n = int(self.headers.get("Content-Length", "0"))
         return json.loads(self.rfile.read(n).decode("utf-8")) if n > 0 else {}
+
+    def _send_media_file(self, name: str) -> None:
+        """Serve a finished media output by basename; anything with a path is refused."""
+        root = media_jobs.outputs_dir().resolve()
+        target = (root / name).resolve() if name else root
+        if not name or target.parent != root or not target.is_file():
+            self._send_json({"error": "no such media output"}, code=404)
+            return
+        ctype = {".png": "image/png", ".jpg": "image/jpeg", ".wav": "audio/wav",
+                 ".mp3": "audio/mpeg", ".mp4": "video/mp4",
+                 ".txt": "text/plain; charset=utf-8"}.get(target.suffix.lower(),
+                                                          "application/octet-stream")
+        raw = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
@@ -1334,6 +1480,12 @@ class HubHandler(BaseHTTPRequestHandler):
             self._send_json(rea_verify_artifact(qs.get("target", [""])[0]))
         elif parsed.path == "/api/downloads":
             self._send_json({"ok": True, "downloads": _list_downloads()})
+        elif parsed.path == "/api/media/catalog":
+            self._send_json(media_catalog.catalog_payload(vram_free_mib=_media_vram_free_mib()))
+        elif parsed.path == "/api/media/jobs":
+            self._send_json({"ok": True, "jobs": media_jobs.list_jobs()})
+        elif parsed.path == "/api/media/file":
+            self._send_media_file(qs.get("name", [""])[0])
         elif parsed.path == "/api/train/status":
             self._send_json(trainer.list_jobs())
         elif parsed.path == "/api/reflex/ledger":
@@ -1368,6 +1520,12 @@ class HubHandler(BaseHTTPRequestHandler):
             self._send_json(download_model(body.get("source", "")))
         elif parsed.path == "/api/download_async":
             self._send_json(_start_async_download(body.get("source", "")))
+        elif parsed.path == "/api/media/generate":
+            params = body.get("params") if isinstance(body.get("params"), dict) else None
+            self._send_json(media_jobs.submit_job(str(body.get("entry") or ""),
+                                                  str(body.get("prompt") or ""), params))
+        elif parsed.path == "/api/media/cancel":
+            self._send_json(media_jobs.cancel_job(str(body.get("job_id") or "")))
         elif parsed.path == "/api/serve":
             self._send_json(start_server(body.get("model", ""), draft_model=body.get("draft_model")))
         elif parsed.path == "/api/stop":

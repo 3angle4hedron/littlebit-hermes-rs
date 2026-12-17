@@ -410,6 +410,7 @@ several — never a named profile.
 * [Security & Abstain-First Safety Model](SECURITY.md)
 * [Android app — build, what ran, what has not](docs/ANDROID.md)
 * [Windows zip — build, Wine run, what has not](docs/WINDOWS.md)
+* [Media layer — image/speech/music/video jobs, what ran and what is manifest-only](docs/MEDIA.md)
 * [Contributing](CONTRIBUTING.md)
 
 ## License

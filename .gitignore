@@ -16,6 +16,8 @@ upstream/
 # Private user data, Hermes state captures, logs & transient caches
 *.jsonl
 littlebit3/jobs/
+media/jobs/
+media/outputs/
 hub/logs/
 hub/catalog_cache.json
 hub/runtime_state.json

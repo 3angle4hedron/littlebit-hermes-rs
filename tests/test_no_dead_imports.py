@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("hub", "reflex", "littlebit3", "scripts", "packs", "hermes-plugin")
+PACKAGES = ("hub", "reflex", "littlebit3", "scripts", "packs", "hermes-plugin", "media")
 
 
 def _imported_lines_with_noqa(tree: ast.Module, lines: list[str]) -> set[str]:

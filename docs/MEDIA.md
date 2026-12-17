@@ -1,0 +1,108 @@
+# Media layer — image, speech, music, video beside the text runtime
+
+LittleBit is a text LLM. A 0.6B GGUF cannot generate an image, a song or a clip, so
+the media layer is **not** inside LittleBit: it is a manifest of separate generators,
+one shared job store and a runner that hands each job to the interpreter that owns
+the weights (`LITTLEBIT_MEDIA_PYTHON`). The console only ever imports
+`media.catalog` and `media.jobs`, both stdlib-only; torch and diffusers are imported
+inside the child process. `tests/test_media.py` asserts that importing every
+adapter leaves `torch` out of `sys.modules`.
+
+## What it is
+
+| Piece | File | Role |
+|---|---|---|
+| Manifest | `media/entries.json` | one row per generator: `id`, `kind`, `title`, `repo`, `weights_bytes`, `vram_mib`, `license`, `adapter`, `defaults`, `notes` |
+| Install state | `media/catalog.py` | `weights_status()` reads the HF cache directory for the repo; `assess()` turns that, the interpreter, the adapter and free VRAM into `ready` + a list of blockers |
+| Jobs | `media/jobs.py` | `submit_job()` writes `media/jobs/<id>.json` atomically and starts `python -m media.runner <id>`; cancel, list, get |
+| Runner | `media/runner.py` | imports the row's adapter, calls `run(job, report)`, appends a job log, turns an exception into `status: failed` with the traceback |
+| Adapters | `media/adapters/*.py` | `echo` (no model, queue probe) and `image_diffusers` (text-to-image) |
+| CLI | `python3 -m media list \| run \| jobs \| show` | same store as the console |
+| Console | Media Studio tab | `/api/media/catalog`, `/api/media/jobs`, `/api/media/generate`, `/api/media/cancel`, `/api/media/file?name=<basename>` |
+
+Environment, read on every call (changed after a restart is not needed):
+
+* `LITTLEBIT_MEDIA_PYTHON` — interpreter that has the generator's packages. `media list`
+  says "no LITTLEBIT_MEDIA_PYTHON" until it is set. On this box:
+  `~/.venvs/diffusion/bin/python` (torch 2.6.0+cu124, diffusers 0.43.0).
+* `LITTLEBIT_MEDIA_DIR` — where `jobs/` and `outputs/` live; default is `media/` in the repo (gitignored).
+* `HF_HOME` — honoured through `huggingface_hub`'s own cache lookup; the default is `~/.cache/huggingface`.
+
+## What actually ran
+
+Measured on the RTX 3060 Ti (8192 MiB, 5659 MiB free with `llama-server` resident),
+2026-12-17, through `python3 -m media run --entry image-sd-turbo`:
+
+| Run | Job | Wall | load | generate | peak VRAM | PNG | sha256 (16 hex) |
+|---|---|---|---|---|---|---|---|
+| 1 | `20261217-082256-ab5a2a` | 10.04 s | 1.23 s | 0.72 s | 3097 MiB | 430,050 B | `539ec4f3ef0bb17c` |
+| 2 | `20261217-082313-f19bda` | 5.50 s | 1.22 s | 0.70 s | 3097 MiB | 430,050 B | `539ec4f3ef0bb17c` |
+
+Prompt `a red fox in fresh snow at dawn, sharp wildlife photo`, seed 42, 1 step,
+guidance 0.0, 512×512, fp16. The 10.04 s first run includes about 5 s of child
+interpreter start plus `import torch`; the second run was warm. **Same seed, same
+bytes** — the PNG hash matched exactly, so a figure quoted from a job can be
+reproduced from the job record.
+
+These confirm the earlier bare probe (`scratch/probe_sd.py`, same card): load 254.9 s
+(the first run, which also downloaded 2.580 GB), generate 1.86 s, peak 3097 MiB.
+
+VRAM is `torch.cuda.max_memory_allocated()` — allocator bytes, not `nvidia-smi`
+total, so the CUDA context (~300 MiB) is not included. `vram_mib` in the manifest is
+that measured figure; the manifest row for SD 1.5 and everything else is `null` until
+a job measures it.
+
+Manifest rows whose weights were measured from the HF API (fp16 files, `?blobs=true`),
+not from a run:
+
+| Row | Kind | Weights | Fits 8 GB? |
+|---|---|---|---|
+| `image-sd-turbo` | image | 2.580 GB (unet 1.73 + text encoder 0.68 + vae 0.17) | yes — measured 3097 MiB |
+| `image-sd15` | image | 2.740 GB fp16 subset (incl. 0.61 GB safety_checker) | unmeasured; the repo's `.ckpt` files are 4–7 GB each, don't pull them |
+| `image-flux-schnell` | image | transformer alone 23.78 GB; repo 57.85 GB | no, unquantised; gated repo |
+| `speech-whisper-turbo` | speech | 1.618 GB | unmeasured; weights already in the local cache (2.17 GB incl. a 0.55 GB `.incomplete`) |
+| `speech-kokoro` | speech | 0.36 GB repo (0.33 GB `kokoro-v1_0.pth`) | unmeasured |
+| `music-musicgen-small` | music | 2.364 GB safetensors (repo 5.81 GB incl. a duplicate `.bin`) | unmeasured |
+| `video-wan21-1.3b` | video | 17.57 GB (DiT 5.68 + umt5-xxl 11.36 + VAE 0.51) | no, unquantised |
+
+Only `probe-echo` and `image-sd-turbo` have adapters. The other rows say
+"manifest row only — no … adapter yet" and `submit_job` refuses them; they are a
+roadmap with measured sizes, not a claim that they run.
+
+## Licences, plainly
+
+* `stabilityai/sd-turbo` — Stability AI Community License, not Apache-2.0. Free for
+  research and non-commercial use; commercial use needs a Stability licence or an
+  enterprise agreement.
+* `stable-diffusion-v1-5/stable-diffusion-v1-5` — CreativeML OpenRAIL-M.
+* `black-forest-labs/FLUX.1-schnell` — Apache-2.0, gated (HF login + accept).
+* `facebook/musicgen-small` — CC-BY-NC-4.0 (non-commercial).
+* `Wan-AI/Wan2.1-T2V-1.3B`, `hexgrad/Kokoro-82M` — Apache-2.0; whisper — MIT.
+
+## Usage
+
+```bash
+export LITTLEBIT_MEDIA_PYTHON=~/.venvs/diffusion/bin/python
+python3 -m media list
+python3 -m media run --entry image-sd-turbo --prompt "a red fox in fresh snow at dawn" \
+    --params '{"seed": 42}' --wait
+python3 -m media jobs
+python3 -m media show <job id>
+```
+
+From the console: open `http://127.0.0.1:11437`, tab **Media Studio**, pick a row, type
+a prompt, Generate. The latest finished image is shown in the panel and served by
+`/api/media/file?name=<basename>` (path components refused). A job that is still
+queued or running can be cancelled; a done job is left alone.
+
+## Limits, stated rather than hidden
+
+* No speech, music or video adapter yet; the manifest rows only register sizes and
+  licences.
+* A job holds the GPU for its whole run; there is no VRAM arbitration against
+  `llama-server` — `assess()` reports `vram_mib` against free VRAM so the UI can
+  warn, it does not block the submit.
+* sd-turbo at 1 step / 512×512 is a draft-quality image; raise `steps` to 2–4 and
+  `width`/`height` to 768 to judge quality.
+* The console zip for Windows ships no media runtime: it has no python with torch,
+  and `LITTLEBIT_MEDIA_PYTHON` is unset there until the user points it at one.
