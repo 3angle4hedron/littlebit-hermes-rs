@@ -33,6 +33,30 @@ What the app does, in order:
 Cleartext HTTP is permitted only for `127.0.0.1` and `localhost`; the only
 requested permission is `INTERNET`.
 
+## Install on a phone
+
+1. On the phone: Settings → About phone → tap **Build number** seven times →
+   Developer options → **USB debugging** on. Plug in and tap **Allow** on the RSA prompt.
+2. From the computer, with the ADB in `platform-tools`:
+
+```sh
+adb devices -l                       # the phone's serial must be listed, not "unauthorized"
+adb install -r littlebit-hermes.apk
+adb shell am start -n com.littlebit.hermes/.MainActivity
+```
+
+3. The first launch downloads the 378 MiB model with a progress bar and starts the
+   server when the SHA-256 matches. To check from the computer without looking at the
+   screen (about 50 s after first launch):
+
+```sh
+adb forward tcp:8080 tcp:8080
+curl -s http://127.0.0.1:8080/health   # {"status":"ok"}
+```
+
+The app is `com.littlebit.hermes`, one launcher activity (`.MainActivity`), one
+permission. A second launch re-checks the model hash instead of downloading again.
+
 ## Build
 
 Requires an Android SDK (`ANDROID_HOME` or `~/Android/Sdk`) with `build-tools`
