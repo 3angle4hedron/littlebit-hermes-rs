@@ -881,13 +881,49 @@ class HubHandler(BaseHTTPRequestHandler):
                 body.get("skill_id", ""), body.get("prompt", ""), body.get("verified_response", "")
             ))
         elif parsed.path == "/api/chat_proxy":
+            from reflex.router import _is_degenerate, _extract_tool_call
             prompt = (body.get("prompt") or "").strip()
+            led = CompetenceLedger()
+            summ = led.summary()
+            mastered_names = [s["title"] for s in summ["skills"] if s["status"] == "mastered"]
+            learning_count = summ["learning_count"]
+
+            # Detect PC/browser/system action requests when no mastered local skill exists -> honest ABSTAIN!
+            action_pat = (
+                "open ", "launch ", "use my pc", "click ", "browse ", "run ", "delete ",
+                "install ", "send email", "deploy ", "buy ", "execute ", "terminal",
+            )
+            p_low = prompt.lower()
+            is_action_req = any(k in p_low for k in action_pat)
+            if is_action_req:
+                dec = evaluate_reflex(prompt, ledger=led, dry_run=True)
+                if dec.decision == "abstain":
+                    self._send_json({
+                        "ok": True,
+                        "reply": f"[ABSTAIN — {dec.reason}]\n{dec.honest_message}",
+                        "tokens": 0,
+                        "tps": 0.0,
+                        "abstained": True,
+                    })
+                    return
+
+            sys_prompt = (
+                "You are A LittleBit Of Hermes, a concise, fluent local assistant running on the user's own hardware ($0/token). "
+                f"Currently mastered local skills ({len(mastered_names)}): {', '.join(mastered_names) if mastered_names else 'none yet (only general Q&A)'}. "
+                f"Skills queued in learning: {learning_count}. "
+                "Answer greetings and general questions naturally in plain English. "
+                "NEVER output raw <tool_call> JSON or pretend you can open apps/websites on the user's PC; "
+                "if asked to control the PC or run an untrained workflow, politely explain that you don't have trained muscle memory for it yet and recommend escalating to Hermes Desktop."
+            )
             req_body = json.dumps({
                 "model": "local",
-                "messages": [{"role": "user", "content": prompt}],
+                "messages": [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": prompt},
+                ],
                 "max_tokens": 256,
-                "temperature": 0.7,
-                "repeat_penalty": 1.15,
+                "temperature": 0.5,
+                "repeat_penalty": 1.18,
                 "repeat_last_n": 128,
                 "cache_prompt": True,
                 "chat_template_kwargs": {"enable_thinking": False},
@@ -902,7 +938,23 @@ class HubHandler(BaseHTTPRequestHandler):
                 with urllib.request.urlopen(req, timeout=120) as r:
                     resp = json.loads(r.read().decode("utf-8"))
                 dt = max(time.perf_counter() - t0, 1e-6)
-                txt = resp["choices"][0]["message"]["content"]
+                txt = ((resp["choices"][0]["message"].get("content") or "")).strip()
+                tc, tc_err = _extract_tool_call(txt)
+                # Guardrail: never dump garbled low-bit loops or fake tool JSON to the user!
+                if _is_degenerate(txt) or tc_err or tc is not None:
+                    self._send_json({
+                        "ok": True,
+                        "reply": (
+                            "[ABSTAIN — low_coherence_guardrail]\n"
+                            "The currently loaded local model produced unreliable/looping output for this prompt "
+                            "(common on early sub-1-bit QAT checkpoints with <1,000 steps). "
+                            "Switch to `Qwen4-35B-A3B-Uncensored-AD-Q4_K_M` or a fluent LoRA Q4_K_M model in Tab 2, or escalate to your primary Hermes model."
+                        ),
+                        "tokens": 0,
+                        "tps": 0.0,
+                        "abstained": True,
+                    })
+                    return
                 toks = (resp.get("usage") or {}).get("completion_tokens") or max(1, len(txt) // 4)
                 self._send_json({"ok": True, "reply": txt, "tokens": toks, "tps": round(toks / dt, 1)})
             except Exception as e:
