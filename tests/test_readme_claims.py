@@ -38,5 +38,22 @@ class TestReadmeMatchesTheRepo(unittest.TestCase):
         self.assertEqual(hits, [], "README pins a test total; it goes stale every commit")
 
 
+class TestCiEntryPointsAgree(unittest.TestCase):
+    """`make ci` says it is everything a first clone is judged on — so it must
+    compile what the workflow compiles. It was missing `packs` and `scripts`."""
+
+    def test_make_ci_compiles_the_same_directories_as_ci_yml(self):
+        make = (ROOT / "Makefile").read_text(encoding="utf-8")
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        line = next((l for l in make.splitlines() if "compileall" in l), "")
+        self.assertTrue(line, "the Makefile no longer has a compileall step")
+        make_dirs = set(re.findall(r"\$\(ROOT\)/([A-Za-z_][\w-]*)", line))
+        m = re.search(r"compileall -q ([^\n]+)", ci)
+        self.assertIsNotNone(m, "ci.yml no longer runs compileall")
+        ci_dirs = set(m.group(1).split())
+        self.assertEqual(make_dirs ^ ci_dirs, set(),
+                         "make ci and ci.yml compile different directories")
+
+
 if __name__ == "__main__":
     unittest.main()

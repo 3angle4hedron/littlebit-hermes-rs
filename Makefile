@@ -105,8 +105,10 @@ packs:
 	@$(PYTHON) -c "import glob, json; [json.load(open(p)) for p in glob.glob('$(ROOT)/packs/*.json')]; print('all packs valid JSON')"
 
 ci: test packs
-	@$(PYTHON) -m compileall -q $(ROOT)/hub $(ROOT)/littlebit3 $(ROOT)/reflex $(ROOT)/hermes-plugin $(ROOT)/tests
-	@echo "ci: compile + tests + packs OK"
+	@$(PYTHON) -m compileall -q $(ROOT)/hub $(ROOT)/littlebit3 $(ROOT)/reflex $(ROOT)/hermes-plugin $(ROOT)/packs $(ROOT)/tests $(ROOT)/scripts
+	@$(PYTHON) $(ROOT)/scripts/fold_wordcount.py --max 370
+	@$(PYTHON) $(ROOT)/scripts/bench/extract_benchmarks.py --check-ledger
+	@echo "ci: compile + tests + packs + fold + ledger labels OK"
 
 clean:
 	rm -rf $(VENV) $(BUILD) $(ROOT)/__pycache__
