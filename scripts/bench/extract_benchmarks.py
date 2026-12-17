@@ -43,11 +43,25 @@ THROUGHPUT = re.compile(
     re.IGNORECASE,
 )
 
-# start_ppl=1778763.37 -> end_ppl=44.88 | elapsed=96.72s | vram=2911.7 MiB
+# start_ppl=1778763.37 -> end_ppl=44.88 | hid_mse: 1.6199 -> 0.4088 | elapsed=96.72s | vram=2911.7 MiB
+# Timing fields are searched across the whole line rather than chained straight
+# after end_ppl: a run that reports hid_mse puts it in between, which silently
+# dropped elapsed/vram.
 PPL = re.compile(
-    r"start_ppl[=:]\s*([\d,.]+)\s*->\s*end_ppl[=:]\s*([\d,.]+)"
-    r"(?:\s*\|\s*elapsed[=:]\s*([\d.]+)s)?"
-    r"(?:\s*\|\s*vram[=:]\s*([\d.]+)\s*MiB)?",
+    r"start_ppl[=:]\s*([\d,.]+)\s*->\s*end_ppl[=:]\s*([\d,.]+)[^\n]*",
+    re.IGNORECASE,
+)
+PPL_ELAPSED = re.compile(r"elapsed[=:]\s*([\d.]+)s", re.IGNORECASE)
+PPL_VRAM = re.compile(r"vram[=:]\s*([\d.]+)\s*MiB", re.IGNORECASE)
+
+# The LB trainer prints a three-line block instead of one line:
+#   start: loss=57.3806 ce_ppl=485165195.41 hid_mse=4.1369
+#   end  : loss=14.5842 ce_ppl=2046.52 hid_mse=0.6475 (drop 74.58%)
+#   vram : 3680.9 MiB | elapsed: 42.2s | tok/s: 247.3
+PPL_CE = re.compile(
+    r"start\s*:\s*loss=[\d.]+\s+ce_ppl=([\d.,]+)[^\n]*\n"
+    r"\s*end\s*:\s*loss=[\d.]+\s+ce_ppl=([\d.,]+)[^\n]*\n"
+    r"[^\n]*?vram\s*:\s*([\d.]+)\s*MiB\s*\|\s*elapsed:\s*([\d.]+)s",
     re.IGNORECASE,
 )
 
@@ -240,6 +254,9 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
             })
 
         for m in PPL.finditer(flat):
+            line = m.group(0)
+            el = PPL_ELAPSED.search(line)
+            vr = PPL_VRAM.search(line)
             rows.append({
                 "kind": "perplexity",
                 "session": sid[:26],
@@ -247,10 +264,24 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
                 "timestamp": r["timestamp"],
                 "start_ppl": _num(m.group(1)),
                 "end_ppl": _num(m.group(2)),
-                "elapsed_s": float(m.group(3)) if m.group(3) else None,
-                "vram_mib": float(m.group(4)) if m.group(4) else None,
+                "elapsed_s": float(el.group(1)) if el else None,
+                "vram_mib": float(vr.group(1)) if vr else None,
                 "status": "ok",
-                "line": flat[m.start():m.end()],
+                "line": line,
+            })
+
+        for m in PPL_CE.finditer(flat):
+            rows.append({
+                "kind": "perplexity",
+                "session": sid[:26],
+                "msg_id": r["id"],
+                "timestamp": r["timestamp"],
+                "start_ppl": _num(m.group(1)),
+                "end_ppl": _num(m.group(2)),
+                "elapsed_s": float(m.group(4)),
+                "vram_mib": float(m.group(3)),
+                "status": "ok",
+                "line": " ".join(m.group(0).split()),
             })
 
         for m in SALIENT.finditer(flat):

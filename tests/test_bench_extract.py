@@ -174,6 +174,41 @@ class TestExtraction(unittest.TestCase):
         self.assertEqual(rows["perplexity"]["elapsed_s"], 96.72)
         self.assertEqual(rows["salient"]["salient_out_err"], 0.24836)
 
+    def test_perplexity_keeps_timing_when_hid_mse_sits_between(self):
+        # Real capture, gemeni msg 2013: hid_mse sits between end_ppl and elapsed,
+        # which used to silently drop both timing fields.
+        payload = {
+            "output": (
+                "140-step Skeleton Hybrid: start_ppl=1778763.37 -> end_ppl=44.88"
+                " | hid_mse: 1.6199 -> 0.4088 | elapsed=96.72s | vram=2911.7 MiB\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = bench.extract(db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["elapsed_s"], 96.72)
+        self.assertEqual(rows[0]["vram_mib"], 2911.7)
+
+    def test_ce_ppl_block_is_extracted(self):
+        # Real capture, gemeni msg 2011: the LB trainer prints a three-line block.
+        payload = {
+            "output": (
+                "start: loss=57.3806 ce_ppl=485165195.41 hid_mse=4.1369\n"
+                "end  : loss=14.5842 ce_ppl=2046.52 hid_mse=0.6475 (drop 74.58%)\n"
+                "vram : 3680.9 MiB | elapsed: 42.2s | tok/s: 247.3\n"
+                "start: loss=33.5738 ce_ppl=18763930.86 hid_mse=1.7346\n"
+                "end  : loss=13.2888 ce_ppl=793.07 hid_mse=0.5995 (drop 60.42%)\n"
+                "vram : 2906.3 MiB | elapsed: 21.88s | tok/s: 477.0\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = bench.extract(db)
+        self.assertEqual(len(rows), 2)
+        first, second = rows
+        self.assertEqual((first["start_ppl"], first["end_ppl"]), (485165195.41, 2046.52))
+        self.assertEqual((first["elapsed_s"], first["vram_mib"]), (42.2, 3680.9))
+        self.assertEqual((second["end_ppl"], second["elapsed_s"]), (793.07, 21.88))
+
     def test_session_filter(self):
         payload = {"output": "[prompt 1 tokens, 1.0 tok/s | generated 2 tokens, 3.0 tok/s]"}
         db = self._make_db([
