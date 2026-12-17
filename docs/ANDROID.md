@@ -80,4 +80,8 @@ built for the S25 Ultra; untested elsewhere).
 - **Not yet run on a physical phone.** The arm64 binary inside the shipped APK
   is verified as aarch64 ELF with no missing shared libraries (`libm`, `libdl`,
   `libc` only), but nobody has installed this APK on real arm64 hardware yet.
+  The emulator cannot close that gap either: an arm64 system image refuses to
+  start on an x86_64 host — `Avd's CPU Architecture 'arm64' is not supported by
+  the QEMU2 emulator on x86_64 host. System image must match the host
+  architecture.` The emulator run above used an x86_64 build of the same code.
   Until someone does, the README keeps its "Linux x86_64" support statement.
