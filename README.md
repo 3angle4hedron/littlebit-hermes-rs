@@ -77,18 +77,84 @@
 
 ---
 
-## 3-Command Quickstart
+## Install
+
+Mission Control is stdlib-only. There is nothing to `pip install` to run it.
 
 ```bash
-# 1. Start Mission Control (:11437) and Local OpenAI API (:11435)
-bash start.sh
-
-# 2. Run the automated test suite (Abstain-First gates, packs, crystallizer, secret scrubber)
-make test
-
-# 3. Open Mission Control in your browser or Hermes Desktop Preview Pane
-#    http://127.0.0.1:11437
+git clone <this-repo> littlebit && cd littlebit
+make setup      # creates .venv, checks Python >= 3.10, prints a preflight report
+make test       # 3 suites; no GPU, no network, no model weights needed
+make start      # Mission Control on :11437
 ```
+
+`make setup` ends by running `scripts/doctor.py`, which prints every piece of the
+stack as measured right now — interpreter, `llama-server` binary, `.gguf` weights,
+GPU, free ports, disk — and the exact command that fixes each gap. Run it any
+time with `make doctor`; nothing in it is assumed.
+
+### Getting weights and the inference binary
+
+`make start` boots the console with no model at all, so the UI is useful before
+any download. A live chat server needs two more pieces:
+
+```bash
+make model      # Qwen3-0.6B Q4_K_M, 378 MiB, SHA-256 verified against HF LFS metadata
+make runtime    # builds llama-server + llama-quantize from runtime/ (~10 min, needs cmake)
+make start      # now serves an OpenAI-compatible API on :11435 too
+```
+
+`make runtime` builds with Vulkan when `glslc` is on PATH (or under the Android
+NDK's `shader-tools`), and falls back to a CPU-only binary when it is not — either
+way you get a working `llama-server`, only the GPU offload differs. Force one with
+`make runtime-vulkan` or `make runtime-cpu`. SPIRV-Headers is fetched and installed
+into `runtime/third_party/` automatically, never system-wide.
+
+Compile concurrency is capped by installed RAM, not just core count, because the
+ggml translation units are heavy: on a 16 GB box use `make runtime JOBS=4`.
+
+Both are optional and both fail loudly rather than silently: a truncated model
+fails its checksum, a missing binary is reported by `start.sh --check` before
+anything launches.
+
+### Runtime CLI
+
+`hub/runtime_mgr.py` is the lifecycle manager `start.sh` calls. It works on its
+own, and every subcommand exits non-zero when the action failed:
+
+```bash
+python3 hub/runtime_mgr.py start models/qwen3-0.6b-base/qwen3-0.6b-base-q4_k_m.gguf --port 11435
+python3 hub/runtime_mgr.py status
+python3 hub/runtime_mgr.py stop --port 11435
+python3 hub/runtime_mgr.py verify some-model.gguf
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--port` | `11435` (`$LITTLEBIT_API_PORT`) | listen port; `stop` only touches this port |
+| `--host` | `127.0.0.1` | bind address |
+| `--alias` | model stem | name clients pass as `model` |
+| `--ngl` | auto from detected VRAM | layers offloaded to GPU |
+| `--threads` | auto from CPU | CPU threads |
+| `--ctx` | auto from VRAM | context window |
+| `--draft-model` | none | speculative-decoding draft GGUF |
+| `--wait` | `90` | seconds to wait for `/health` before reporting |
+
+| Piece | Needed for | Size | Skip it and |
+|---|---|---|---|
+| Python >= 3.10 | everything | 0 | nothing runs |
+| `make model` | live chat | 378 MiB | console still boots, API stays down |
+| `make runtime` | live chat | ~10 min build | console still boots, API stays down |
+| `requirements-train.txt` | training / compression only | ~3 GiB | training refuses, inference unaffected |
+
+### Environment overrides
+
+Every path is resolved from the script's own location, so a fork works anywhere.
+Nothing needs to be exported, but each can be:
+
+`LITTLEBIT_ROOT`, `LITTLEBIT_PYTHON`, `LITTLEBIT_MODEL`, `LITTLEBIT_BIN`,
+`LITTLEBIT_TRAIN_PYTHON`, `LITTLEBIT_MODELS_DIR`, `LITTLEBIT_HOST`,
+`LITTLEBIT_HUB_PORT`, `LITTLEBIT_API_PORT`, `LITTLEBIT_ANDROID_PORT`.
 
 ### Using Inside Hermes Agent (`a-littlebit-of-hermes`)
 * Switch Hermes to your running local model: `/model qwen4-local` (or `/model s25-ultra`)
@@ -114,4 +180,24 @@ make test
 * [Contributing](CONTRIBUTING.md)
 
 ## License
+
 Apache-2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+One qualification, because it is the first thing a company checks and the last
+thing a hobby README says. The vendored `runtime/` tree is a fork of an
+Apache-2.0 project (69 of its 71 files byte-identical, 2 modified with their
+changes noted in-file). Four of its scripts — `runtime/tools/llm/train.py`,
+`make_littlebit_checkpoint.py`, `official_loader.py`, `runtime/tools/ncm/train_sudoku.py`
+— need a SamsungLabs/LittleBit checkout under **CC BY-NC 4.0** and produce
+non-commercial results. Nothing in `hub/`, `reflex/` or `littlebit3/` calls them;
+training through Mission Control does not touch them.
+
+So: running the console, training through `littlebit3/trainer.py`, quantising and
+serving GGUF weights is Apache-2.0 and commercial use is permitted. Running those
+four scripts is not. Weights inherit their base model's license either way.
+
+`littlebit3/` is an independent implementation, not a fork: 4 shared identifier
+names out of 452 (`__init__`, `backward`, `forward`, `main`) and 7 shared lines of
+40+ characters, all generic library boilerplate. [docs/LICENSE-MAP.md](docs/LICENSE-MAP.md)
+has the full file-by-file provenance and the commands to reproduce every number.
+

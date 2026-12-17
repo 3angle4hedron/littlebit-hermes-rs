@@ -4,19 +4,101 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
+  # The headline claim: a naked clone on stock Python serves the control plane
+  # with zero third-party packages installed. This job proves it, it does not
+  # assert it.
+  bare-clone:
+    name: naked clone, python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Confirm no third-party packages are installed
+        run: python3 -m pip list --format=freeze
+
+      - name: Syntax check every module
+        run: python3 -m compileall -q hub littlebit3 reflex hermes-plugin packs tests scripts
+
+      - name: Test suite
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Business skill packs are valid JSON
+        run: |
+          python3 - <<'PY'
+          import glob, json
+          for p in sorted(glob.glob("packs/*.json")):
+              json.load(open(p))
+              print("ok", p)
+          PY
+
+      - name: Preflight report runs
+        run: python3 scripts/doctor.py || echo "doctor exited non-zero (expected without weights)"
+
+      - name: Shell entry points parse
+        run: |
+          bash -n start.sh
+          bash -n scripts/get-model.sh
+          ./start.sh --check
+
+      - name: Boot the console and hit it
+        run: |
+          set -euo pipefail
+          python3 hub/web_server.py --host 127.0.0.1 --port 11497 &
+          SERVER=$!
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:11497/api/status > /dev/null; then break; fi
+            sleep 0.5
+          done
+          echo "--- /api/status"
+          curl -sf http://127.0.0.1:11497/api/status | head -c 400; echo
+          echo "--- /api/reflex/packs"
+          curl -sf http://127.0.0.1:11497/api/reflex/packs | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["ok"] and d["packs"], d; print(len(d["packs"]), "packs")'
+          echo "--- console html"
+          curl -sf -o /dev/null -w "HTTP %{http_code} %{size_download} bytes\n" http://127.0.0.1:11497/
+          kill $SERVER 2>/dev/null || true
+
+  # Packaging debt is a real failure mode: it breaks clones silently.
+  portability:
+    name: portability guard
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Syntax check all Python modules
-        run: python3 -m compileall -q hub littlebit3 reflex hermes-plugin tests
-      - name: Run Abstain-First Reflex & Core Tests
-        run: python3 -m unittest discover -s tests -p "test_*.py" -v
-      - name: Validate Business Skill Packs JSON
+      - name: No hardcoded developer home paths in shipped files
         run: |
-          python3 -c "import glob, json; [json.load(open(p)) for p in glob.glob('packs/*.json')]; print('All packs valid JSON')"
+          set -euo pipefail
+          # Build the needle from two pieces so this workflow cannot match itself.
+          NEEDLE="/home/""hunter"
+          HITS=$(git grep -l -- "$NEEDLE" -- . ':!:.github/workflows/ci.yml' || true)
+          if [ -n "$HITS" ]; then
+            echo "These tracked files hardcode a developer home directory and will break a fresh clone:"
+            echo "$HITS"
+            exit 1
+          fi
+          echo "clean: no absolute home paths in tracked files"
+      - name: Every source module a clone needs is tracked
+        run: |
+          set -euo pipefail
+          MISSING=""
+          for f in reflex/*.py packs/*.py hub/*.py mimic/*.py scripts/*.py; do
+            git ls-files --error-unmatch "$f" >/dev/null 2>&1 || MISSING="$MISSING $f"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "untracked source that a clone would be missing:$MISSING"
+            exit 1
+          fi
+          echo "clean: import graph is fully tracked"

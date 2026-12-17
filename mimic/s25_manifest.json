@@ -1,0 +1,1344 @@
+{
+  "schema_version": 1,
+  "scanned_at": 1797475346,
+  "scan_ms": 283.8,
+  "device": {
+    "serial": "",
+    "model": "SM-S938W",
+    "manufacturer": "samsung",
+    "android_version": "17",
+    "sdk": "37",
+    "soc": "SM8750",
+    "battery_snapshot": "status: 2\n  level: 48\n  temperature: 322\n  Capacity level: -1\n12-16 20:28:29.441  Sending ACTION_BATTERY_CHANGED: level:49, status:3, health:2, remain:0, ac:false, usb:false, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3747, temperature:309, online:1, charging_status:0, cycle_count:0, current_avg:-800000, ps:false, hvc:false, current_event:0x40000000, mcc:0, mcv:0, cc:2467425, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:29:29.706  Sending ACTION_BATTERY_CHANGED: level:49, status:3, health:2, remain:0, ac:false, usb:false, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3823, temperature:316, online:1, charging_status:0, cycle_count:0, current_avg:-379687, ps:false, hvc:false, current_event:0x40000000, mcc:0, mcv:0, cc:2452650, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:33:30.811  Sending ACTION_BATTERY_CHANGED: level:49, status:3, health:2, remain:0, ac:false, usb:false, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3818, temperature:304, online:1, charging_status:0, cycle_count:0, current_avg:-307812, ps:false, hvc:false, current_event:0x40000000, mcc:0, mcv:0, cc:2423100, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:35:31.376  Sending ACTION_BATTERY_CHANGED: level:48, status:3, health:2, remain:0, ac:false, usb:false, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3828, temperature:306, online:1, charging_status:0, cycle_count:0, current_avg:-300781, ps:false, hvc:false, current_event:0x40000000, mcc:0, mcv:0, cc:2413250, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:29.782  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:19111, ac:false, usb:true, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3817, temperature:306, online:4, charging_status:0, cycle_count:0, current_avg:-309375, ps:false, hvc:false, current_event:0x10000000, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:30.555  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:19111, ac:false, usb:true, wireless:false, pogo:false, misc:0x10000, charge_type:2, charger_type:0, voltage:3729, temperature:306, online:4, charging_status:0, cycle_count:0, current_avg:-445312, ps:false, hvc:false, current_event:0x4, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:30.657  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:19111, ac:false, usb:true, wireless:false, pogo:false, misc:0x10010000, charge_type:2, charger_type:0, voltage:3765, temperature:306, online:4, charging_status:0, cycle_count:0, current_avg:-445312, ps:false, hvc:false, current_event:0x8000, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:31.152  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:30224, ac:false, usb:false, wireless:false, pogo:false, misc:0x10010000, charge_type:0, charger_type:0, voltage:3787, temperature:306, online:4, charging_status:0, cycle_count:0, current_avg:-475000, ps:false, hvc:false, current_event:0x10008000, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:31.291  Sending ACTION_BATTERY_CHANGED: level:48, status:3, health:2, remain:0, ac:false, usb:false, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3787, temperature:306, online:1, charging_status:0, cycle_count:0, current_avg:-475000, ps:false, hvc:false, current_event:0x40000004, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:31.340  Sending ACTION_BATTERY_CHANGED: level:48, status:3, health:2, remain:0, ac:false, usb:false, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3750, temperature:306, online:1, charging_status:0, cycle_count:0, current_avg:-475000, ps:false, hvc:false, current_event:0x40000000, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:33.141  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:19111, ac:false, usb:true, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3808, temperature:306, online:4, charging_status:0, cycle_count:0, current_avg:-541406, ps:false, hvc:false, current_event:0x10000000, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:33.882  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:19111, ac:false, usb:true, wireless:false, pogo:false, misc:0x10000, charge_type:2, charger_type:0, voltage:3768, temperature:306, online:4, charging_status:0, cycle_count:0, current_avg:-631250, ps:false, hvc:false, current_event:0x4, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:33.984  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:19111, ac:false, usb:true, wireless:false, pogo:false, misc:0x10010000, charge_type:2, charger_type:0, voltage:3768, temperature:306, online:4, charging_status:0, cycle_count:0, current_avg:-631250, ps:false, hvc:false, current_event:0x8000, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:38.295  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:30224, ac:false, usb:false, wireless:false, pogo:false, misc:0x10010000, charge_type:0, charger_type:0, voltage:3766, temperature:306, online:4, charging_status:0, cycle_count:0, current_avg:-711718, ps:false, hvc:false, current_event:0x10008000, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:38.413  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:30224, ac:false, usb:false, wireless:false, pogo:false, misc:0x10010000, charge_type:0, charger_type:0, voltage:3766, temperature:306, online:1, charging_status:0, cycle_count:0, current_avg:-733593, ps:false, hvc:false, current_event:0x8004, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:38.465  Sending ACTION_BATTERY_CHANGED: level:48, status:3, health:2, remain:0, ac:false, usb:false, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3783, temperature:306, online:1, charging_status:0, cycle_count:0, current_avg:-733593, ps:false, hvc:false, current_event:0x40000000, mcc:0, mcv:0, cc:2398475, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:40.541  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:19147, ac:false, usb:true, wireless:false, pogo:false, misc:0x10000, charge_type:0, charger_type:0, voltage:3818, temperature:307, online:4, charging_status:0, cycle_count:0, current_avg:-682812, ps:false, hvc:false, current_event:0x10000000, mcc:0, mcv:0, cc:2393550, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:41.337  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:19147, ac:false, usb:true, wireless:false, pogo:false, misc:0x10000, charge_type:2, charger_type:0, voltage:3780, temperature:307, online:4, charging_status:0, cycle_count:0, current_avg:-729687, ps:false, hvc:false, current_event:0x4, mcc:0, mcv:0, cc:2393550, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:37:41.436  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:19147, ac:false, usb:true, wireless:false, pogo:false, misc:0x10010000, charge_type:2, charger_type:0, voltage:3780, temperature:307, online:4, charging_status:0, cycle_count:0, current_avg:-729687, ps:false, hvc:false, current_event:0x8000, mcc:0, mcv:0, cc:2393550, present:true, scale:100, technology:Li-ion, protection:0\n12-16 20:41:03.900  Sending ACTION_BATTERY_CHANGED: level:48, status:2, health:2, remain:30516, ac:false, usb:true, wireless:false, pogo:false, misc:0x10010000, charge_type:2, charger_type:0, voltage:3810, temperature:319, online:4, charging_status:0, cycle_count:0, current_avg:-585156, ps:false, hvc:false, current_event:0x8000, mcc:0, mcv:0, cc:2373850, present:true, scale:100, technology:Li-ion, protection:0"
+  },
+  "capabilities": {
+    "has_spen": true,
+    "has_camera_flash": true,
+    "has_nfc": true,
+    "has_uwb": true,
+    "has_bluetooth": true,
+    "has_wifi": true,
+    "has_telephony": true,
+    "has_biometrics": true,
+    "has_termux": false,
+    "has_termux_api": false,
+    "supported_actions": [
+      "phone_open_app",
+      "phone_open_url",
+      "phone_setting",
+      "phone_alarm",
+      "phone_timer",
+      "phone_media",
+      "phone_navigate",
+      "phone_search",
+      "phone_camera",
+      "phone_call",
+      "phone_sms",
+      "phone_ui_tap",
+      "phone_type",
+      "phone_key",
+      "phone_status",
+      "phone_screenshot"
+    ]
+  },
+  "app_count": 136,
+  "user_app_count": 110,
+  "apps": [
+    {
+      "package": "com.aspiraconnect.hf.ab",
+      "component": "com.aspiraconnect.hf.ab/com.aspiraconnect.hf.ks.MainActivity",
+      "name": "Ab",
+      "aliases": [
+        "ab"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.google.android.apps.adm",
+      "component": "com.google.android.apps.adm/.activities.MainActivity",
+      "name": "Adm",
+      "aliases": [
+        "adm"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.adpmobile.android",
+      "component": "com.adpmobile.android/.auth.ui.AuthAppActivity",
+      "name": "Adpmobile",
+      "aliases": [
+        "adpmobile",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "ca.ab.gov.aephin_should_i_eat_this_fish",
+      "component": "ca.ab.gov.aephin_should_i_eat_this_fish/.MainActivity",
+      "name": "Aephin Should I Eat This Fish",
+      "aliases": [
+        "aephin should i eat this fish",
+        "aephin_should_i_eat_this_fish"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.amazon.mShop.android.shopping",
+      "component": "com.amazon.mShop.android.shopping/com.amazon.mShop.home.HomeActivity",
+      "name": "Amazon",
+      "aliases": [
+        "amazon",
+        "shopping"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "aenu.aps3e",
+      "component": "aenu.aps3e/.QuickStartActivity",
+      "name": "Aps3E",
+      "aliases": [
+        "aps3e"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.armsx2",
+      "component": "com.armsx2/.BootSplashActivity",
+      "name": "Armsx2",
+      "aliases": [
+        "armsx2"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.shopify.arrive",
+      "component": "com.shopify.arrive/com.shopify.shopnativeandroid.MainActivity",
+      "name": "Arrive",
+      "aliases": [
+        "arrive"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.atb.ATBMobile",
+      "component": "com.atb.ATBMobile/.ui.MainActivity",
+      "name": "Atbmobile",
+      "aliases": [
+        "atbmobile"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.facebook.aura",
+      "component": "com.facebook.aura/.main.AuraMainActivity",
+      "name": "Aura",
+      "aliases": [
+        "aura"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.azure.authenticator",
+      "component": "com.azure.authenticator/.ui.LaunchActivity",
+      "name": "Authenticator",
+      "aliases": [
+        "authenticator"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.google.android.apps.authenticator2",
+      "component": "com.google.android.apps.authenticator2/.main.MainActivity",
+      "name": "Authenticator2",
+      "aliases": [
+        "authenticator2"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "xyz.blueskyweb.app",
+      "component": "xyz.blueskyweb.app/.MainActivity",
+      "name": "Blueskyweb",
+      "aliases": [
+        "blueskyweb",
+        "app"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.brave.browser",
+      "component": "com.brave.browser/com.google.android.apps.chrome.Main",
+      "name": "Browser",
+      "aliases": [
+        "browser"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.ebay.kijiji.ca",
+      "component": "com.ebay.kijiji.ca/.MainActivity",
+      "name": "Ca",
+      "aliases": [
+        "ca"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.sec.android.app.popupcalculator",
+      "component": "com.sec.android.app.popupcalculator/.Calculator",
+      "name": "Calculator",
+      "aliases": [
+        "calculator",
+        "calc",
+        "popupcalculator"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.calendar",
+      "component": "com.samsung.android.calendar/com.samsung.android.app.calendar.activity.MainActivity",
+      "name": "Calendar",
+      "aliases": [
+        "calendar",
+        "schedule"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.app.cameraassistant",
+      "component": "com.samsung.android.app.cameraassistant/.MainActivity",
+      "name": "Cameraassistant",
+      "aliases": [
+        "cameraassistant"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.openai.chatgpt",
+      "component": "com.openai.chatgpt/.MainActivity",
+      "name": "Chatgpt",
+      "aliases": [
+        "chatgpt"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.anthropic.claude",
+      "component": "com.anthropic.claude/.mainactivity.MainActivity",
+      "name": "Claude",
+      "aliases": [
+        "claude"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.sec.android.app.clockpackage",
+      "component": "com.sec.android.app.clockpackage/.ClockPackage",
+      "name": "Clock",
+      "aliases": [
+        "clock",
+        "alarm",
+        "timer",
+        "stopwatch",
+        "clockpackage"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.valvesoftware.android.steam.community",
+      "component": "com.valvesoftware.android.steam.community/.MainActivity",
+      "name": "Community",
+      "aliases": [
+        "community"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "xendroid.compose",
+      "component": "xendroid.compose/.MainActivity",
+      "name": "Compose",
+      "aliases": [
+        "compose"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "ca.ab.gov.digitalwallet",
+      "component": "ca.ab.gov.digitalwallet/.MainActivity",
+      "name": "Digitalwallet",
+      "aliases": [
+        "digitalwallet"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.discord",
+      "component": "com.discord/.main.MainDefault",
+      "name": "Discord",
+      "aliases": [
+        "discord"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.google.android.apps.docs",
+      "component": "com.google.android.apps.docs/.app.NewMainProxyActivity",
+      "name": "Docs",
+      "aliases": [
+        "docs"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.google.android.apps.docs.editors.docs",
+      "component": "com.google.android.apps.docs.editors.docs/com.google.android.apps.docs.app.NewMainProxyActivity",
+      "name": "Docs",
+      "aliases": [
+        "docs"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.ubercab.eats",
+      "component": "com.ubercab.eats/.core.activity.LauncherActivity",
+      "name": "Eats",
+      "aliases": [
+        "eats"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.app.find",
+      "component": "com.samsung.android.app.find/.MainActivity",
+      "name": "Find",
+      "aliases": [
+        "find"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.google.android.apps.fitness",
+      "component": "com.google.android.apps.fitness/.welcome.WelcomeActivity",
+      "name": "Fitness",
+      "aliases": [
+        "fitness"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.flashfoodapp.android",
+      "component": "com.flashfoodapp.android/.MainActivity",
+      "name": "Flashfoodapp",
+      "aliases": [
+        "flashfoodapp",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.foodhero.app",
+      "component": "com.foodhero.app/.ui.v2.app.MainActivity",
+      "name": "Foodhero",
+      "aliases": [
+        "foodhero",
+        "app"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.venezianoapp.frusta",
+      "component": "com.venezianoapp.frusta/.WhipActivity",
+      "name": "Frusta",
+      "aliases": [
+        "frusta"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.app.watchmanager",
+      "component": "com.samsung.android.app.watchmanager/.setupwizard.SetupWizardWelcomeActivity",
+      "name": "Galaxy Wearable",
+      "aliases": [
+        "galaxy wearable",
+        "wearable",
+        "watchmanager"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.cronometer.android.gold",
+      "component": "com.cronometer.android.gold/com.cronometer.cronometer.MainActivity",
+      "name": "Gold",
+      "aliases": [
+        "gold"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.goodlock",
+      "component": "com.samsung.android.goodlock/.MainActivity",
+      "name": "Goodlock",
+      "aliases": [
+        "goodlock"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.guidebook.android",
+      "component": "com.guidebook.android/.app.activity.LaunchActivity",
+      "name": "Guidebook",
+      "aliases": [
+        "guidebook",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.rfandango.haku_x",
+      "component": "com.rfandango.haku_x/.LauncherActivity",
+      "name": "Haku X",
+      "aliases": [
+        "haku x",
+        "haku_x"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.indeed.android.jobsearch",
+      "component": "com.indeed.android.jobsearch/.LaunchActivity",
+      "name": "Jobsearch",
+      "aliases": [
+        "jobsearch"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "org.joinmastodon.android",
+      "component": "org.joinmastodon.android/.MainActivity",
+      "name": "Joinmastodon",
+      "aliases": [
+        "joinmastodon",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.facebook.katana",
+      "component": "com.facebook.katana/.LoginActivity",
+      "name": "Katana",
+      "aliases": [
+        "katana"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.keyscafe",
+      "component": "com.samsung.android.keyscafe/.main.ui.KeysCafeSplashActivity",
+      "name": "Keyscafe",
+      "aliases": [
+        "keyscafe"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.kiriengine.app",
+      "component": "com.kiriengine.app/.app_entrance.ui.SplashActivity",
+      "name": "Kiriengine",
+      "aliases": [
+        "kiriengine",
+        "app"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "io.github.lime3ds.android",
+      "component": "io.github.lime3ds.android/org.citra.citra_emu.ui.main.MainActivity",
+      "name": "Lime3Ds",
+      "aliases": [
+        "lime3ds",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.limebike",
+      "component": "com.limebike/.launcher.LauncherActivity",
+      "name": "Limebike",
+      "aliases": [
+        "limebike"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.linkedin.android",
+      "component": "com.linkedin.android/.authenticator.LaunchActivityDefault",
+      "name": "Linkedin",
+      "aliases": [
+        "linkedin",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "me.magnum.melonds",
+      "component": "me.magnum.melonds/.ui.romlist.RomListActivity",
+      "name": "Melonds",
+      "aliases": [
+        "melonds"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.seel.morningstar",
+      "component": "com.seel.morningstar/.MainActivity",
+      "name": "Morningstar",
+      "aliases": [
+        "morningstar"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.vanilla.mtgcounter",
+      "component": "com.vanilla.mtgcounter/.MainActivity",
+      "name": "Mtgcounter",
+      "aliases": [
+        "mtgcounter"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.telus.myaccount",
+      "component": "com.telus.myaccount/com.telus.mytelusapp.MainActivity",
+      "name": "Myaccount",
+      "aliases": [
+        "myaccount"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "ca.alberta.myhealthrecords",
+      "component": "ca.alberta.myhealthrecords/life.league.albertahealth.features.AlbertaHealthActivity",
+      "name": "Myhealthrecords",
+      "aliases": [
+        "myhealthrecords"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.telus.mywifi",
+      "component": "com.telus.mywifi/.screens.main.MainActivity",
+      "name": "Mywifi",
+      "aliases": [
+        "mywifi"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.facebook.orca",
+      "component": "com.facebook.orca/.auth.StartScreenActivity",
+      "name": "Orca",
+      "aliases": [
+        "orca"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.microsoft.office.outlook",
+      "component": "com.microsoft.office.outlook/.MainActivity",
+      "name": "Outlook",
+      "aliases": [
+        "outlook"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.paypal.android.p2pmobile",
+      "component": "com.paypal.android.p2pmobile/com.paypal.oslo.app.MainActivity",
+      "name": "P2Pmobile",
+      "aliases": [
+        "p2pmobile"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.patreon.android",
+      "component": "com.patreon.android/.screens.launcher.LauncherActivity",
+      "name": "Patreon",
+      "aliases": [
+        "patreon",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.pentastic",
+      "component": "com.samsung.android.pentastic/.settings.SettingsActivity",
+      "name": "Pentastic",
+      "aliases": [
+        "pentastic"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.pinterest",
+      "component": "com.pinterest/.activity.PinterestActivity",
+      "name": "Pinterest",
+      "aliases": [
+        "pinterest"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.pocketguard.android.app",
+      "component": "com.pocketguard.android.app/.MainActivity",
+      "name": "Pocketguard",
+      "aliases": [
+        "pocketguard",
+        "app"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.shopify.pos",
+      "component": "com.shopify.pos/.MainActivity",
+      "name": "Pos",
+      "aliases": [
+        "pos"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "org.ppsspp.ppsspp",
+      "component": "org.ppsspp.ppsspp/.PpssppActivity",
+      "name": "Ppsspp",
+      "aliases": [
+        "ppsspp"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.privateinternetaccess.android",
+      "component": "com.privateinternetaccess.android/com.kape.vpn.MainActivity",
+      "name": "Privateinternetaccess",
+      "aliases": [
+        "privateinternetaccess",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.amazon.flex.rabbit",
+      "component": "com.amazon.flex.rabbit/com.amazon.rabbit.android.presentation.core.LaunchActivity",
+      "name": "Rabbit",
+      "aliases": [
+        "rabbit"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.rarlab.rar",
+      "component": "com.rarlab.rar/.MainActivity",
+      "name": "Rar",
+      "aliases": [
+        "rar"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.google.android.apps.subscriptions.red",
+      "component": "com.google.android.apps.subscriptions.red/.LauncherActivity",
+      "name": "Red",
+      "aliases": [
+        "red"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.reddit.frontpage",
+      "component": "com.reddit.frontpage/launcher.default",
+      "name": "Reddit",
+      "aliases": [
+        "reddit",
+        "frontpage"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.ziprecruiter.android.release",
+      "component": "com.ziprecruiter.android.release/com.ziprecruiter.android.features.main.MainActivity",
+      "name": "Release",
+      "aliases": [
+        "release"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.route.app",
+      "component": "com.route.app/.ui.MainActivity",
+      "name": "Route",
+      "aliases": [
+        "route",
+        "app"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "io.salussafety.salus",
+      "component": "io.salussafety.salus/com.salussafety.salus.ui.main.MainActivity",
+      "name": "Salus",
+      "aliases": [
+        "salus"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.app.notes",
+      "component": "com.samsung.android.app.notes/.memolist.MemoListActivity",
+      "name": "Samsung Notes",
+      "aliases": [
+        "samsung notes",
+        "notes"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.spay",
+      "component": "com.samsung.android.spay/.ui.SpayMainActivity",
+      "name": "Samsung Wallet",
+      "aliases": [
+        "samsung wallet",
+        "wallet",
+        "spay"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.cxsw.sdprinter",
+      "component": "com.cxsw.sdprinter/.FlutterMainActivity",
+      "name": "Sdprinter",
+      "aliases": [
+        "sdprinter"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "org.thoughtcrime.securesms",
+      "component": "org.thoughtcrime.securesms/.RoutingActivity",
+      "name": "Securesms",
+      "aliases": [
+        "securesms"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.shopify.mobile",
+      "component": "com.shopify.mobile/.MainActivity",
+      "name": "Shopify",
+      "aliases": [
+        "shopify",
+        "mobile"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.signalmesh.app",
+      "component": "com.signalmesh.app/.MainActivity",
+      "name": "Signalmesh",
+      "aliases": [
+        "signalmesh",
+        "app"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.silicongambit.app",
+      "component": "com.silicongambit.app/.TrailIcon0",
+      "name": "Silicongambit",
+      "aliases": [
+        "silicongambit",
+        "app"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.sitedocs.mobile",
+      "component": "com.sitedocs.mobile/crc646b96ba6e5f52e458.MainActivity",
+      "name": "Sitedocs",
+      "aliases": [
+        "sitedocs",
+        "mobile"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.ncconsulting.skipthedishes_android",
+      "component": "com.ncconsulting.skipthedishes_android/ca.skipthedishes.customer.features.splash.ui.SplashActivity",
+      "name": "Skipthedishes Android",
+      "aliases": [
+        "skipthedishes android",
+        "skipthedishes_android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "jayraavi.SoloMatch",
+      "component": "jayraavi.SoloMatch/.MainActivity",
+      "name": "Solo Match",
+      "aliases": [
+        "solo match",
+        "solomatch"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.soundcloud.android",
+      "component": "com.soundcloud.android/.launcher.LauncherActivity",
+      "name": "Soundcloud",
+      "aliases": [
+        "soundcloud",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.spotify.music",
+      "component": "com.spotify.music/.MainActivity",
+      "name": "Spotify",
+      "aliases": [
+        "spotify",
+        "music"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.subway.mobile.subwayapp03",
+      "component": "com.subway.mobile.subwayapp03/com.subway.na.lower.MainActivity",
+      "name": "Subwayapp03",
+      "aliases": [
+        "subwayapp03"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.mcdonalds.superapp",
+      "component": "com.mcdonalds.superapp/com.mcdonalds.mcdcoreapp.common.activity.SplashActivity",
+      "name": "Superapp",
+      "aliases": [
+        "superapp"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.td",
+      "component": "com.td/.mobile.controllers.StartupActivity",
+      "name": "Td",
+      "aliases": [
+        "td"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "org.telegram.messenger",
+      "component": "org.telegram.messenger/.DefaultIcon",
+      "name": "Telegram",
+      "aliases": [
+        "telegram",
+        "messenger"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.einnovation.temu",
+      "component": "com.einnovation.temu/com.baogong.splash.activity.MainFrameActivity",
+      "name": "Temu",
+      "aliases": [
+        "temu"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.app.tgtg",
+      "component": "com.app.tgtg/.feature.login.SplashActivity",
+      "name": "Tgtg",
+      "aliases": [
+        "tgtg"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.zhiliaoapp.musically",
+      "component": "com.zhiliaoapp.musically/com.ss.android.ugc.aweme.splash.SplashActivity",
+      "name": "Tiktok",
+      "aliases": [
+        "tiktok",
+        "musically"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.app.tips",
+      "component": "com.samsung.android.app.tips/.TipsMainActivity",
+      "name": "Tips",
+      "aliases": [
+        "tips"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.kraken.trade",
+      "component": "com.kraken.trade/.MainActivity",
+      "name": "Trade",
+      "aliases": [
+        "trade"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.transferwise.android",
+      "component": "com.transferwise.android/.activity.SplashActivity",
+      "name": "Transferwise",
+      "aliases": [
+        "transferwise",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.google.android.apps.translate",
+      "component": "com.google.android.apps.translate/.TranslateActivity",
+      "name": "Translate",
+      "aliases": [
+        "translate"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.oculus.twilight",
+      "component": "com.oculus.twilight/.crossapp.activity.XOCLoginActivity",
+      "name": "Twilight",
+      "aliases": [
+        "twilight"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.twitter.android",
+      "component": "com.twitter.android/com.x.android.main.MainActivity",
+      "name": "Twitter",
+      "aliases": [
+        "twitter",
+        "x",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.axiacomm.TypeS",
+      "component": "com.axiacomm.TypeS/.StartupActivity",
+      "name": "Type S",
+      "aliases": [
+        "type s",
+        "types"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.ubercab",
+      "component": "com.ubercab/.presidio.app.core.root.RootActivity",
+      "name": "Ubercab",
+      "aliases": [
+        "ubercab"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.jotform.v2",
+      "component": "com.jotform.v2/com.jotform.MainActivity",
+      "name": "V2",
+      "aliases": [
+        "v2"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "org.videolan.vlc",
+      "component": "org.videolan.vlc/.StartActivity",
+      "name": "Vlc",
+      "aliases": [
+        "vlc"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.sec.android.app.voicenote",
+      "component": "com.sec.android.app.voicenote/.main.VNMainActivity",
+      "name": "Voice Recorder",
+      "aliases": [
+        "voice recorder",
+        "recorder",
+        "voicenote"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.whatsapp.w4b",
+      "component": "com.whatsapp.w4b/com.whatsapp.Main",
+      "name": "W4B",
+      "aliases": [
+        "w4b"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.google.android.apps.walletnfcrel",
+      "component": "com.google.android.apps.walletnfcrel/com.google.commerce.tapandpay.android.wallet.WalletActivity",
+      "name": "Walletnfcrel",
+      "aliases": [
+        "walletnfcrel"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "io.wallpaperengine.weclient",
+      "component": "io.wallpaperengine.weclient/.BrowseActivity",
+      "name": "Weclient",
+      "aliases": [
+        "weclient"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.whatsapp",
+      "component": "com.whatsapp/.Main",
+      "name": "Whatsapp",
+      "aliases": [
+        "whatsapp"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "abdelrahman.wifianalyzerpro",
+      "component": "abdelrahman.wifianalyzerpro/.MainActivity",
+      "name": "Wifianalyzerpro",
+      "aliases": [
+        "wifianalyzerpro"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.wizards.winter_orb",
+      "component": "com.wizards.winter_orb/.features.loading.LoadingActivity",
+      "name": "Winter Orb",
+      "aliases": [
+        "winter orb",
+        "winter_orb"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "sound.buttons.world.app",
+      "component": "sound.buttons.world.app/.MainActivity",
+      "name": "World",
+      "aliases": [
+        "world",
+        "app"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.worldscenarios.app",
+      "component": "com.worldscenarios.app/.MainActivity",
+      "name": "Worldscenarios",
+      "aliases": [
+        "worldscenarios",
+        "app"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.ringledger.wwe",
+      "component": "com.ringledger.wwe/.MainActivity",
+      "name": "Wwe",
+      "aliases": [
+        "wwe"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.towneers.www",
+      "component": "com.towneers.www/.launcher.LauncherActivity",
+      "name": "Www",
+      "aliases": [
+        "www"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "net.zedge.android",
+      "component": "net.zedge.android/.MainThanksgiving",
+      "name": "Zedge",
+      "aliases": [
+        "zedge",
+        "android"
+      ],
+      "user_installed": true
+    },
+    {
+      "package": "com.samsung.android.bixby.agent",
+      "component": "com.samsung.android.bixby.agent/com.samsung.android.bixby.assistanthome.AssistantHomeLauncherActivity",
+      "name": "Agent",
+      "aliases": [
+        "agent"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.google.android.apps.bard",
+      "component": "com.google.android.apps.bard/.shellapp.BardEntryPointActivity",
+      "name": "Bard",
+      "aliases": [
+        "bard"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.sec.android.app.camera",
+      "component": "com.sec.android.app.camera/.Camera",
+      "name": "Camera",
+      "aliases": [
+        "camera",
+        "take a photo"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.android.chrome",
+      "component": "com.android.chrome/com.google.android.apps.chrome.Main",
+      "name": "Chrome",
+      "aliases": [
+        "chrome",
+        "browser",
+        "web"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.samsung.android.app.contacts",
+      "component": "com.samsung.android.app.contacts/com.samsung.android.contacts.contactslist.PeopleActivity",
+      "name": "Contacts",
+      "aliases": [
+        "contacts"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.sec.android.easyMover",
+      "component": "com.sec.android.easyMover/.ui.launch.LauncherActivity",
+      "name": "Easy Mover",
+      "aliases": [
+        "easy mover",
+        "easymover"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.sec.android.gallery3d",
+      "component": "com.sec.android.gallery3d/com.samsung.android.gallery.app.activity.GalleryActivity",
+      "name": "Gallery",
+      "aliases": [
+        "gallery",
+        "photos",
+        "gallery3d"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.google.android.gm",
+      "component": "com.google.android.gm/.ConversationListActivityGmail",
+      "name": "Gmail",
+      "aliases": [
+        "gmail",
+        "email",
+        "mail"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.google.android.apps.messaging",
+      "component": "com.google.android.apps.messaging/.ui.ConversationListActivity",
+      "name": "Google Messages",
+      "aliases": [
+        "google messages",
+        "messages",
+        "texts",
+        "messaging"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.google.android.apps.photos",
+      "component": "com.google.android.apps.photos/.home.HomeActivity",
+      "name": "Google Photos",
+      "aliases": [
+        "google photos",
+        "photos"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.google.android.googlequicksearchbox",
+      "component": "com.google.android.googlequicksearchbox/.SearchActivity",
+      "name": "Googlequicksearchbox",
+      "aliases": [
+        "googlequicksearchbox"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.google.android.apps.maps",
+      "component": "com.google.android.apps.maps/com.google.android.maps.MapsActivity",
+      "name": "Maps",
+      "aliases": [
+        "maps",
+        "google maps",
+        "navigation"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.sec.android.app.myfiles",
+      "component": "com.sec.android.app.myfiles/.ui.MainActivity",
+      "name": "My Files",
+      "aliases": [
+        "my files",
+        "files",
+        "file manager",
+        "myfiles"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "ca.bell.selfserve.mybellmobile",
+      "component": "ca.bell.selfserve.mybellmobile/.ui.splash.view.SplashActivity",
+      "name": "Mybellmobile",
+      "aliases": [
+        "mybellmobile"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.samsung.android.dialer",
+      "component": "com.samsung.android.dialer/.DialtactsActivity",
+      "name": "Phone",
+      "aliases": [
+        "phone",
+        "dialer",
+        "call"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.bell.ptt",
+      "component": "com.bell.ptt/.StartupActivity",
+      "name": "Ptt",
+      "aliases": [
+        "ptt"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.sec.android.app.sbrowser",
+      "component": "com.sec.android.app.sbrowser/.SBrowserMainActivity",
+      "name": "Samsung Internet",
+      "aliases": [
+        "samsung internet",
+        "internet",
+        "sbrowser"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.sec.android.app.samsungapps",
+      "component": "com.sec.android.app.samsungapps/.SamsungAppsMainActivity",
+      "name": "Samsungapps",
+      "aliases": [
+        "samsungapps"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.samsung.android.samsungpass",
+      "component": "com.samsung.android.samsungpass/.launcher.EntryLauncher",
+      "name": "Samsungpass",
+      "aliases": [
+        "samsungpass"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.samsung.knox.securefolder",
+      "component": "com.samsung.knox.securefolder/.presentation.switcher.view.SecureFolderShortcutActivity",
+      "name": "Securefolder",
+      "aliases": [
+        "securefolder"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.android.settings",
+      "component": "com.android.settings/.Settings",
+      "name": "Settings",
+      "aliases": [
+        "settings",
+        "preferences"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.samsung.android.app.sketchbook",
+      "component": "com.samsung.android.app.sketchbook/.application.DrawingActivity",
+      "name": "Sketchbook",
+      "aliases": [
+        "sketchbook"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.microsoft.skydrive",
+      "component": "com.microsoft.skydrive/.MainActivity",
+      "name": "Skydrive",
+      "aliases": [
+        "skydrive"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.google.android.apps.tachyon",
+      "component": "com.google.android.apps.tachyon/.MainActivity",
+      "name": "Tachyon",
+      "aliases": [
+        "tachyon"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.android.vending",
+      "component": "com.android.vending/.AssetBrowserActivity",
+      "name": "Vending",
+      "aliases": [
+        "vending"
+      ],
+      "user_installed": false
+    },
+    {
+      "package": "com.google.android.youtube",
+      "component": "com.google.android.youtube/.app.honeycomb.Shell$HomeActivity",
+      "name": "Youtube",
+      "aliases": [
+        "youtube",
+        "yt"
+      ],
+      "user_installed": false
+    }
+  ]
+}

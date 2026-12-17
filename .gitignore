@@ -19,10 +19,12 @@ littlebit3/jobs/
 hub/logs/
 hub/catalog_cache.json
 hub/runtime_state.json
+hub/swarm_state.json
 hub/*_tree.json
 hub/*_files*.json
 reflex/competence_ledger.json
 reflex/hotload_state.json
+reflex/shadow_state.json
 evidence/
 attic/
 
@@ -33,3 +35,7 @@ __pycache__/
 .venv/
 .DS_Store
 *.tmp
+
+# Binary collateral without a source file stays out of git
+docs/*.docx
+docs/*.pptx

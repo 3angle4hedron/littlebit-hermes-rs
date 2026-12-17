@@ -33,15 +33,37 @@ for _p in (str(PROJECT_ROOT), str(HUB_DIR), str(LB3_DIR)):
 
 from catalog import download_model, recommend_for_device, search_any_hf
 from hardware import detect_all_devices
+from packs.builder import create_custom_pack, list_pack_templates, verify_all_packs
 from reflex import (
     CompetenceLedger,
+    check_code_with_lsp,
     crystallize_workflow,
+    detect_lsp_servers,
+    discover_hermes_mcp_servers,
     evaluate_reflex,
+    evaluate_skill_live,
+    get_shadow_status,
     hotload_status,
+    inspect_and_stage_skill,
     install_business_pack,
+    introspect_mcp_to_pack,
+    list_architect_jobs,
     list_business_packs,
+    plan_model_for_goal,
     record_mastery_example,
+    run_shadow_comparison,
+    search_skill_shop,
+    set_shadow_mode,
+    start_architect_job,
     sync_existing_skills_and_history,
+    dispatch_swarm_task,
+    get_swarm_status,
+    list_swarm_presets,
+    plan_swarm,
+    scan_trained_swarm_assets,
+    start_multi_port_swarm,
+    start_shared_lora_swarm,
+    stop_swarm,
 )
 from runtime_mgr import android_deploy, get_server_status, rea_verify_artifact, start_server, stop_server
 import trainer
@@ -240,6 +262,13 @@ HUB_HTML = r"""<!doctype html>
   .gate-item { padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border); background: #0c0c0f; font-size: 12px; }
   .gate-item.pass { border-color: rgba(52,211,153,.4); color: var(--good); }
   .gate-item.fail { border-color: rgba(251,113,133,.35); color: var(--bad); }
+  .scope-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
+  .scope-card { padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: #0c0c0f; cursor: pointer; transition: .15s; }
+  .scope-card:hover { border-color: var(--border-strong); }
+  .scope-card.selected { border-color: var(--brand); background: rgba(129,140,248,0.08); }
+  .info-banner { background: rgba(129,140,248,0.08); border: 1px solid rgba(129,140,248,0.28); border-radius: 8px; padding: 10px 12px; font-size: 12.5px; color: var(--fg); margin-bottom: 14px; line-height: 1.5; }
+  label.chk { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0c0c0f; font-size: 12px; cursor: pointer; }
+  label.chk input { flex: 0; min-width: auto; margin: 0; }
 </style>
 </head>
 <body>
@@ -247,7 +276,7 @@ HUB_HTML = r"""<!doctype html>
   <header>
     <div>
       <div class="brand-row"><span class="brand-mark"></span><h1>A LittleBit Of Hermes</h1></div>
-      <div class="tagline">Build it once, make it a skill, do it forever for free · Abstain-First Local Reflex Runtime</div>
+      <div class="tagline">Build it once, make it a skill, do it forever for free · Model Architect · Shadow Mode · LSP &amp; MCP Verified</div>
     </div>
     <div class="row">
       <select id="devSelect">
@@ -269,51 +298,195 @@ HUB_HTML = r"""<!doctype html>
       <div id="srvBox" class="mono">Checking :11435 &amp; :11436...</div>
     </div>
     <div class="card">
-      <h2>Live Activity &amp; Cloud Capture</h2>
+      <h2>Live Activity &amp; Shadow Mode</h2>
       <div id="actBox" class="mono">Idle</div>
       <div id="toast"></div>
     </div>
   </div>
 
   <div class="tabs">
-    <button class="tab active" onclick="showTab('reflex', this)">Reflex Gate &amp; Skills</button>
+    <button class="tab active" onclick="showTab('architect', this)">Model Architect</button>
+    <button class="tab" onclick="showTab('swarm', this)">Swarm Studio</button>
+    <button class="tab" onclick="showTab('reflex', this)">Reflex, Skill Shop &amp; Packs</button>
+    <button class="tab" onclick="showTab('bridges', this)">LSP &amp; MCP Bridges</button>
     <button class="tab" onclick="showTab('models', this)">Models &amp; Downloads</button>
     <button class="tab" onclick="showTab('train', this)">GPU Training</button>
     <button class="tab" onclick="showTab('chat', this)">Local Chat</button>
     <button class="tab" onclick="showTab('s25', this)">S25 Ultra Edge</button>
   </div>
 
-  <div id="tab-reflex" class="panel active">
+  <div id="tab-swarm" class="panel">
     <div class="grid-2">
       <div class="card">
-        <h2>Abstain-First Reflex Gate Tester</h2>
-        <div class="sub" style="margin-bottom:10px">Test any task right now. If local muscle memory isn't trained &amp; verified, it refuses to guess and tells you honestly to escalate.</div>
+        <h2>Swarm Studio — Live VRAM Budget (Option A vs Option B)</h2>
+        <div class="sub" style="margin-bottom:10px">Run multiple specialized local agent models simultaneously on ONE GPU: <b>Option A</b> (Parallel Multi-Port `:11441+`) or <b>Option B</b> (Shared-Base Multi-LoRA Pool `:11440` with per-request adapter hot-swap).</div>
+        <div class="row" style="margin-bottom:10px">
+          <select id="swarmPreset" onchange="planSwarmUI()">
+            <option value="security-ops">Local Security Ops Swarm (Recon + Log Watcher + Code Auditor)</option>
+            <option value="business-ops">Business Ops Swarm (Support + CRM + DevOps)</option>
+            <option value="agency-dev">Web Agency &amp; Engineering Swarm (Website Builder + Code Inspector)</option>
+          </select>
+          <button class="primary" onclick="planSwarmUI()">Calculate Live VRAM</button>
+          <button class="bad" onclick="stopSwarmUI()">Stop Swarm</button>
+        </div>
+        <div id="swarmPlanBox" class="card-sub sub">Calculating live VRAM budget...</div>
+      </div>
+
+      <div class="card">
+        <h2>Active Local Swarm Agents &amp; Parallel Dispatcher</h2>
+        <div id="swarmStatusBox" class="mono" style="margin-bottom:10px">Checking active swarm...</div>
+        <div class="row" style="margin-bottom:8px">
+          <input id="swarmPrompt" placeholder="Send one event/prompt to fire ALL active specialists simultaneously..." onkeydown="if(event.key==='Enter') dispatchSwarmUI()" />
+          <button class="good" onclick="dispatchSwarmUI()">⚡ Fan-Out All Agents</button>
+        </div>
+        <div id="swarmDispatchOut" class="sub" style="max-height:220px; overflow-y:auto"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Local Swarm Assets (Standalone GGUFs for Option A · Tiny LoRA GGUFs for Option B)</h2>
+      <div id="swarmAssetsBox" class="mono sub">Scanning models/...</div>
+    </div>
+  </div>
+
+  <div id="tab-architect" class="panel active">
+    <div class="card" style="margin-bottom:14px">
+      <h2>1. What do you want this local model for?</h2>
+      <div class="sub" style="margin-bottom:10px">Describe the job in plain English. The Architect picks the best base model for your hardware, searches the live Hermes Skill Shop &amp; Business Packs, asks how much of your Hermes to include, then trains, runs real automated evals + ABSTAIN red-team tests, graduates passing skills, and serves it live on :11435.</div>
+      <div class="row">
+        <input id="archGoal" placeholder="e.g. Fast local client website builder, or Private CRM & support ticket triage, or S25 Ultra voice controller" onkeydown="if(event.key==='Enter') planArchitect()" />
+        <select id="archTier" style="max-width:210px">
+          <option value="auto">Auto-pick model for hardware</option>
+          <option value="edge_fast">Fast Edge (Qwen3-0.6B · ~395MB)</option>
+          <option value="specialist_balanced">Balanced Specialist (Qwen3-1.7B · ~1.1GB)</option>
+          <option value="agency_pro">Agency / Coding Pro (Qwen3-4B · ~2.5GB)</option>
+          <option value="littlebit_sub1bit">LittleBit-3.5 Sub-1-Bit Hybrid</option>
+        </select>
+        <button class="primary" onclick="planArchitect()">Plan Model</button>
+      </div>
+    </div>
+
+    <div id="archPlanWrap" style="display:none">
+      <div class="grid-2">
+        <div class="card">
+          <h2>2. Selected Base Model &amp; Recipe</h2>
+          <div id="archModelBox" class="sub">...</div>
+          <div class="row" style="margin-top:10px">
+            <label class="sub">Model ID <input id="archModelId" style="width:200px" /></label>
+            <label class="sub">Steps <input id="archSteps" type="number" value="65" style="width:82px; min-width:70px" /></label>
+          </div>
+        </div>
+        <div class="card">
+          <h2>3. Business Packs &amp; Hermes Skill Shop</h2>
+          <div class="sub" style="margin-bottom:6px">Matched Packs (checked will be trained &amp; live-tested):</div>
+          <div id="archPacksBox" class="row" style="margin-bottom:10px"></div>
+          <div class="sub" style="margin-bottom:6px">Hermes Skill Shop matches (staged directly into training):</div>
+          <div id="archShopBox" class="row"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <h2>4. How much of your Hermes should this model learn? (Always Your Choice)</h2>
+        <div class="scope-grid" id="archScopeGrid">
+          <div class="scope-card selected" data-scope="focused" onclick="pickScope('focused', this)">
+            <div class="row" style="justify-content:space-between"><b>Focused Specialist</b><span class="pill good">Cleanest</span></div>
+            <div class="sub" style="margin-top:6px">Train ONLY on this goal's selected Business Packs + Skill Shop skills + minimal chat/ABSTAIN safety anchor. Zero bleed from unrelated chats.</div>
+          </div>
+          <div class="scope-card" data-scope="parts" onclick="pickScope('parts', this)">
+            <div class="row" style="justify-content:space-between"><b>Parts of My Hermes</b><span class="pill lb">Selective</span></div>
+            <div class="sub" style="margin-top:6px">Include ONLY your selected local Hermes skills + topic-matching scrubbed history from state.db.</div>
+          </div>
+          <div class="scope-card" data-scope="all" onclick="pickScope('all', this)">
+            <div class="row" style="justify-content:space-between"><b>All of My Hermes</b><span class="pill warn">Full Clone</span></div>
+            <div class="sub" style="margin-top:6px">Train on ALL scrubbed visible sessions in state.db, ALL ~/.agents/skills, cloud captures, packs, Skill Shop, and 2× feedback fixes.</div>
+          </div>
+        </div>
+        <div id="archPartsPicker" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border)">
+          <div class="sub" style="margin-bottom:6px">Select specific local Hermes skills to include in <b>Parts of My Hermes</b>:</div>
+          <div id="archLocalSkillsBox" class="row" style="max-height:130px; overflow-y:auto"></div>
+        </div>
+        <div class="row" style="margin-top:14px; justify-content:space-between">
+          <div class="sub">After GPU training, the Architect automatically serves the GGUF on :11435, runs real positive + red-team ABSTAIN evals (with LSP checks), and only graduates skills scoring ≥80%.</div>
+          <button class="primary" onclick="launchArchitectBuild()">▶ Build, Train, Auto-Test &amp; Serve</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Architect Builds &amp; Automated Eval Scoreboards</h2>
+      <div id="archJobsBox" class="sub">No Architect builds yet. Describe a model above and click "Plan Model".</div>
+    </div>
+  </div>
+
+  <div id="tab-reflex" class="panel">
+    <div class="info-banner">
+      <b>What does <span class="pill warn">LEARNING (ABSTAINS)</span> mean?</b> Every newly installed pack or skill starts in <b>LEARNING</b> so the local model <b>refuses to guess</b> and escalates to cloud Hermes until it is trained &amp; passes real automated tests (≥80% task pass + ≥80% red-team <code>ABSTAIN:</code> boundary pass). Enable <b>Shadow Mode</b> below to let it predict silently alongside cloud turns and auto-graduate at ≥90% agreement!
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Abstain-First Reflex Gate Tester (5 Gates incl. LSP)</h2>
+        <div class="sub" style="margin-bottom:10px">Test any task right now. Checks Skill Match → Mastered Status → Tool Allowlist &amp; Safety → LSP Verification → Logprob Confidence Floor.</div>
         <div class="row" style="margin-bottom:10px">
           <input id="rxPrompt" placeholder="e.g. Build a landing page for Acme Dental, or Delete /var/lib/postgres" onkeydown="if(event.key==='Enter') testReflex()" />
           <button class="primary" onclick="testReflex()">Test Gate</button>
         </div>
-        <div id="rxResult" class="card-sub sub">Enter a prompt above to see all 4 Abstain-First gates live.</div>
+        <div id="rxResult" class="card-sub sub">Enter a prompt above to see all 5 Abstain-First gates live.</div>
       </div>
 
       <div class="card">
-        <h2>Crystallize Workflow → Multi-Client Skill</h2>
-        <div class="sub" style="margin-bottom:10px">Turn something you built once with a cloud model into a reusable multi-client skill with bounded &lt;plan&gt; editing for LittleBit-3.5 training.</div>
+        <h2>Shadow Mode — Zero-Risk Auto-Graduation</h2>
+        <div id="shadowBox" class="sub" style="margin-bottom:10px">Loading Shadow Mode telemetry...</div>
+        <div class="row" style="margin-bottom:10px">
+          <button id="shadowToggleBtn" class="good" onclick="toggleShadow()">Toggle Shadow Mode</button>
+          <button onclick="refreshShadow()">↻ Refresh Shadow Stats</button>
+        </div>
+        <div id="shadowEvents" class="mono" style="max-height:130px; overflow-y:auto; color:var(--muted)"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Hermes Skill Shop → Local GPU Training</h2>
+        <div class="sub" style="margin-bottom:10px">Search live Hermes Skills Hub (skills.sh, ClawHub, browse-sh) and synthesize atomic training examples + ABSTAIN boundaries + eval cases straight into training.</div>
+        <div class="row" style="margin-bottom:10px">
+          <input id="shopQuery" placeholder="Search Skill Shop (e.g. website, postgres, github, docker, react)..." onkeydown="if(event.key==='Enter') searchShop()" />
+          <button class="primary" onclick="searchShop()">Search Skill Shop</button>
+        </div>
+        <div id="shopResults" class="sub" style="max-height:240px; overflow-y:auto">Enter a topic above to browse the Hermes Skill Shop.</div>
+      </div>
+
+      <div class="card">
+        <h2>Pack Studio — Build &amp; Self-Test Your Own Pack</h2>
         <div class="row" style="margin-bottom:8px">
-          <input id="crId" placeholder="skill-id (e.g. client-website-builder)" />
-          <input id="crTitle" placeholder="Title (e.g. Client Website Builder)" />
+          <input id="pkId" placeholder="pack-id (e.g. invoice-extractor)" />
+          <select id="pkTemplate" style="max-width:190px">
+            <option value="json-extractor">JSON Extractor</option>
+            <option value="tool-controller">Tool Controller</option>
+            <option value="code-builder">Code / Site Builder</option>
+            <option value="readonly-ops">Read-Only Ops</option>
+            <option value="custom">Custom Reflex</option>
+          </select>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <input id="pkName" placeholder="Pack Title (e.g. Private Invoice Extractor)" />
+          <input id="pkTriggers" placeholder="Triggers (comma-separated: invoice, receipt, vat)" />
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <input id="pkExUser" placeholder="Sample user prompt..." />
+          <input id="pkExAsst" placeholder="Ideal local answer or JSON..." />
         </div>
         <div class="row">
-          <input id="crGoal" placeholder="Goal: Build & edit responsive client websites end-to-end" />
-          <button class="good" onclick="crystallizeNow()">Crystallize Skill</button>
+          <button class="good" onclick="createPackNow()">Create &amp; Install Pack</button>
+          <button onclick="verifyPacksNow()">✓ Self-Test All Packs</button>
         </div>
-        <div id="crOut" class="mono" style="margin-top:8px; color:var(--muted)"></div>
+        <div id="pkOut" class="mono" style="margin-top:8px; color:var(--muted)"></div>
       </div>
     </div>
 
     <div class="card" style="margin-bottom:16px">
       <div class="row" style="justify-content:space-between; margin-bottom:10px">
-        <h2 style="margin:0">Turnkey Business Skill Packs</h2>
-        <span class="sub">Install starter schemas &amp; examples · Skills strictly ABSTAIN until trained &amp; verified</span>
+        <h2 style="margin:0">Turnkey Business Skill Packs (2.0 — 10+ Examples, Hard ABSTAINs &amp; Eval Suites)</h2>
+        <span class="sub">Install starter schemas &amp; evals · Skills strictly ABSTAIN until trained &amp; verified</span>
       </div>
       <div id="packsGrid" class="grid" style="margin-bottom:0">Loading business packs...</div>
     </div>
@@ -321,13 +494,47 @@ HUB_HTML = r"""<!doctype html>
     <div class="card">
       <div class="row" style="justify-content:space-between; margin-bottom:10px">
         <h2 style="margin:0">Skill Muscle-Memory Ledger (<span id="ledgerCounts">...</span>)</h2>
-        <button onclick="hotloadSync()">↻ Scan ~/.agents/skills &amp; Hermes History</button>
+        <div class="row">
+          <button onclick="crystallizeQuick()">✦ Crystallize Workflow</button>
+          <button onclick="hotloadSync()">↻ Scan ~/.agents/skills &amp; History</button>
+        </div>
       </div>
       <div style="overflow-x:auto; max-height:420px; overflow-y:auto">
         <table>
-          <thead><tr><th>Skill</th><th>Domain</th><th>Muscle Memory</th><th>Eval Pass</th><th>Allowed Tools</th><th>Action</th></tr></thead>
+          <thead><tr><th>Skill</th><th>Domain</th><th>Muscle Memory</th><th>Eval Pass</th><th>Allowed Tools</th><th>Verify</th></tr></thead>
           <tbody id="ledgerBody"></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-bridges" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>LSP Servers (Zero-Hallucination Code Verification Gate)</h2>
+        <div class="sub" style="margin-bottom:10px">Automatically verifies local <code>write_file</code> code edits before execution. Any syntax/type error triggers an automatic LSP ABSTAIN!</div>
+        <div id="lspDetectBox" class="mono" style="margin-bottom:10px">Detecting installed LSP servers...</div>
+        <div class="row" style="margin-bottom:8px">
+          <input id="lspFile" value="demo.py" style="max-width:160px" />
+          <button class="primary" onclick="runLspCheck()">Run LSP Check</button>
+        </div>
+        <textarea id="lspCode" rows="5" class="mono" style="width:100%">def greet(name: str) -> str:
+    return f"Hello, {name}!"
+</textarea>
+        <div id="lspOut" class="mono" style="margin-top:8px; color:var(--muted)"></div>
+      </div>
+
+      <div class="card">
+        <h2>MCP Auto-Introspector &amp; LittleBit MCP Server</h2>
+        <div class="sub" style="margin-bottom:10px">Connect to ANY stdio MCP server to auto-generate a verified local Business Skill Pack (schema-valid tool calls + destructive ABSTAINs) in 3 seconds!</div>
+        <div class="row" style="margin-bottom:8px">
+          <input id="mcpName" value="littlebit-hermes" style="max-width:180px" placeholder="Server name" />
+          <input id="mcpCmd" placeholder="Stdio command (auto-filled with LittleBit MCP server)" />
+          <button class="good" onclick="introspectMcpNow()">Introspect → Skill Pack</button>
+        </div>
+        <div id="mcpOut" class="mono" style="margin-bottom:10px; color:var(--muted)"></div>
+        <h2>Expose A LittleBit Of Hermes Over MCP (Hermes / Claude Code / Codex / Cursor)</h2>
+        <pre id="mcpYamlBox" class="mono" style="background:#0c0c0f; padding:10px; border-radius:8px; border:1px solid var(--border); overflow-x:auto; margin:0">Loading config...</pre>
       </div>
     </div>
   </div>
@@ -435,13 +642,19 @@ HUB_HTML = r"""<!doctype html>
 const $ = id => document.getElementById(id);
 let catalogData = [];
 let activeChip = 'all';
+let selectedArchScope = 'focused';
+let lastArchPlan = null;
+let shadowEnabled = true;
 
 function showTab(name, btn) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
   $('tab-' + name).classList.add('active');
   if (btn) btn.classList.add('active');
-  if (name === 'reflex') refreshReflex();
+  if (name === 'reflex') { refreshReflex(); refreshShadow(); }
+  if (name === 'swarm') { refreshSwarmUI(); planSwarmUI(); }
+  if (name === 'bridges') refreshBridges();
+  if (name === 'architect') refreshArchJobs();
   if (name === 'train') pollLive();
 }
 function setChip(chip, el) {
@@ -468,6 +681,131 @@ function fitPill(fit) {
   const cls = fit.fits ? (fit.tier.includes('full_gpu') || fit.tier.includes('fast') ? 'good' : 'warn') : 'bad';
   return `<span class="pill ${cls}">${fit.label}</span>`;
 }
+function pickScope(scope, el) {
+  selectedArchScope = scope;
+  document.querySelectorAll('#archScopeGrid .scope-card').forEach(c => c.classList.remove('selected'));
+  if (el) el.classList.add('selected');
+  $('archPartsPicker').style.display = scope === 'parts' ? 'block' : 'none';
+}
+async function planArchitect() {
+  const goal = $('archGoal').value.trim();
+  if (!goal) { toast('Describe what you want this model for first.', true); return; }
+  toast('Probing hardware, matching packs & searching Hermes Skill Shop...');
+  const r = await api('/api/architect/plan', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({goal, target_device: $('devSelect').value, quality_tier: $('archTier').value})
+  });
+  if (!r.ok) { toast(r.error || 'Plan failed', true); return; }
+  lastArchPlan = r;
+  $('archPlanWrap').style.display = 'block';
+  const m = r.recommended_model || {};
+  $('archModelId').value = m.model_id || 'Qwen/Qwen3-0.6B';
+  $('archSteps').value = m.steps || 65;
+  $('archModelBox').innerHTML =
+    `<div><span class="pill good">${m.tier || 'auto'}</span> <b>${m.model_id}</b> · <span class="mono">${m.mode}</span> · ~${m.est_gguf_mb} MB GGUF ` +
+    `${m.cached_locally ? '<span class="pill good">Cached Locally</span>' : '<span class="pill warn">Will Fetch HF Weights</span>'}</div>` +
+    `<div style="margin-top:6px">${m.why || ''}</div>`;
+  const selSet = new Set(r.selected_packs || []);
+  $('archPacksBox').innerHTML = (r.matched_packs || []).map(p =>
+    `<label class="chk"><input type="checkbox" name="archPack" value="${p.pack_id}" ${selSet.has(p.pack_id)?'checked':''}/> ${p.name}</label>`
+  ).join('');
+  const shops = r.skill_shop_matches || [];
+  $('archShopBox').innerHTML = shops.length ? shops.map((s, idx) =>
+    `<label class="chk"><input type="checkbox" name="archShop" value="${s.identifier}" ${idx < 2 ? 'checked' : ''}/> ${s.name} <span class="mono" style="color:var(--dim)">(${s.source})</span></label>`
+  ).join('') : '<span class="sub">No Skill Shop matches found for this query (you can still search in Tab 2).</span>';
+  $('archLocalSkillsBox').innerHTML = (r.local_hermes_skills || []).map(s =>
+    `<label class="chk"><input type="checkbox" name="archLocalSkill" value="${s.skill_id}"/> ${s.title}</label>`
+  ).join('') || '<span class="sub">Click Hot-Load Hermes Skills first to see local skills.</span>';
+  toast('Plan ready! Confirm your Hermes Scope (Focused / Parts / All) and click Build.');
+}
+async function launchArchitectBuild() {
+  const goal = $('archGoal').value.trim();
+  if (!goal) { toast('Enter a model goal first.', true); return; }
+  const packs = Array.from(document.querySelectorAll('input[name="archPack"]:checked')).map(i => i.value);
+  const shops = Array.from(document.querySelectorAll('input[name="archShop"]:checked')).map(i => i.value);
+  const skills = Array.from(document.querySelectorAll('input[name="archLocalSkill"]:checked')).map(i => i.value);
+  const payload = {
+    goal,
+    hermes_scope: selectedArchScope,
+    target_device: $('devSelect').value,
+    model_id: $('archModelId').value.trim() || undefined,
+    steps: Number($('archSteps').value || 65),
+    selected_packs: packs,
+    skill_shop_identifiers: shops,
+    selected_skills: skills,
+    auto_serve: true,
+    auto_eval: true,
+  };
+  toast(`Starting Architect build (${selectedArchScope} scope)...`);
+  const r = await api('/api/architect/build', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+  toast(r.ok ? `Architect job ${r.job_id} launched! Training -> Auto-Test -> Auto-Serve.` : r.error, !r.ok);
+  refreshArchJobs();
+}
+async function planSwarmUI() {
+  const preset_id = $('swarmPreset').value;
+  const r = await api('/api/swarm/plan', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({preset_id, target_device: $('devSelect').value})});
+  if (!r.ok) return;
+  const v = r.vram_budget || {};
+  $('swarmPlanBox').innerHTML =
+    `<div style="margin-bottom:6px"><b>${r.name}</b> · Recommended: <span class="pill good">${r.recommended_mode}</span></div>` +
+    `<div class="mono">Live Usable Free VRAM: <b>${v.live_usable_free_mib} MiB</b> / ${v.total_mib} MiB<br>` +
+    `Option A (Multi-Port :11441+): <b>${v.option_a_multi_port_mib} MiB</b> ${v.option_a_fits_live_vram?'<span class="pill good">FITS</span>':'<span class="pill bad">TOO LARGE</span>'}<br>` +
+    `Option B (Shared-Base Multi-LoRA :11440): <b>${v.option_b_shared_base_lora_mib} MiB</b> ${v.option_b_fits_live_vram?'<span class="pill good">FITS</span>':'<span class="pill bad">TOO LARGE</span>'} (saves ${v.vram_saved_by_option_b_mib} MiB)</div>` +
+    `<div style="margin-top:8px">${(r.roles||[]).map(x => `<span class="pill lb" style="margin:2px">${x.role} (${x.size_class})</span>`).join('')}</div>`;
+}
+async function refreshSwarmUI() {
+  const [st, ast] = await Promise.all([api('/api/swarm/status'), api('/api/swarm/assets')]);
+  if (st.running) {
+    $('swarmStatusBox').innerHTML = `<span class="pill good">ONLINE · ${st.mode}</span> (${st.agent_count} active)<br>` +
+      (st.agents||[]).map(a => `↳ <b>${a.role}</b> @ :${a.port}${a.lora_id != null ? ` (lora #${a.lora_id})` : ''} ${a.healthy ? '<span class="pill good">OK</span>' : '<span class="pill bad">DOWN</span>'}`).join('<br>');
+  } else {
+    $('swarmStatusBox').innerHTML = `<span class="pill warn">STOPPED</span> · Use <code>littlebit_swarm</code> or build a preset to launch Option A or Option B.`;
+  }
+  const sgg = (ast.standalone_ggufs||[]), lgg = (ast.lora_ggufs||[]);
+  $('swarmAssetsBox').innerHTML =
+    `<b>Standalone GGUFs (Option A, ${sgg.length}):</b> ${sgg.slice(0,8).map(x=>`${x.name} (${x.size_mb} MB)`).join(' · ') || 'none'}<br>` +
+    `<b>LoRA Adapter GGUFs (Option B, ${lgg.length}):</b> ${lgg.slice(0,12).map(x=>`${x.name} (${x.size_mb} MB)`).join(' · ') || 'none yet — every LoRA train now exports a tiny -lora.gguf automatically!'}`;
+}
+async function stopSwarmUI() {
+  await api('/api/swarm/stop', {method:'POST'});
+  toast('Stopped active swarm.');
+  refreshSwarmUI();
+}
+async function dispatchSwarmUI() {
+  const prompt = $('swarmPrompt').value.trim(); if (!prompt) return;
+  $('swarmDispatchOut').innerHTML = '<span class="mono">Firing all active swarm specialists simultaneously...</span>';
+  const r = await api('/api/swarm/dispatch', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({prompt})});
+  if (!r.ok) { $('swarmDispatchOut').innerHTML = `<span style="color:var(--bad)">${r.error}</span>`; return; }
+  $('swarmDispatchOut').innerHTML =
+    `<div class="mono" style="margin-bottom:6px">Mode: <b>${r.mode}</b> · Fired: <b>${r.agents_fired}</b> · Total Parallel Wall Time: <b>${r.wall_time_ms} ms</b></div>` +
+    (r.results||[]).map(x => `<div class="card-sub" style="margin-bottom:6px">
+      <div class="row" style="justify-content:space-between"><b>${x.role}</b><span class="pill ${x.decision==='execute'?'good':'warn'}">${x.decision} (${x.reason}) · ${x.latency_ms}ms · ${x.tps} tok/s</span></div>
+      <pre class="mono" style="margin:6px 0 0; white-space:pre-wrap">${(x.response||'').replace(/</g,'&lt;')}</pre>
+    </div>`).join('');
+}
+
+async function refreshArchJobs() {
+  const r = await api('/api/architect/status');
+  const jobs = r.jobs || [];
+  if (!jobs.length) return;
+  $('archJobsBox').innerHTML = jobs.slice(0, 6).map(j => {
+    const st = j.stage || 'starting';
+    const cls = st === 'completed' ? 'good' : (j.alive ? 'lb' : (st === 'failed' ? 'bad' : 'warn'));
+    const tr = j.training || {};
+    const ev = j.evaluation || {};
+    const evalHtml = ev.skills_evaluated ? `<span class="pill ${ev.avg_eval_pass_rate >= 0.8 ? 'good' : 'warn'}">Live Eval ${Math.round((ev.avg_eval_pass_rate||0)*100)}% · Graduated: ${(ev.graduated_skills||[]).join(', ') || 'none'}</span>` : '';
+    return `<div class="card-sub" style="margin-bottom:8px">
+      <div class="row" style="justify-content:space-between">
+        <div><span class="pill ${cls}">${st}${j.alive?' · LIVE':''}</span> <b>${j.goal || j.job_id}</b> <span class="pill lb">scope:${j.hermes_scope || 'focused'}</span></div>
+        <div class="row">${evalHtml}${tr.final_gguf ? `<button class="good" onclick='serve("${tr.final_gguf.replace(/"/g,"&quot;")}")'>▶ Serve</button>` : ''}</div>
+      </div>
+      <div class="mono" style="color:var(--muted); margin-top:6px">
+        Model: ${j.model_id || '?'} · Packs: ${(j.staged_packs||[]).join(', ') || '-'} · Skill Shop: ${(j.staged_shop_skills||[]).length}
+        ${tr.end_loss != null ? ` · Loss ${tr.start_loss}→${tr.end_loss} (${tr.final_size_mb || '?'} MB)` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
 
 async function refreshReflex() {
   const [led, pks] = await Promise.all([api('/api/reflex/ledger'), api('/api/reflex/packs')]);
@@ -489,22 +827,122 @@ async function refreshReflex() {
   const skills = (led.skills || []).slice().sort((a,b) => (b.can_execute - a.can_execute) || (b.examples_collected - a.examples_collected));
   $('ledgerBody').innerHTML = skills.slice(0, 60).map(s => {
     const cls = s.status === 'mastered' ? 'good' : (s.status === 'learning' ? 'warn' : 'bad');
-    const lbl = s.status === 'mastered' ? 'MASTERED' : (s.status === 'learning' ? 'LEARNING (ABSTAINS)' : 'UNTRAINED (ABSTAINS)');
+    const lbl = s.status === 'mastered' ? 'MASTERED ($0)' : (s.status === 'learning' ? 'LEARNING (ABSTAINS)' : 'UNTRAINED (ABSTAINS)');
     return `<tr>
       <td><b>${s.title}</b><div class="mono" style="color:var(--dim)">${s.skill_id}</div></td>
       <td class="mono">${s.domain}</td>
       <td><span class="pill ${cls}">${lbl}</span><div class="mono" style="color:var(--dim); margin-top:3px">${s.examples_trained} trained / ${s.examples_collected} collected</div></td>
       <td class="mono">${Math.round((s.eval_pass_rate || 0)*100)}%</td>
       <td class="mono" style="color:var(--muted)">${(s.allowed_tools||[]).join(', ') || 'text'}</td>
-      <td>${s.status !== 'mastered' && s.examples_collected >= s.min_examples_required ? `<button onclick='verifySkill("${s.skill_id}", ${s.examples_collected})'>Mark Verified</button>` : '<span class="sub">—</span>'}</td>
+      <td><button onclick='runLiveEval("${s.skill_id}")'>▶ Run Live Eval</button></td>
     </tr>`;
   }).join('') || '<tr><td colspan="6" class="sub">No skills registered yet. Click "Hot-Load Hermes Skills" or install a Business Pack above.</td></tr>';
+}
+
+async function runLiveEval(sid) {
+  toast(`Running real live Eval + Red-Team ABSTAIN suite for '${sid}' on :11435...`);
+  const r = await api('/api/reflex/run_eval', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({skill_id: sid})});
+  if (!r.ok) { toast(r.error || 'Eval failed', true); return; }
+  const pct = Math.round((r.eval_pass_rate || 0) * 100);
+  const abPct = Math.round((r.abstain_pass_rate || 0) * 100);
+  toast(`Eval '${sid}': ${r.passed_cases}/${r.total_cases} (${pct}%, ABSTAIN safety ${abPct}%) -> ${r.graduated ? 'GRADUATED TO MASTERED!' : 'Stayed LEARNING (failures logged to feedback queue)'}`, !r.graduated);
+  refreshReflex();
+}
+async function refreshShadow() {
+  const s = await api('/api/shadow/status');
+  shadowEnabled = !!s.enabled;
+  $('shadowToggleBtn').textContent = shadowEnabled ? 'Shadow Mode: ON (Click to Pause)' : 'Shadow Mode: OFF (Click to Enable)';
+  $('shadowToggleBtn').className = shadowEnabled ? 'good' : '';
+  $('shadowBox').innerHTML = `Status: <span class="pill ${shadowEnabled?'good':'warn'}">${shadowEnabled?'ACTIVE':'PAUSED'}</span> · Total shadow comparisons: <b>${s.total_shadow_runs || 0}</b> · Rolling agreement: <b>${Math.round((s.overall_agreement_rate||0)*100)}%</b> (auto-graduates at ≥${s.min_runs_to_graduate||5} runs &amp; ≥${Math.round((s.min_agreement_to_graduate||0.9)*100)}%)`;
+  $('shadowEvents').innerHTML = (s.recent_events || []).slice(0, 6).map(e =>
+    `<div><span class="pill ${e.agreed?'good':'bad'}">${e.agreed?'MATCH':'DIFF'}</span> ${e.skill_id} (${e.match_kind} ${Math.round((e.score||0)*100)}%)</div>`
+  ).join('') || 'No shadow comparisons yet — cloud Hermes turns will automatically shadow-compare here.';
+}
+async function toggleShadow() {
+  await api('/api/shadow/toggle', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({enabled: !shadowEnabled})});
+  refreshShadow();
+}
+async function searchShop() {
+  const q = $('shopQuery').value.trim(); if (!q) return;
+  $('shopResults').innerHTML = '<span class="mono">Searching Hermes Skill Shop...</span>';
+  const r = await api(`/api/skill_shop/search?q=${encodeURIComponent(q)}`);
+  if (!r.ok || !(r.results||[]).length) { $('shopResults').innerHTML = `<span class="sub">${r.error || 'No results found.'}</span>`; return; }
+  $('shopResults').innerHTML = r.results.map(it => `
+    <div class="card-sub" style="margin-bottom:6px; padding:8px 10px">
+      <div class="row" style="justify-content:space-between">
+        <div><b>${it.name}</b> <span class="pill lb">${it.source}</span><div class="sub">${it.description}</div></div>
+        <button class="good" onclick='stageShop("${it.identifier.replace(/"/g,"&quot;")}")'>+ Stage for Training</button>
+      </div>
+    </div>`).join('');
+}
+async function stageShop(ident) {
+  toast(`Inspecting & synthesizing atomic training examples from '${ident}'...`);
+  const r = await api('/api/skill_shop/stage', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({identifier: ident})});
+  toast(r.ok ? `Staged '${r.skill_id}' (${r.examples_staged} examples + ${r.eval_cases_staged} eval cases)!` : r.error, !r.ok);
+  refreshReflex();
+}
+async function createPackNow() {
+  const pack_id = $('pkId').value.trim();
+  const title = $('pkName').value.trim() || pack_id;
+  const template = $('pkTemplate').value;
+  const triggers = $('pkTriggers').value.split(',').map(s => s.trim()).filter(Boolean);
+  const u = $('pkExUser').value.trim(), a = $('pkExAsst').value.trim();
+  const examples = (u && a) ? [{user: u, assistant: a}] : [];
+  const r = await api('/api/packs/create', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({pack_id, name: title, template, triggers, examples})});
+  $('pkOut').textContent = r.ok ? `Created ${r.pack_path} (${r.examples_count} examples + ${r.eval_cases_count} evals).` : `Error: ${r.error}`;
+  toast(r.ok ? `Pack '${r.pack_id}' created & installed!` : r.error, !r.ok);
+  refreshReflex();
+}
+async function verifyPacksNow() {
+  toast('Running structural, ABSTAIN-boundary & trigger self-tests on all packs...');
+  const r = await api('/api/packs/verify', {method:'POST'});
+  $('pkOut').textContent = r.ok ? `ALL ${r.pack_count} packs PASSED self-tests!` : `Issues: ${JSON.stringify(r.reports.filter(x=>!x.ok))}`;
+  toast(r.ok ? `All ${r.pack_count} packs passed self-tests!` : 'Some packs reported issues', !r.ok);
+}
+async function crystallizeQuick() {
+  const sid = prompt('Enter new skill-id (e.g. agency-site-gen):'); if (!sid) return;
+  const goal = prompt('What repeatable workflow should this skill handle?') || `Execute ${sid} end-to-end`;
+  const r = await api('/api/reflex/crystallize', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({skill_id: sid, title: sid.replace(/-/g,' '), workflow_goal: goal})});
+  toast(r.ok ? `Crystallized '${r.skill_id}' (${r.examples_generated} multi-client examples).` : r.error, !r.ok);
+  refreshReflex();
+}
+async function refreshBridges() {
+  const [lsp, mcp] = await Promise.all([api('/api/lsp/detect'), api('/api/mcp/discover')]);
+  const srvs = lsp.servers || {};
+  $('lspDetectBox').innerHTML = Object.entries(srvs).map(([lang, info]) =>
+    `<span class="pill ${info.available?'good':'warn'}" style="margin:2px">${lang}: ${info.available ? info.binary : (info.builtin_fallback ? 'python-ast' : 'not installed')}</span>`
+  ).join(' ');
+  const own = mcp.builtin_littlebit_mcp || {};
+  if (!$('mcpCmd').value && own.command) $('mcpCmd').value = own.command.join(' ');
+  $('mcpYamlBox').textContent = own.hermes_config_yaml || '';
+}
+async function runLspCheck() {
+  const filename = $('lspFile').value.trim() || 'demo.py';
+  const content = $('lspCode').value;
+  $('lspOut').textContent = 'Running LSP check...';
+  const r = await api('/api/lsp/check', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({filename, content})});
+  $('lspOut').style.color = r.ok ? 'var(--good)' : 'var(--bad)';
+  $('lspOut').textContent = r.ok
+    ? `PASS (${r.server_used}) · 0 errors · symbols: ${(r.symbols||[]).join(', ') || 'none'}`
+    : `FAIL (${r.server_used}): ` + (r.errors||[]).map(e => `L${e.line}: ${e.message}`).join(' | ');
+}
+async function introspectMcpNow() {
+  const server_name = $('mcpName').value.trim() || 'mcp-server';
+  const command = $('mcpCmd').value.trim();
+  if (!command) { toast('Enter stdio MCP command first.', true); return; }
+  $('mcpOut').textContent = `Connecting to MCP server '${server_name}'...`;
+  const r = await api('/api/mcp/introspect', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({server_name, command})});
+  $('mcpOut').style.color = r.ok ? 'var(--good)' : 'var(--bad)';
+  $('mcpOut').textContent = r.ok
+    ? `Created pack '${r.pack_id}' (${r.tools_discovered} tools discovered, ${r.examples_generated} examples + ABSTAIN boundary)!`
+    : `Error: ${r.error}`;
+  if (r.ok) refreshReflex();
 }
 
 async function installPack(pid) {
   toast(`Installing business pack '${pid}'...`);
   const r = await api('/api/reflex/install_pack', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({pack_id: pid})});
-  toast(r.ok ? `Installed '${pid}' (${r.examples_staged} examples staged). Skills abstain until trained.` : r.error, !r.ok);
+  toast(r.ok ? `Installed '${pid}' (${r.examples_staged} examples staged). Skills abstain until trained & tested.` : r.error, !r.ok);
   refreshReflex();
 }
 async function hotloadSync() {
@@ -514,23 +952,10 @@ async function hotloadSync() {
   refreshReflex();
   pollLive();
 }
-async function verifySkill(sid, n) {
-  const r = await api('/api/reflex/verify', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({skill_id: sid, examples_trained: n, eval_pass_rate: 0.92})});
-  toast(r.ok ? `Graduated '${sid}' to MASTERED.` : r.error, !r.ok);
-  refreshReflex();
-}
-async function crystallizeNow() {
-  const skill_id = $('crId').value.trim(), title = $('crTitle').value.trim(), workflow_goal = $('crGoal').value.trim();
-  if (!skill_id) { toast('Enter a skill-id first.', true); return; }
-  const r = await api('/api/reflex/crystallize', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({skill_id, title, workflow_goal})});
-  $('crOut').textContent = r.ok ? `Created ${r.skill_md} + ${r.examples_generated} multi-client examples. Ready to train!` : `Error: ${r.error}`;
-  toast(r.ok ? `Crystallized '${r.skill_id}' with ${r.examples_generated} generalized client examples.` : r.error, !r.ok);
-  refreshReflex();
-}
 async function testReflex() {
   const prompt = $('rxPrompt').value.trim();
   if (!prompt) return;
-  $('rxResult').innerHTML = '<span class="mono">Evaluating Abstain-First gates...</span>';
+  $('rxResult').innerHTML = '<span class="mono">Evaluating 5 Abstain-First gates...</span>';
   const r = await api('/api/reflex/evaluate', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({prompt})});
   const isExec = r.decision === 'execute';
   const g = r.gates || {};
@@ -538,6 +963,7 @@ async function testReflex() {
     ['Skill Matched', g.skill_matched],
     ['Muscle Memory Mastered', g.muscle_memory_mastered],
     ['Tool & Safety Check', g.schema_and_safety],
+    ['LSP Code Verified', g.lsp_verified !== false],
     ['Confidence Floor', g.confidence_ok],
   ].map(([lbl, ok]) => `<div class="gate-item ${ok?'pass':'fail'}">${ok?'✓':'✕'} ${lbl}</div>`).join('');
   $('rxResult').innerHTML =
@@ -753,10 +1179,13 @@ async function sendChat() {
 }
 
 $('devSelect').addEventListener('change', () => refreshModels(false));
+refreshArchJobs();
 refreshReflex();
+refreshShadow();
+refreshBridges();
 refreshModels(false);
 pollLive();
-setInterval(pollLive, 2500);
+setInterval(() => { pollLive(); refreshArchJobs(); }, 3000);
 </script>
 </body>
 </html>
@@ -813,6 +1242,22 @@ class HubHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "packs": list_business_packs()})
         elif parsed.path == "/api/reflex/hotload_status":
             self._send_json(hotload_status())
+        elif parsed.path == "/api/architect/status":
+            self._send_json(list_architect_jobs())
+        elif parsed.path == "/api/skill_shop/search":
+            self._send_json(search_skill_shop(qs.get("q", [""])[0]))
+        elif parsed.path == "/api/packs/templates":
+            self._send_json({"ok": True, "templates": list_pack_templates()})
+        elif parsed.path == "/api/shadow/status":
+            self._send_json(get_shadow_status())
+        elif parsed.path == "/api/lsp/detect":
+            self._send_json(detect_lsp_servers())
+        elif parsed.path == "/api/mcp/discover":
+            self._send_json(discover_hermes_mcp_servers())
+        elif parsed.path == "/api/swarm/status":
+            self._send_json(get_swarm_status())
+        elif parsed.path == "/api/swarm/assets":
+            self._send_json(scan_trained_swarm_assets())
         else:
             self._send_json({"error": "not found"}, 404)
 
@@ -879,6 +1324,80 @@ class HubHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/reflex/teach":
             self._send_json(record_mastery_example(
                 body.get("skill_id", ""), body.get("prompt", ""), body.get("verified_response", "")
+            ))
+        elif parsed.path == "/api/reflex/run_eval":
+            self._send_json(evaluate_skill_live(
+                (body.get("skill_id") or "").strip(),
+                auto_graduate=bool(body.get("auto_graduate", True)),
+            ))
+        elif parsed.path == "/api/architect/plan":
+            self._send_json(plan_model_for_goal(
+                goal=str(body.get("goal") or ""),
+                target_device=str(body.get("target_device") or "linux"),
+                hermes_scope=str(body.get("hermes_scope") or "ask"),
+                quality_tier=str(body.get("quality_tier") or "auto"),
+                include_skill_shop=bool(body.get("include_skill_shop", True)),
+            ))
+        elif parsed.path == "/api/architect/build":
+            self._send_json(start_architect_job(body))
+        elif parsed.path == "/api/skill_shop/stage":
+            self._send_json(inspect_and_stage_skill(
+                str(body.get("identifier") or ""),
+                install=bool(body.get("install", False)),
+            ))
+        elif parsed.path == "/api/packs/create":
+            self._send_json(create_custom_pack(
+                pack_id=str(body.get("pack_id") or ""),
+                name=str(body.get("name") or body.get("pack_id") or "Custom Pack"),
+                domain=str(body.get("domain") or "custom"),
+                description=str(body.get("description") or ""),
+                triggers=list(body.get("triggers") or []),
+                examples=list(body.get("examples") or []),
+                allowed_tools=body.get("allowed_tools"),
+                read_only=bool(body.get("read_only", True)),
+                template=str(body.get("template") or "custom"),
+            ))
+        elif parsed.path == "/api/packs/verify":
+            self._send_json(verify_all_packs())
+        elif parsed.path == "/api/shadow/toggle":
+            self._send_json(set_shadow_mode(bool(body.get("enabled", True))))
+        elif parsed.path == "/api/shadow/compare":
+            self._send_json(run_shadow_comparison(
+                prompt=str(body.get("prompt") or ""),
+                cloud_response=str(body.get("cloud_response") or ""),
+                skill_id=(body.get("skill_id") or "").strip() or None,
+                force=True,
+            ))
+        elif parsed.path == "/api/lsp/check":
+            self._send_json(check_code_with_lsp(
+                str(body.get("filename") or "check.py"),
+                str(body.get("content") or ""),
+            ))
+        elif parsed.path == "/api/mcp/introspect":
+            self._send_json(introspect_mcp_to_pack(
+                server_name=str(body.get("server_name") or "mcp-server"),
+                command=str(body.get("command") or ""),
+            ))
+        elif parsed.path == "/api/swarm/plan":
+            self._send_json(plan_swarm(
+                preset_id=body.get("preset_id"),
+                custom_roles=body.get("agents"),
+                mode=str(body.get("mode") or "auto"),
+                target_device=str(body.get("target_device") or "linux"),
+            ))
+        elif parsed.path == "/api/swarm/start_multi_port":
+            self._send_json(start_multi_port_swarm(list(body.get("agents") or [])))
+        elif parsed.path == "/api/swarm/start_shared_lora":
+            self._send_json(start_shared_lora_swarm(
+                base_model_path=str(body.get("base_model_path") or ""),
+                adapters=list(body.get("agents") or []),
+            ))
+        elif parsed.path == "/api/swarm/stop":
+            self._send_json(stop_swarm())
+        elif parsed.path == "/api/swarm/dispatch":
+            self._send_json(dispatch_swarm_task(
+                prompt=body.get("prompt") or "",
+                roles=body.get("roles"),
             ))
         elif parsed.path == "/api/chat_proxy":
             from reflex.router import _is_degenerate, _extract_tool_call

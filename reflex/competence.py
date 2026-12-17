@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-PROJECT_ROOT = Path("/home/hunter/projects/littlebit-hermes")
+PROJECT_ROOT = Path(os.environ.get("LITTLEBIT_ROOT") or Path(__file__).resolve().parents[1])
 PACKS_DIR = PROJECT_ROOT / "packs"
 LEDGER_PATH = PROJECT_ROOT / "reflex" / "competence_ledger.json"
 DATASETS_DIR = PROJECT_ROOT / "littlebit3" / "datasets"

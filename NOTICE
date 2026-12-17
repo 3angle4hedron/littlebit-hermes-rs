@@ -10,3 +10,7 @@ This project builds upon and gratefully acknowledges:
 - Martin Giachetti (mgiachetti/little-bit) for documenting Qwen3 attention-sink normalized hidden-state QAT.
 - protoncracker for publishing empirical Gemma-4-31B per-block error profiles.
 - Hermes Agent (Nous Research) for the plugin, skill, and model-provider architecture.
+
+Files derived from third-party sources carry their origin in-file.
+docs/LICENSE-MAP.md records the provenance of every path, which files were
+modified, and which optional scripts require a non-commercial dependency.

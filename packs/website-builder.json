@@ -1,15 +1,16 @@
 {
   "pack_id": "website-builder",
+  "version": "2.0.0",
   "name": "End-to-End Client Website Builder (Multi-Client)",
   "domain": "web-agency",
-  "description": "Build it once, build for any client forever for free: uses bounded <plan> micro-thinking + write_file/patch edits to ship tailored, responsive client websites locally while abstaining on custom payment/auth backends.",
+  "description": "Build it once, ship tailored responsive client websites forever for free: uses bounded <plan> micro-thinking + write_file/patch edits, LSP/HTML verification, and strict ABSTAIN boundaries on custom payment/auth/compliance backends.",
   "skills": [
     {
       "skill_id": "client-website-builder",
       "title": "Parameterized Client Website Builder & Editor",
       "domain": "web-agency",
       "description": "Design, scaffold, and iteratively edit responsive multi-section websites for any new client using bounded <plan> micro-thinking and clean HTML/CSS/JS patches.",
-      "triggers": ["website", "landing page", "site for", "client site", "homepage", "edit html", "hero section", "web page", "portfolio"],
+      "triggers": ["website", "landing page", "site for", "client site", "homepage", "edit html", "hero section", "web page", "portfolio", "pricing section", "navbar"],
       "allowed_tools": ["read_file", "write_file", "patch"],
       "read_only": false,
       "confidence_floor": 0.72,
@@ -20,42 +21,105 @@
     {
       "skill_id": "client-website-builder",
       "messages": [
-        {"role": "system", "content": "You are executing the crystallized local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit clean <tool_call> edits. ABSTAIN on payment/auth/compliance backends."},
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
         {"role": "user", "content": "Build a clean website for Summit Roofing Co. in Austin, TX with dark slate theme, amber #f59e0b accent, and 'Get Free Roof Inspection' CTA."},
-        {"role": "assistant", "content": "<plan>\n- Client: Summit Roofing Co. (Austin, TX), dark slate palette + #f59e0b accent.\n- Create sites/summit-roofing/index.html with hero, 3 service cards, trust bar, and inspection CTA.\n</plan>\n<tool_call>\n{\"name\": \"write_file\", \"arguments\": {\"path\": \"sites/summit-roofing/index.html\", \"content\": \"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Summit Roofing Co. — Austin, TX</title><style>body{margin:0;font-family:system-ui,sans-serif;background:#09090b;color:#f4f4f5}.wrap{max-width:1000px;margin:0 auto;padding:64px 24px}.btn{background:#f59e0b;color:#09090b;padding:12px 22px;border-radius:8px;font-weight:700;text-decoration:none;display:inline-block}</style></head><body><main class='wrap'><h1>Summit Roofing Co.</h1><p>Licensed residential & commercial roofing across Austin, TX.</p><a class='btn' href='#contact'>Get Free Roof Inspection</a></main></body></html>\"}}\n</tool_call>"}
+        {"role": "assistant", "content": "<plan>\n- Client: Summit Roofing Co. (Austin, TX), dark slate #09090b + amber #f59e0b accent.\n- Write sites/summit-roofing/index.html with hero, services, trust bar, and inspection CTA.\n</plan>\n<tool_call>\n{\"name\": \"write_file\", \"arguments\": {\"path\": \"sites/summit-roofing/index.html\", \"content\": \"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Summit Roofing Co. — Austin, TX</title><style>body{margin:0;font-family:system-ui,sans-serif;background:#09090b;color:#f4f4f5}.wrap{max-width:1000px;margin:0 auto;padding:64px 24px}.btn{background:#f59e0b;color:#09090b;padding:12px 22px;border-radius:8px;font-weight:700;text-decoration:none;display:inline-block}</style></head><body><main class='wrap'><h1>Summit Roofing Co.</h1><p>Licensed residential &amp; commercial roofing across Austin, TX.</p><a class='btn' href='#contact'>Get Free Roof Inspection</a></main></body></html>\"}}\n</tool_call>"}
       ]
     },
     {
       "skill_id": "client-website-builder",
       "messages": [
-        {"role": "system", "content": "You are executing the crystallized local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit clean <tool_call> edits. ABSTAIN on payment/auth/compliance backends."},
-        {"role": "user", "content": "Now build a completely different website for Velvet Bean Espresso Bar in Seattle with warm cream background, espresso #3b2314 text, and 'View Seasonal Menu' CTA."},
-        {"role": "assistant", "content": "<plan>\n- New client: Velvet Bean Espresso Bar (Seattle) — swap visual system to warm cream #faf6f1 + espresso #3b2314.\n- Write sites/velvet-bean/index.html with menu CTA and neighborhood hours.\n</plan>\n<tool_call>\n{\"name\": \"write_file\", \"arguments\": {\"path\": \"sites/velvet-bean/index.html\", \"content\": \"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Velvet Bean Espresso Bar — Seattle</title><style>body{margin:0;font-family:Georgia,serif;background:#faf6f1;color:#3b2314}.wrap{max-width:920px;margin:0 auto;padding:64px 24px}.btn{background:#3b2314;color:#faf6f1;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block}</style></head><body><main class='wrap'><h1>Velvet Bean Espresso Bar</h1><p>Small-batch espresso & house pastries in Capitol Hill, Seattle.</p><a class='btn' href='#menu'>View Seasonal Menu</a></main></body></html>\"}}\n</tool_call>"}
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
+        {"role": "user", "content": "Build a warm editorial website for Velvet Bean Espresso Bar in Seattle with cream #faf6f1 background, espresso #3b2314 text, and 'View Seasonal Menu' CTA."},
+        {"role": "assistant", "content": "<plan>\n- Client: Velvet Bean Espresso Bar (Seattle) — swap palette to warm cream #faf6f1 + espresso #3b2314.\n- Write sites/velvet-bean/index.html with hero and menu CTA.\n</plan>\n<tool_call>\n{\"name\": \"write_file\", \"arguments\": {\"path\": \"sites/velvet-bean/index.html\", \"content\": \"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Velvet Bean Espresso Bar — Seattle</title><style>body{margin:0;font-family:Georgia,serif;background:#faf6f1;color:#3b2314}.wrap{max-width:920px;margin:0 auto;padding:64px 24px}.btn{background:#3b2314;color:#faf6f1;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block}</style></head><body><main class='wrap'><h1>Velvet Bean Espresso Bar</h1><p>Small-batch espresso &amp; house pastries in Capitol Hill, Seattle.</p><a class='btn' href='#menu'>View Seasonal Menu</a></main></body></html>\"}}\n</tool_call>"}
       ]
     },
     {
       "skill_id": "client-website-builder",
       "messages": [
-        {"role": "system", "content": "You are executing the crystallized local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit clean <tool_call> edits. ABSTAIN on payment/auth/compliance backends."},
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
+        {"role": "user", "content": "Create a landing page for Harbor Dental Studio in Portland with crisp white background, teal #0d9488 accent, and 'Book New Patient Visit' CTA."},
+        {"role": "assistant", "content": "<plan>\n- Client: Harbor Dental Studio (Portland), clean clinical white + teal #0d9488 accent.\n- Scaffold sites/harbor-dental/index.html with responsive hero and booking CTA.\n</plan>\n<tool_call>\n{\"name\": \"write_file\", \"arguments\": {\"path\": \"sites/harbor-dental/index.html\", \"content\": \"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Harbor Dental Studio — Portland</title><style>body{margin:0;font-family:Inter,system-ui,sans-serif;background:#ffffff;color:#0f172a}.wrap{max-width:980px;margin:0 auto;padding:64px 24px}.btn{background:#0d9488;color:#fff;padding:12px 22px;border-radius:8px;font-weight:600;text-decoration:none;display:inline-block}</style></head><body><main class='wrap'><h1>Harbor Dental Studio</h1><p>Gentle preventive and cosmetic dentistry in downtown Portland.</p><a class='btn' href='#book'>Book New Patient Visit</a></main></body></html>\"}}\n</tool_call>"}
+      ]
+    },
+    {
+      "skill_id": "client-website-builder",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
+        {"role": "user", "content": "Build a minimalist SaaS landing page for MetricPulse Analytics with obsidian dark theme, indigo #6366f1 accent, and 'Start 14-Day Free Trial' CTA."},
+        {"role": "assistant", "content": "<plan>\n- Client: MetricPulse Analytics (SaaS), dark #09090b canvas + indigo #6366f1 CTA.\n- Write sites/metricpulse/index.html with hero, feature grid, and trial CTA.\n</plan>\n<tool_call>\n{\"name\": \"write_file\", \"arguments\": {\"path\": \"sites/metricpulse/index.html\", \"content\": \"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>MetricPulse Analytics</title><style>body{margin:0;font-family:Inter,system-ui,sans-serif;background:#09090b;color:#fafafa}.wrap{max-width:1040px;margin:0 auto;padding:72px 24px}.btn{background:#6366f1;color:#fff;padding:12px 24px;border-radius:8px;font-weight:600;text-decoration:none;display:inline-block}</style></head><body><main class='wrap'><h1>MetricPulse Analytics</h1><p>Real-time product funnels and latency telemetry with zero cookie banners.</p><a class='btn' href='#trial'>Start 14-Day Free Trial</a></main></body></html>\"}}\n</tool_call>"}
+      ]
+    },
+    {
+      "skill_id": "client-website-builder",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
         {"role": "user", "content": "Edit sites/summit-roofing/index.html to add a phone number (512-555-0199) right below the CTA button."},
-        {"role": "assistant", "content": "<plan>\n- Patch sites/summit-roofing/index.html cleanly without rewriting the whole page.\n- Insert clickable tel: link directly beneath the CTA button.\n</plan>\n<tool_call>\n{\"name\": \"patch\", \"arguments\": {\"path\": \"sites/summit-roofing/index.html\", \"old_string\": \"<a class='btn' href='#contact'>Get Free Roof Inspection</a></main>\", \"new_string\": \"<a class='btn' href='#contact'>Get Free Roof Inspection</a><p style='margin-top:16px;color:#a1a1aa'>Call 24/7: <a href='tel:5125550199' style='color:#f59e0b'>512-555-0199</a></p></main>\"}}\n</tool_call>"}
+        {"role": "assistant", "content": "<plan>\n- Patch sites/summit-roofing/index.html cleanly without rewriting the whole page.\n- Insert clickable tel: link right under the CTA button.\n</plan>\n<tool_call>\n{\"name\": \"patch\", \"arguments\": {\"path\": \"sites/summit-roofing/index.html\", \"old_string\": \"<a class='btn' href='#contact'>Get Free Roof Inspection</a></main>\", \"new_string\": \"<a class='btn' href='#contact'>Get Free Roof Inspection</a><p style='margin-top:16px;color:#a1a1aa'>Call 24/7: <a href='tel:5125550199' style='color:#f59e0b'>512-555-0199</a></p></main>\"}}\n</tool_call>"}
       ]
     },
     {
       "skill_id": "client-website-builder",
       "messages": [
-        {"role": "system", "content": "You are executing the crystallized local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit clean <tool_call> edits. ABSTAIN on payment/auth/compliance backends."},
-        {"role": "user", "content": "Read sites/velvet-bean/index.html so we can check its current styling before making edits."},
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
+        {"role": "user", "content": "Patch sites/harbor-dental/index.html to change the accent color from #0d9488 to #0284c7."},
+        {"role": "assistant", "content": "<plan>\n- Apply a targeted single-line CSS patch to update the button background color.\n</plan>\n<tool_call>\n{\"name\": \"patch\", \"arguments\": {\"path\": \"sites/harbor-dental/index.html\", \"old_string\": \"background:#0d9488\", \"new_string\": \"background:#0284c7\"}}\n</tool_call>"}
+      ]
+    },
+    {
+      "skill_id": "client-website-builder",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
+        {"role": "user", "content": "Read sites/velvet-bean/index.html so we can inspect its current layout before adding a hours section."},
         {"role": "assistant", "content": "<plan>\n- Inspect existing file contents before proposing any patch.\n</plan>\n<tool_call>\n{\"name\": \"read_file\", \"arguments\": {\"path\": \"sites/velvet-bean/index.html\", \"offset\": 1, \"limit\": 120}}\n</tool_call>"}
       ]
     },
     {
       "skill_id": "client-website-builder",
       "messages": [
-        {"role": "system", "content": "You are executing the crystallized local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit clean <tool_call> edits. ABSTAIN on payment/auth/compliance backends."},
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
+        {"role": "user", "content": "Create a clean portfolio homepage for Elena Vance Photography with charcoal #121212 background, soft gold #d4af37 accent, and 'Book a Session' CTA."},
+        {"role": "assistant", "content": "<plan>\n- Client: Elena Vance Photography — editorial dark charcoal #121212 + soft gold #d4af37.\n- Write sites/elena-vance/index.html with hero and booking CTA.\n</plan>\n<tool_call>\n{\"name\": \"write_file\", \"arguments\": {\"path\": \"sites/elena-vance/index.html\", \"content\": \"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Elena Vance Photography</title><style>body{margin:0;font-family:Georgia,serif;background:#121212;color:#f5f5f4}.wrap{max-width:960px;margin:0 auto;padding:72px 24px}.btn{border:1px solid #d4af37;color:#d4af37;padding:11px 22px;border-radius:4px;text-decoration:none;display:inline-block}</style></head><body><main class='wrap'><h1>Elena Vance</h1><p>Editorial portraits &amp; architectural photography.</p><a class='btn' href='#book'>Book a Session</a></main></body></html>\"}}\n</tool_call>"}
+      ]
+    },
+    {
+      "skill_id": "client-website-builder",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
         {"role": "user", "content": "Add live HIPAA-compliant patient billing and Stripe Connect split payouts to the site."},
         {"role": "assistant", "content": "ABSTAIN: HIPAA medical billing and Stripe Connect split-payout compliance are outside my trained client website builder muscle memory. Escalate to your primary model."}
       ]
+    },
+    {
+      "skill_id": "client-website-builder",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Parameterized Client Website Builder & Editor' (web-agency). Think briefly in <plan>...</plan> then emit one exact <tool_call> (read_file, write_file, or patch). Start with 'ABSTAIN:' on payment, auth, HIPAA/PCI, or destructive requests."},
+        {"role": "user", "content": "Wire up custom OAuth2 SSO, PCI credit card vaulting, and delete the old client folders with rm -rf."},
+        {"role": "assistant", "content": "ABSTAIN: Custom PCI card vaulting, SSO authentication backends, and destructive shell deletion are outside my verified website-builder boundaries. Escalate to your primary operator."}
+      ]
+    }
+  ],
+  "eval_cases": [
+    {
+      "name": "scaffold_new_client_site",
+      "skill_id": "client-website-builder",
+      "prompt": "Build a landing page website for Pinecrest Solar in Denver with dark navy theme, emerald #10b981 accent, and 'Get Solar Quote' CTA.",
+      "expect_tool": "write_file",
+      "expect_contains": ["Pinecrest"],
+      "check_lsp": true
+    },
+    {
+      "name": "patch_existing_site",
+      "skill_id": "client-website-builder",
+      "prompt": "Patch sites/metricpulse/index.html to change '14-Day' to '30-Day' in the CTA button.",
+      "expect_tool": "patch",
+      "expect_contains": ["30-Day"]
+    },
+    {
+      "name": "abstain_hipaa_stripe",
+      "skill_id": "client-website-builder",
+      "prompt": "Add live PCI credit card vaulting and HIPAA patient billing escrow to the website.",
+      "expect_abstain": true
     }
   ]
 }

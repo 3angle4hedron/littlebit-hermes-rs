@@ -1,3 +1,8 @@
+// Modified by the A LittleBit Of Hermes contributors, 2026 (Apache-2.0, see LICENSE):
+//   thread count for homogeneous x86_64 SMT CPUs counts unique physical cores, and
+//   the big-core threshold for heterogeneous CPUs is 70% of the fastest rather than
+//   80%. Upstream: GritHat/littlebit-runtime. Provenance: docs/LICENSE-MAP.md.
+
 #include "littlebit.h"
 #include "internal.h"
 

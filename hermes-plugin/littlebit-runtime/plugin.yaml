@@ -1,11 +1,11 @@
 name: littlebit-runtime
-version: 1.2.0
+version: 1.3.0
 manifest_version: 2
 api_version: 1
-description: "Abstain-First LittleBit-3.5 × Hermes Local Reflex Runtime: sub-1-bit & massive local LLM engine, Business Skill Packs, GPU QAT/Distillation trainer, auto-updating HF Hub, Galaxy S25 Ultra edge deploy, and REA verification."
+description: "Abstain-First LittleBit-3.5 × Hermes Local Reflex Runtime: Model Architect wizard, Shadow Mode auto-graduation, Hermes Skill Shop training bridge, LSP/MCP verification & auto-pack bridges, Business Skill Packs, GPU QAT/LoRA trainer, HF Hub, and Galaxy S25 Ultra edge deploy."
 author: Hunter & ENI
 license: Apache-2.0
-tags: [local-llm, littlebit, littlebit-2, littlebit-3, reflex, abstain-first, business, training, distillation, qat, lora, quantization, android, s25-ultra, vulkan, rea]
+tags: [local-llm, littlebit, littlebit-2, littlebit-3, reflex, abstain-first, architect, shadow-mode, skill-shop, lsp, mcp, business, training, distillation, qat, lora, quantization, android, s25-ultra, vulkan, rea]
 provides_tools:
   - littlebit_models
   - littlebit_download
@@ -15,14 +15,16 @@ provides_tools:
   - littlebit_verify_rea
   - littlebit_train
   - littlebit_reflex
+  - littlebit_architect
+  - littlebit_swarm
 provides_hooks:
   - post_llm_call
 config_schema:
   project_root:
     type: str
-    default: "/home/hunter/projects/littlebit-hermes"
+    default: ""
     label: "LittleBit project root"
-    description: "Directory holding compiled Linux/Android binaries, models, and hub scripts"
+    description: "Directory holding compiled Linux/Android binaries, models, and hub scripts. Leave empty to auto-detect from LITTLEBIT_ROOT, then the plugin's own location."
   linux_port:
     type: int
     default: 11435

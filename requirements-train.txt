@@ -1,0 +1,21 @@
+# Optional GPU stack — only needed to TRAIN or compress a model.
+# Running Mission Control and serving a GGUF needs none of this.
+#
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements-train.txt
+#
+# Install the CUDA build of torch that matches your driver first; pip's default
+# wheel is CPU-only on many platforms:
+#   .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cu124
+
+torch>=2.4
+transformers>=4.45
+accelerate>=1.0
+datasets>=2.20
+safetensors>=0.4
+huggingface_hub>=0.25
+numpy>=1.26
+PyYAML>=6.0
+tqdm>=4.66
+gguf>=0.10
+peft>=0.12
+trl>=0.11

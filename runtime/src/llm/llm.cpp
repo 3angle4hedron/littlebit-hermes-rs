@@ -1,3 +1,8 @@
+// Modified by the A LittleBit Of Hermes contributors, 2026 (Apache-2.0, see LICENSE):
+//   accepts the `littlebit.format_version` metadata key as an alias for
+//   `littlebit.version`, so checkpoints written by either spelling load.
+//   Upstream: GritHat/littlebit-runtime. Provenance: docs/LICENSE-MAP.md.
+
 #include "littlebit_llm.h"
 #include "../core/internal.h"
 

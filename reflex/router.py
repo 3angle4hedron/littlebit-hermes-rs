@@ -161,7 +161,7 @@ def evaluate_reflex(
     """
     t0 = time.perf_counter()
     led = ledger or CompetenceLedger()
-    gates = {"skill_matched": False, "muscle_memory_mastered": False, "schema_and_safety": False, "confidence_ok": False}
+    gates = {"skill_matched": False, "muscle_memory_mastered": False, "schema_and_safety": False, "lsp_verified": True, "confidence_ok": False}
 
     # Gate 1A: Match prompt to a known skill
     skill, match_score = led.match_skill(prompt)
@@ -239,7 +239,7 @@ def evaluate_reflex(
             match_score=match_score,
             confidence_floor=skill.confidence_floor,
             should_escalate=True,
-            suggested_next_step="Run `bash /home/hunter/projects/littlebit-hermes/start.sh` or escalate.",
+            suggested_next_step="Run `./start.sh` from the repository root or escalate.",
             latency_ms=round((time.perf_counter() - t0) * 1000, 1),
             gates=gates,
         )
@@ -342,6 +342,37 @@ def evaluate_reflex(
                         gates=gates,
                     )
     gates["schema_and_safety"] = True
+
+    # Gate 2B: LSP / AST Static Verification on emitted write_file code payloads!
+    if tc is not None and str(tc.get("name") or "") == "write_file":
+        w_args = tc.get("arguments") or {}
+        w_path = str(w_args.get("path") or "")
+        w_content = str(w_args.get("content") or "")
+        if w_path and w_content and Path(w_path).suffix.lower() in (".py", ".json", ".html", ".htm", ".ts", ".tsx", ".js", ".cpp", ".c", ".h", ".rs", ".go"):
+            from .lsp_bridge import check_code_with_lsp
+            lsp_res = check_code_with_lsp(w_path, w_content)
+            if not lsp_res.get("ok"):
+                gates["lsp_verified"] = False
+                first_err = (lsp_res.get("errors") or [{}])[0]
+                return ReflexDecision(
+                    decision="abstain",
+                    reason="lsp_verification_failed",
+                    honest_message=(
+                        f"LSP ({lsp_res.get('server_used')}) caught {len(lsp_res.get('errors') or [])} code error(s) "
+                        f"in '{w_path}' (line {first_err.get('line', 1)}: {first_err.get('message', 'syntax/type error')}). "
+                        "Refusing to write broken code — escalate or retry."
+                    ),
+                    matched_skill=skill.skill_id,
+                    skill_status=skill.status,
+                    match_score=match_score,
+                    confidence_floor=skill.confidence_floor,
+                    response_text=text,
+                    tool_call=tc,
+                    should_escalate=True,
+                    latency_ms=round((time.perf_counter() - t0) * 1000, 1),
+                    model_used=model_used,
+                    gates=gates,
+                )
 
     # Gate 3: Calibrated Token Logprob Confidence Gate
     conf = _mean_confidence_from_logprobs(choice)

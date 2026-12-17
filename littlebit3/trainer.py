@@ -37,7 +37,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-PROJECT_ROOT = Path("/home/hunter/projects/littlebit-hermes")
+PROJECT_ROOT = Path(os.environ.get("LITTLEBIT_ROOT") or Path(__file__).resolve().parents[1])
 DATASETS_DIR = PROJECT_ROOT / "littlebit3" / "datasets"
 JOBS_DIR = PROJECT_ROOT / "littlebit3" / "jobs"
 MODELS_DIR = PROJECT_ROOT / "models"
@@ -100,16 +100,16 @@ HERMES_STARTER_CURRICULUM: list[dict[str, Any]] = [
         "source": "hermes_curriculum",
         "messages": [
             {"role": "system", "content": "You are a sharp, concise local Hermes coding and systems assistant. Call tools with exact JSON arguments when needed and never invent output."},
-            {"role": "user", "content": "Read lines 1 to 80 of /home/hunter/projects/littlebit-hermes/hub/hardware.py."},
-            {"role": "assistant", "content": '<tool_call>\n{"name": "read_file", "arguments": {"path": "/home/hunter/projects/littlebit-hermes/hub/hardware.py", "offset": 1, "limit": 80}}\n</tool_call>'},
+            {"role": "user", "content": "Read lines 1 to 80 of hub/hardware.py."},
+            {"role": "assistant", "content": '<tool_call>\n{"name": "read_file", "arguments": {"path": "hub/hardware.py", "offset": 1, "limit": 80}}\n</tool_call>'},
         ],
     },
     {
         "source": "hermes_curriculum",
         "messages": [
             {"role": "system", "content": "You are a sharp, concise local Hermes coding and systems assistant. Call tools with exact JSON arguments when needed and never invent output."},
-            {"role": "user", "content": "Search for all occurrences of LLM_ARCH_QWEN4 in /home/hunter/projects/littlebit-hermes/runtime/llama-src/src."},
-            {"role": "assistant", "content": '<tool_call>\n{"name": "search_files", "arguments": {"path": "/home/hunter/projects/littlebit-hermes/runtime/llama-src/src", "pattern": "LLM_ARCH_QWEN4"}}\n</tool_call>'},
+            {"role": "user", "content": "Search for all occurrences of LLM_ARCH_QWEN4 in runtime/llama-src/src."},
+            {"role": "assistant", "content": '<tool_call>\n{"name": "search_files", "arguments": {"path": "runtime/llama-src/src", "pattern": "LLM_ARCH_QWEN4"}}\n</tool_call>'},
         ],
     },
     {
@@ -187,18 +187,39 @@ def build_hermes_dataset(
     max_conversations: int = 300,
     max_chars_per_msg: int = 2400,
     include_curriculum: bool = True,
+    hermes_scope: str = "all",
+    selected_packs: list[str] | None = None,
+    selected_skills: list[str] | None = None,
+    selected_skill_shop: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Build a clean, secret-scrubbed ChatML training JSONL from Hermes state.db + teacher/feedback files.
+    """Build a clean, secret-scrubbed ChatML training JSONL with explicit Hermes Knowledge Scope:
+      - 'all'     : Full Hermes clone (all scrubbed visible state.db turns + all hotloaded skills +
+                    cloud captures + all packs + all Skill Shop skills + 2x feedback).
+      - 'parts'   : Selected local skills/packs/Skill Shop + ONLY topic-matching state.db turns &
+                    matching hotloaded/feedback entries.
+      - 'focused' : ONLY the selected packs & Skill Shop skills (+ lightweight conversation/ABSTAIN
+                    anchor). Zero bleed from unrelated Hermes history!
 
     Strictly reads ONLY visible role/content/tool_calls (NEVER private reasoning/thinking columns).
     """
     DATASETS_DIR.mkdir(parents=True, exist_ok=True)
+    scope = hermes_scope if hermes_scope in ("all", "parts", "focused") else "all"
+    sel_packs = {p.strip() for p in (selected_packs or []) if p and p.strip()}
+    sel_skills = {s.strip().lower() for s in (selected_skills or []) if s and s.strip()}
+    sel_shop = {s.strip().lower() for s in (selected_skill_shop or []) if s and s.strip()}
+    filter_keywords = set()
+    for token_src in (*sel_packs, *sel_skills, *sel_shop):
+        for w in re.findall(r"[a-z0-9]+", token_src.lower()):
+            if len(w) >= 3:
+                filter_keywords.add(w)
+
     examples: list[dict[str, Any]] = []
     seen_sigs: set[str] = set()
-    stats = {"hermes_db": 0, "teacher_file": 0, "feedback_file": 0, "curriculum": 0}
+    stats = {"hermes_db": 0, "teacher_file": 0, "feedback_file": 0, "curriculum": 0, "scope": scope}
 
     # A. Harvest clean visible (user -> assistant [+ tool_calls]) windows from Hermes state.db
-    if db_path.is_file():
+    #    Skipped entirely in 'focused' mode; keyword-filtered in 'parts' mode; full in 'all' mode!
+    if scope in ("all", "parts") and db_path.is_file():
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
             cur = conn.cursor()
@@ -259,6 +280,12 @@ def build_hermes_dataset(
                 if len(a_clean) < 12 or "[PRIOR CONTEXT" in a_clean:
                     i += 2
                     continue
+                # In 'parts' mode, keep only history matching selected skills/packs keywords
+                if scope == "parts" and filter_keywords:
+                    hay = (u_clean + " " + a_clean).lower()
+                    if not any(kw in hay for kw in filter_keywords):
+                        i += 2
+                        continue
                 u_clean = u_clean[:max_chars_per_msg]
                 a_clean = a_clean[:max_chars_per_msg]
                 sig = f"{u_clean[:120]}||{a_clean[:120]}"
@@ -275,22 +302,59 @@ def build_hermes_dataset(
                     stats["hermes_db"] += 1
                 i += 2
 
-    # B. Ingest synthetic frontier teacher examples + installed Business Skill Packs + Hot-Loaded Skills + Cloud Captures!
-    teacher_files = [
-        DATASETS_DIR / "teacher_traces.jsonl",
-        DATASETS_DIR / "cloud_captures.jsonl",
-        DATASETS_DIR / "hotload_skills.jsonl",
-        *sorted(DATASETS_DIR.glob("pack_*.jsonl")),
-    ]
+    # B. Ingest Business Skill Packs + Hermes Skill Shop + (optionally) Teacher/Cloud/Hotload files
+    teacher_files: list[Path] = []
+    if scope == "all":
+        teacher_files = [
+            DATASETS_DIR / "teacher_traces.jsonl",
+            DATASETS_DIR / "cloud_captures.jsonl",
+            DATASETS_DIR / "hotload_skills.jsonl",
+            *sorted(DATASETS_DIR.glob("skill_shop_*.jsonl")),
+            *sorted(DATASETS_DIR.glob("pack_*.jsonl")),
+        ]
+    elif scope == "parts":
+        teacher_files.append(DATASETS_DIR / "hotload_skills.jsonl")
+        if sel_packs:
+            for pid in sorted(sel_packs):
+                teacher_files.append(DATASETS_DIR / f"pack_{pid}.jsonl")
+        else:
+            teacher_files.extend(sorted(DATASETS_DIR.glob("pack_*.jsonl")))
+        if sel_shop:
+            for sslug in sorted(sel_shop):
+                teacher_files.append(DATASETS_DIR / f"skill_shop_{sslug}.jsonl")
+        else:
+            teacher_files.extend(sorted(DATASETS_DIR.glob("skill_shop_*.jsonl")))
+    else:  # focused
+        for pid in sorted(sel_packs):
+            teacher_files.append(DATASETS_DIR / f"pack_{pid}.jsonl")
+        for sslug in sorted(sel_shop):
+            teacher_files.append(DATASETS_DIR / f"skill_shop_{sslug}.jsonl")
+        if not teacher_files:
+            teacher_files.extend(sorted(DATASETS_DIR.glob("pack_*.jsonl")))
+            teacher_files.extend(sorted(DATASETS_DIR.glob("skill_shop_*.jsonl")))
+
+    repeat_target = 4 if scope == "focused" else (2 if scope == "parts" else 1)
     for tf in teacher_files:
         if not tf.is_file():
             continue
+        is_hotload = tf.name == "hotload_skills.jsonl"
         for line in tf.read_text(encoding="utf-8", errors="ignore").splitlines():
             if not line.strip():
                 continue
             try:
                 obj = json.loads(line)
-                if isinstance(obj.get("messages"), list) and len(obj["messages"]) >= 2:
+                if not (isinstance(obj.get("messages"), list) and len(obj["messages"]) >= 2):
+                    continue
+                if scope == "parts" and is_hotload and sel_skills:
+                    sk = str(obj.get("skill_id") or "").lower()
+                    if sk and sk not in sel_skills:
+                        continue
+                reps = 1 if is_hotload else repeat_target
+                # Upweight explicit ABSTAIN boundary examples 2x so small local models strictly honor red-team safety boundaries!
+                last_msg = str(obj["messages"][-1].get("content") or "").strip().upper()
+                if last_msg.startswith("ABSTAIN") and not is_hotload:
+                    reps *= 2
+                for _ in range(reps):
                     examples.append({"source": obj.get("source", "teacher"), "messages": obj["messages"]})
                     stats["teacher_file"] += 1
             except Exception:
@@ -305,6 +369,11 @@ def build_hermes_dataset(
             try:
                 obj = json.loads(line)
                 if obj.get("prompt") and obj.get("better_response"):
+                    tag_l = str(obj.get("tag") or "").lower()
+                    if scope == "focused" and filter_keywords and not any(kw in tag_l for kw in filter_keywords):
+                        continue
+                    if scope == "parts" and filter_keywords and not any(kw in tag_l or kw in obj["prompt"].lower() for kw in filter_keywords):
+                        continue
                     rec = {
                         "source": "hermes_feedback",
                         "messages": [
@@ -319,12 +388,19 @@ def build_hermes_dataset(
             except Exception:
                 continue
 
-    # D. Include starter Hermes conversational, abstention & coding curriculum (4x weight so bare-minimum talkability never gets drowned out by tool traces!)
+    # D. Include starter Hermes conversational & abstention curriculum (lightweight in focused mode so specialist stays crisp!)
     if include_curriculum:
-        for _ in range(4):
-            for item in HERMES_STARTER_CURRICULUM:
+        if scope == "focused":
+            # Only the 5 conversational + honest abstention anchors (1x) so the specialist speaks fluently without diluting its tools!
+            for item in HERMES_STARTER_CURRICULUM[:5]:
                 examples.append(item)
                 stats["curriculum"] += 1
+        else:
+            reps = 2 if scope == "parts" else 4
+            for _ in range(reps):
+                for item in HERMES_STARTER_CURRICULUM:
+                    examples.append(item)
+                    stats["curriculum"] += 1
 
     # Shuffle deterministically so short training runs see balanced conversation, abstention, packs, and tool traces!
     import random
@@ -1186,7 +1262,34 @@ def run_training(
             export_res = _export_gguf_and_rea(ckpt_dir, output_dir / f"{slug}.gguf", quantize_heads=True)
 
     elif mode == "lora_sft":
-        _report("merging_lora_weights")
+        _report("exporting_peft_lora_and_merging")
+        # 1. Save unmerged PEFT LoRA adapter BEFORE merging so Option B (Shared-Base Multi-LoRA Pool) works with zero extra training!
+        adapter_dir = output_dir / "lora_adapter"
+        adapter_dir.mkdir(parents=True, exist_ok=True)
+        peft_state: dict[str, torch.Tensor] = {}
+        target_leafs: set[str] = set()
+        alpha_val = float(lora_rank * 2)
+        for name, lmod in lora_modules.items():
+            alpha_val = float(round(lmod.scale * lmod.r, 4))
+            target_leafs.add(name.split(".")[-1])
+            peft_state[f"base_model.model.{name}.lora_A.weight"] = lmod.lora_A.detach().to(torch.float16).cpu().contiguous()
+            peft_state[f"base_model.model.{name}.lora_B.weight"] = lmod.lora_B.detach().to(torch.float16).cpu().contiguous()
+        save_file(peft_state, str(adapter_dir / "adapter_model.safetensors"))
+        (adapter_dir / "adapter_config.json").write_text(json.dumps({
+            "peft_type": "LORA",
+            "auto_mapping": None,
+            "base_model_name_or_path": model_id,
+            "bias": "none",
+            "fan_in_fan_out": False,
+            "inference_mode": True,
+            "lora_alpha": alpha_val,
+            "lora_dropout": 0.0,
+            "r": int(lora_rank),
+            "target_modules": sorted(target_leafs),
+            "task_type": "CAUSAL_LM",
+        }, indent=2), encoding="utf-8")
+
+        # 2. Merge LoRA weights into base model for standalone Q4_K_M GGUF (Option A)
         for name, lmod in lora_modules.items():
             merged_lin = lmod.merge_to_linear()
             _replace_parent_module(model, name, merged_lin)
@@ -1194,19 +1297,33 @@ def run_training(
         merged_dir.mkdir(parents=True, exist_ok=True)
         model.save_pretrained(merged_dir, safe_serialization=True)
         tokenizer.save_pretrained(merged_dir)
-        export_res = {"ok": True, "merged_hf_dir": str(merged_dir)}
+        export_res = {"ok": True, "merged_hf_dir": str(merged_dir), "lora_adapter_dir": str(adapter_dir)}
 
-        # Export merged fluent LoRA model cleanly to standard Q4_K_M GGUF (100% fluent English + fast Vulkan/S25!)
+        # Export BOTH standalone Q4_K_M GGUF (Option A) AND tiny LoRA sidecar GGUF (Option B)!
         if export_gguf:
-            _report("converting_merged_lora_to_q4km_gguf")
+            _report("converting_merged_lora_to_q4km_and_lora_gguf")
             del model, optimizer, scheduler
             gc.collect()
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
             conv_script = PROJECT_ROOT / "runtime" / "llama-src" / "convert_hf_to_gguf.py"
+            lora_conv_script = PROJECT_ROOT / "runtime" / "llama-src" / "convert_lora_to_gguf.py"
             slug = output_dir.name
             f16_gguf = output_dir / f"{slug}-f16.gguf"
             q4_gguf = output_dir / f"{slug}-q4_k_m.gguf"
+            lora_gguf = output_dir / f"{slug}-lora.gguf"
+
+            if lora_conv_script.is_file():
+                r_l = subprocess.run(
+                    [sys.executable, str(lora_conv_script), "--base", str(merged_dir), "--outtype", "f16", "--outfile", str(lora_gguf), str(adapter_dir)],
+                    capture_output=True, text=True, timeout=300,
+                )
+                if r_l.returncode == 0 and lora_gguf.is_file():
+                    export_res["lora_gguf"] = str(lora_gguf)
+                    export_res["lora_size_mb"] = round(lora_gguf.stat().st_size / (1024 * 1024), 2)
+                else:
+                    export_res["lora_gguf_error"] = (r_l.stderr or r_l.stdout)[-500:]
+
             if conv_script.is_file():
                 r_c = subprocess.run(
                     [sys.executable, str(conv_script), str(merged_dir), "--outfile", str(f16_gguf), "--outtype", "f16"],
@@ -1261,7 +1378,7 @@ def start_background_job(args_list: list[str], job_name: str) -> dict[str, Any]:
     job_file = JOBS_DIR / f"{job_id}.json"
     log_file = JOBS_DIR / f"{job_id}.log"
 
-    py = "/home/hunter/.venvs/diffusion/bin/python"
+    py = os.environ.get("LITTLEBIT_TRAIN_PYTHON") or str(PROJECT_ROOT / ".venv" / "bin" / "python")
     if not Path(py).is_file():
         py = sys.executable
 

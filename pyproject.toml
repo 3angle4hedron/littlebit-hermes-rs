@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "littlebit-hermes"
+version = "0.1.0"
+description = "Abstain-first local LLM runtime, skill-distillation factory and Hermes Agent plugin"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Hunter" }]
+keywords = ["llm", "quantization", "littlebit", "hermes", "local-first", "agents", "gguf"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# The control plane is deliberately stdlib-only. Nothing to install to run it.
+dependencies = []
+
+[project.optional-dependencies]
+train = [
+  "torch>=2.4",
+  "transformers>=4.45",
+  "accelerate>=1.0",
+  "datasets>=2.20",
+  "safetensors>=0.4",
+  "huggingface_hub>=0.25",
+  "numpy>=1.26",
+  "PyYAML>=6.0",
+  "tqdm>=4.66",
+  "gguf>=0.10",
+  "peft>=0.12",
+  "trl>=0.11",
+]
+
+[project.urls]
+Source = "https://github.com/OWNER/littlebit-hermes"
+
+[tool.setuptools]
+py-modules = []
+
+[tool.setuptools.packages.find]
+include = ["hub*", "reflex*", "littlebit3*", "packs*", "mimic*"]

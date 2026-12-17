@@ -23,8 +23,12 @@ ANDROID_VK_DIR = PROJECT_ROOT / "dist" / "android-s25-ultra-vulkan"
 STATE_FILE = PROJECT_ROOT / "hub" / "runtime_state.json"
 LOG_DIR = PROJECT_ROOT / "hub" / "logs"
 
-DEFAULT_LINUX_PORT = 11435
-DEFAULT_ANDROID_PORT = 11436
+# LITTLEBIT_BIN points at a llama-server built anywhere; its directory wins.
+_env_bin = os.environ.get("LITTLEBIT_BIN", "").strip()
+LINUX_BIN_DIR = Path(_env_bin).expanduser().parent if _env_bin else PROJECT_ROOT / "dist" / "linux-x86_64"
+
+DEFAULT_LINUX_PORT = int(os.environ.get("LITTLEBIT_API_PORT", "11435"))
+DEFAULT_ANDROID_PORT = int(os.environ.get("LITTLEBIT_ANDROID_PORT", "11436"))
 
 
 def _load_state() -> dict[str, Any]:
@@ -75,20 +79,81 @@ def resolve_model_path(model_spec: str) -> Path | None:
     return None
 
 
+def _owns_port(port: int) -> bool:
+    """True only when a server we recorded is alive on this port."""
+    srv = _load_state().get("linux_server") or {}
+    return _pid_alive(srv.get("pid")) and srv.get("port") in (None, port)
+
+
+def _reap_port(port: int) -> bool:
+    """Kill processes named llama-server that match this port. Returns True if one died.
+
+    Identity is checked against the resolved executable path, never against the
+    raw command line, so an unrelated shell is not collateral damage.
+    """
+    try:
+        out = subprocess.run(["pgrep", "-f", "--", f"--port {port}"],
+                             capture_output=True, text=True, timeout=10).stdout
+    except Exception:
+        return False
+    killed = False
+    for token in out.split():
+        if not token.isdigit():
+            continue
+        pid = int(token)
+        try:
+            if Path(f"/proc/{pid}/exe").resolve().name != "llama-server":
+                continue
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            continue
+        for _ in range(25):
+            if not _pid_alive(pid):
+                break
+            time.sleep(0.1)
+        if _pid_alive(pid):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        killed = True
+    return killed
+
+
 def get_server_status(port: int = DEFAULT_LINUX_PORT) -> dict[str, Any]:
+    """Report what this installation started, and separately what is merely listening.
+
+    A healthy endpoint on the port is not proof of ownership: another tool, a
+    second checkout, or a colleague's server answers the same way. So `running`
+    means "a process we recorded is alive", and anything else that answers is
+    reported as `foreign` with its model id, never adopted as ours.
+    """
     st = _load_state()
     srv = st.get("linux_server") or {}
     pid = srv.get("pid")
     alive = _pid_alive(pid)
+    owns_port = _owns_port(port)
     p = srv.get("port") or port
     health = _probe_http(f"http://127.0.0.1:{p}/health")
     models = _probe_http(f"http://127.0.0.1:{p}/v1/models")
+    loaded = [m.get("id") for m in (models or {}).get("data", [])] if isinstance(models, dict) else []
+
+    foreign = False
+    foreign_alias = ""
+    if health and not owns_port:
+        foreign = True
+        foreign_alias = loaded[0] if loaded else ""
+        health = None  # do not present another process's health as ours
+
     android_srv = st.get("android_server") or {}
     ap = android_srv.get("port") or DEFAULT_ANDROID_PORT
     android_health = _probe_http(f"http://127.0.0.1:{ap}/health")
+    android_alive = _pid_alive(android_srv.get("pid"))
     return {
         "linux": {
-            "running": bool(alive or health),
+            "running": bool(owns_port),
+            "foreign": foreign,
+            "foreign_alias": foreign_alias,
             "pid": pid if alive else None,
             "port": p,
             "base_url": f"http://127.0.0.1:{p}/v1",
@@ -97,25 +162,29 @@ def get_server_status(port: int = DEFAULT_LINUX_PORT) -> dict[str, Any]:
             "alias": srv.get("alias", ""),
             "flags": srv.get("flags", {}),
             "health": health,
-            "loaded_models": [m.get("id") for m in (models or {}).get("data", [])] if isinstance(models, dict) else [],
+            "loaded_models": loaded if owns_port else [],
             "log_file": srv.get("log_file", ""),
         },
         "s25_ultra_bridge": {
-            "running": bool(android_health),
+            "running": bool(android_alive),
+            "foreign": bool(android_health and not android_alive),
             "port": ap,
             "base_url": f"http://127.0.0.1:{ap}/v1",
             "model_name": android_srv.get("model_name", ""),
-            "health": android_health,
+            "health": android_health if android_alive else None,
         },
     }
 
 
-def stop_server() -> dict[str, Any]:
+def stop_server(port: int = DEFAULT_LINUX_PORT) -> dict[str, Any]:
     st = _load_state()
     srv = st.get("linux_server") or {}
     pid = srv.get("pid")
     stopped = False
-    if _pid_alive(pid):
+    # Only touch the recorded process when it is the one on this port; a second
+    # server on another port must never be collateral.
+    same_port = srv.get("port") in (None, port)
+    if same_port and _pid_alive(pid):
         try:
             os.kill(pid, signal.SIGTERM)
             for _ in range(25):
@@ -127,7 +196,14 @@ def stop_server() -> dict[str, Any]:
             stopped = True
         except Exception as e:
             return {"ok": False, "error": str(e)}
-    st["linux_server"] = {}
+    # Reap an orphaned llama-server still bound to this port, so model swaps do
+    # not hit EADDRINUSE. The match is verified against /proc/<pid>/exe: a
+    # `pkill -f` pattern would also kill any shell whose command line happens to
+    # mention the binary and the port.
+    if _reap_port(port):
+        stopped = True
+        time.sleep(0.4)
+    st["linux_server"] = {} if same_port else srv
     _save_state(st)
     return {"ok": True, "stopped": stopped, "pid": pid}
 
@@ -144,8 +220,14 @@ def start_server(
     cache_type: str | None = None,
     draft_model: str | None = None,
     wait_ready_s: float = 30.0,
+    force: bool = False,
 ) -> dict[str, Any]:
-    """Start the LittleBit-patched llama-server with auto-tuned RTX 3060 Ti Vulkan + AVX2 flags."""
+    """Start the LittleBit-patched llama-server with auto-tuned RTX 3060 Ti Vulkan + AVX2 flags.
+
+    Refuses to displace a server this installation did not start unless
+    `force=True` — killing a colleague's or another checkout's process because
+    it happens to hold the port is not something to do silently.
+    """
     model_path = resolve_model_path(model)
     if not model_path:
         return {"ok": False, "error": f"Model not found locally: {model}. Download it first with littlebit_download."}
@@ -154,8 +236,17 @@ def start_server(
     if not server_bin.is_file():
         return {"ok": False, "error": f"Runtime binary missing: {server_bin}"}
 
-    # Stop any previous instance cleanly
-    stop_server()
+    if not force and _probe_http(f"http://127.0.0.1:{port}/health") and not _owns_port(port):
+        other = get_server_status(port)["linux"].get("foreign_alias") or "an unidentified process"
+        return {
+            "ok": False,
+            "error": f"Port {port} is already served by {other}, which this installation did not start.",
+            "hint": f"Stop it first, choose another port (--port), or pass --force to replace it.",
+            "port": port,
+        }
+
+    # Stop any previous instance on THIS port cleanly (other ports untouched)
+    stop_server(port)
 
     linux_dev = detect_linux_host()
     # Account for multi-shard GGUFs (e.g. *-00001-of-00002.gguf) so sizing reflects total bytes
@@ -245,6 +336,18 @@ def start_server(
         if isinstance(health, dict) and health.get("status") == "ok":
             break
         time.sleep(0.4)
+
+    # Never report success on a timeout: a process that is alive but never
+    # answered /health is not a running server.
+    if not (isinstance(health, dict) and health.get("status") == "ok"):
+        tail = log_file.read_text(errors="replace")[-1200:]
+        return {
+            "ok": False,
+            "error": f"llama-server did not answer /health within {wait_ready_s:.0f}s",
+            "pid": proc.pid,
+            "port": port,
+            "log_tail": tail,
+        }
 
     return {
         "ok": True,
@@ -431,3 +534,76 @@ def rea_verify_artifact(target: str) -> dict[str, Any]:
         except Exception as e:
             out_summary[key] = {"error": str(e)}
     return out_summary
+
+
+# ---------------------------------------------------------------------------
+# Command line interface
+#
+#   python3 hub/runtime_mgr.py start <model> [--port 11435]
+#   python3 hub/runtime_mgr.py stop  [--port 11435]
+#   python3 hub/runtime_mgr.py status
+#   python3 hub/runtime_mgr.py verify <artifact>
+#
+# Exits non-zero when the requested action did not succeed, so shell callers
+# and CI can tell the difference between "started" and "quietly did nothing".
+# ---------------------------------------------------------------------------
+def _cli(argv: list[str] | None = None) -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser(
+        prog="runtime_mgr.py",
+        description="Lifecycle manager for the LittleBit llama-server runtime.",
+    )
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sp = sub.add_parser("start", help="start llama-server on a model")
+    sp.add_argument("model", help="model path or name under models/")
+    sp.add_argument("--port", type=int, default=DEFAULT_LINUX_PORT, help="listen port (default 11435)")
+    sp.add_argument("--host", default="127.0.0.1", help="bind address (default 127.0.0.1)")
+    sp.add_argument("--alias", default=None, help="model name clients pass (default: model stem)")
+    sp.add_argument("--ngl", type=int, default=None, help="GPU layers to offload (default: auto from VRAM)")
+    sp.add_argument("--threads", type=int, default=None, help="CPU threads (default: auto from CPU)")
+    sp.add_argument("--ctx", type=int, default=None, help="context window (default: auto from VRAM)")
+    sp.add_argument("--draft-model", default=None, help="speculative-decoding draft GGUF")
+    sp.add_argument("--wait", type=float, default=90.0, help="seconds to wait for /health")
+    sp.add_argument("--force", action="store_true",
+                    help="replace whatever is already serving on the port, even if we did not start it")
+
+    tp = sub.add_parser("stop", help="stop the recorded server")
+    tp.add_argument("--port", type=int, default=DEFAULT_LINUX_PORT)
+
+    sub.add_parser("status", help="print runtime state as JSON")
+
+    vp = sub.add_parser("verify", help="REA-verify a GGUF or ELF artifact")
+    vp.add_argument("path")
+
+    args = ap.parse_args(argv)
+
+    if args.cmd == "start":
+        res = start_server(
+            args.model, port=args.port, host=args.host, alias=args.alias,
+            ngl=args.ngl, threads=args.threads, ctx=args.ctx,
+            draft_model=args.draft_model, wait_ready_s=args.wait, force=args.force,
+        )
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("ok") else 1
+
+    if args.cmd == "stop":
+        res = stop_server(args.port)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("ok") else 1
+
+    if args.cmd == "status":
+        print(json.dumps(get_server_status(), indent=2))
+        return 0
+
+    if args.cmd == "verify":
+        res = rea_verify_artifact(args.path)
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("ok") else 1
+
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli())

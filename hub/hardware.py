@@ -223,8 +223,8 @@ def assess_model_fit(file_size_bytes: int, device: DeviceProfile, *, is_littlebi
             tier = "full_gpu"
             label = "Fits 100% in RTX VRAM (blazing fast)"
             ngl = 99
-            kv_type = "q8_0"
-            use_ctx = min(ctx, 8192)
+            kv_type = "f16"
+            use_ctx = min(ctx, 4096)
             repack = True
         elif device.vulkan_available and vram_budget >= 2048 and total_mib <= (vram_budget + device.safe_ram_budget_mib):
             tier = "hybrid_gpu_cpu"

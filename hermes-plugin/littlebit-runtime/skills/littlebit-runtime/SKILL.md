@@ -16,7 +16,7 @@ Run sub-1-bit **LittleBit / LittleBit-2 / LittleBit-3** (`0.1–1.0 bpw`), **Sam
 - **Linux Workstation**: AMD Ryzen 9 3900X (10 physical threads, AVX2/FMA) + **NVIDIA RTX 3060 Ti 8 GB VRAM (Vulkan `Q1_0`)** + 31 GB RAM
 - **Samsung Galaxy S25 Ultra**: Snapdragon 8 Elite (8× Oryon `armv8.6-a+dotprod+fp16+i8mm`, 6 threads) + 12 GB LPDDR5X + UFS 4.0 (~4 GB/s) + optional Adreno 830 Vulkan
 
-Project root: `/home/hunter/projects/littlebit-hermes`
+Project root: `$LITTLEBIT_ROOT` (defaults to the repository this skill ships inside).
 
 ## Architecture & Why Combining Hermes + LittleBit-3 Works
 
@@ -51,7 +51,7 @@ Project root: `/home/hunter/projects/littlebit-hermes`
    - Switch Hermes: `/model --provider littlebit`
 3. **Run standalone or ADB-bridged on Samsung Galaxy S25 Ultra**:
    - ADB bridge: `littlebit_android(action="serve", model="<model>.gguf")` → serves on `http://127.0.0.1:11436/v1`.
-   - Zero-PC offline in Termux: copy `/home/hunter/projects/littlebit-hermes/dist/android-s25-ultra/*` + `android-bundle/s25_termux_install.sh` to the phone.
+   - Zero-PC offline in Termux: copy `$LITTLEBIT_ROOT/dist/android-s25-ultra/*` + `android-bundle/s25_termux_install.sh` to the phone.
 4. **Compress any HuggingFace model into LittleBit-3 AW-ITQ on RTX 3060 Ti**:
    `littlebit_compress(action="compress", model_id="Qwen/Qwen3-0.6B", output_name="qwen3-0.6b-lb3", eff_bit=0.55, mixed_rank=True, use_hermes_traces=True)`
 5. **Verify artifacts with REA**:

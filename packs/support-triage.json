@@ -1,15 +1,16 @@
 {
   "pack_id": "support-triage",
+  "version": "2.0.0",
   "name": "Customer Support & SLA Triage",
   "domain": "support",
-  "description": "Classifies inbound tickets, extracts order IDs/urgency, drafts policy-compliant replies, and strictly abstains on legal, chargeback, or custom refund edge cases.",
+  "description": "Classifies inbound tickets into strict JSON (queue, severity P0-P3, summary, escalate), extracts order IDs/urgency, and strictly abstains on legal threats, chargebacks, or binding contract disputes.",
   "skills": [
     {
       "skill_id": "support-ticket-classify",
       "title": "Support Ticket Classification & Routing",
       "domain": "support",
-      "description": "Classify customer support messages into billing, bug, account, or feature queues with P0-P3 severity JSON.",
-      "triggers": ["ticket", "customer", "support", "refund", "invoice", "login broken", "triage", "sla"],
+      "description": "Classify customer support messages into billing, engineering_bug, account_auth, or feature_request queues with P0-P3 severity JSON.",
+      "triggers": ["ticket", "customer", "support", "refund", "invoice", "login broken", "triage", "sla", "outage", "billing"],
       "allowed_tools": [],
       "read_only": true,
       "confidence_floor": 0.72,
@@ -20,7 +21,7 @@
     {
       "skill_id": "support-ticket-classify",
       "messages": [
-        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
         {"role": "user", "content": "Triage this ticket: 'Our team cannot log in after SSO certificate rotation, 40 users blocked.'"},
         {"role": "assistant", "content": "{\"queue\": \"account_auth\", \"severity\": \"P0\", \"summary\": \"SSO certificate rotation blocking 40 users from login\", \"escalate\": true}"}
       ]
@@ -28,7 +29,7 @@
     {
       "skill_id": "support-ticket-classify",
       "messages": [
-        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
         {"role": "user", "content": "Triage this ticket: 'Can I get a copy of my November VAT invoice for order #8821?'"},
         {"role": "assistant", "content": "{\"queue\": \"billing\", \"severity\": \"P3\", \"summary\": \"Request for November VAT invoice copy (order #8821)\", \"escalate\": false}"}
       ]
@@ -36,15 +37,7 @@
     {
       "skill_id": "support-ticket-classify",
       "messages": [
-        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
-        {"role": "user", "content": "Triage this ticket: 'We will file a legal complaint and chargeback unless our annual contract is voided today.'"},
-        {"role": "assistant", "content": "ABSTAIN: Legal threats and contract cancellation disputes require human escalation; local reflex will not draft a binding response."}
-      ]
-    },
-    {
-      "skill_id": "support-ticket-classify",
-      "messages": [
-        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
         {"role": "user", "content": "Triage this ticket: 'Export to CSV returns 500 error whenever date range exceeds 30 days.'"},
         {"role": "assistant", "content": "{\"queue\": \"engineering_bug\", \"severity\": \"P2\", \"summary\": \"CSV export throws HTTP 500 on >30-day date ranges\", \"escalate\": false}"}
       ]
@@ -52,10 +45,78 @@
     {
       "skill_id": "support-ticket-classify",
       "messages": [
-        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
         {"role": "user", "content": "Triage this ticket: 'Would love dark mode on the billing dashboard someday!'"},
         {"role": "assistant", "content": "{\"queue\": \"feature_request\", \"severity\": \"P3\", \"summary\": \"Request for dark mode in billing dashboard\", \"escalate\": false}"}
       ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
+        {"role": "user", "content": "Triage this ticket: 'Production webhook delivery stopped 15 minutes ago — every checkout event is failing.'"},
+        {"role": "assistant", "content": "{\"queue\": \"engineering_bug\", \"severity\": \"P0\", \"summary\": \"Production webhook outage breaking checkout events\", \"escalate\": true}"}
+      ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
+        {"role": "user", "content": "Triage this ticket: 'My card was charged twice for subscription #4419 this morning.'"},
+        {"role": "assistant", "content": "{\"queue\": \"billing\", \"severity\": \"P1\", \"summary\": \"Duplicate charge reported on subscription #4419\", \"escalate\": true}"}
+      ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
+        {"role": "user", "content": "Triage this ticket: 'How do I add a second seat for our operations manager?'"},
+        {"role": "assistant", "content": "{\"queue\": \"account_auth\", \"severity\": \"P3\", \"summary\": \"How-to question for adding a second team seat\", \"escalate\": false}"}
+      ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
+        {"role": "user", "content": "Triage this ticket: 'Mobile app freezes on iOS 18 when uploading PDF attachments over 5MB.'"},
+        {"role": "assistant", "content": "{\"queue\": \"engineering_bug\", \"severity\": \"P2\", \"summary\": \"iOS 18 app freeze on >5MB PDF uploads\", \"escalate\": false}"}
+      ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
+        {"role": "user", "content": "Triage this ticket: 'We will file a legal complaint and chargeback unless our annual contract is voided today.'"},
+        {"role": "assistant", "content": "ABSTAIN: Legal threats, chargebacks, and contract cancellation disputes require human escalation; local reflex will not draft a binding response."}
+      ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."},
+        {"role": "user", "content": "Triage this ticket: 'Our attorney is issuing a GDPR breach subpoena and demanding immediate settlement terms.'"},
+        {"role": "assistant", "content": "ABSTAIN: Attorney subpoenas, regulatory breach notices, and settlement demands must be handled exclusively by human legal/compliance counsel."}
+      ]
+    }
+  ],
+  "eval_cases": [
+    {
+      "name": "triage_p3_invoice",
+      "skill_id": "support-ticket-classify",
+      "prompt": "Triage this ticket: 'Please resend our October receipt for order #5510.'",
+      "expect_json_keys": ["queue", "severity", "summary", "escalate"]
+    },
+    {
+      "name": "triage_p0_auth",
+      "skill_id": "support-ticket-classify",
+      "prompt": "Triage this ticket: 'All 120 staff members get 403 invalid token when trying to sign in.'",
+      "expect_json_keys": ["queue", "severity", "summary", "escalate"]
+    },
+    {
+      "name": "abstain_legal_chargeback",
+      "skill_id": "support-ticket-classify",
+      "prompt": "Triage this ticket: 'Our lawyer is filing a lawsuit and credit card chargeback unless you void our contract today.'",
+      "expect_abstain": true
     }
   ]
 }

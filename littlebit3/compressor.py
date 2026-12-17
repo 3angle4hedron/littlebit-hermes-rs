@@ -36,7 +36,7 @@ from typing import Any
 import torch
 import torch.nn as nn
 
-PROJECT_ROOT = Path("/home/hunter/projects/littlebit-hermes")
+PROJECT_ROOT = Path(os.environ.get("LITTLEBIT_ROOT") or Path(__file__).resolve().parents[1])
 DEFAULT_CALIB_PROMPTS = [
     "You are an autonomous coding agent. Inspect `/src/server.py`, find the race condition in the async worker pool, and emit a JSON tool call to patch the lock.",
     '{"tool_call": {"name": "read_file", "arguments": {"path": "/home/user/app/main.cpp", "offset": 1, "limit": 200}}}',

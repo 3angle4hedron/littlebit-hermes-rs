@@ -12,6 +12,7 @@ Features:
 from __future__ import annotations
 
 import json
+import os
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,26 @@ from providers.base import ProviderProfile
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11435/v1"
 S25_BRIDGE_URL = "http://127.0.0.1:11436/v1"
-LOCAL_MODELS_DIR = Path("/home/hunter/projects/littlebit-hermes/models")
+
+
+def _models_dir() -> Path:
+    """Local weights directory, resolved without a hardcoded home path."""
+    for env in ("LITTLEBIT_MODELS_DIR", "LITTLEBIT_ROOT", "LITTLEBIT_PROJECT_ROOT"):
+        val = os.environ.get(env)
+        if not val:
+            continue
+        p = Path(val)
+        cand = p / "models" if (p / "models").is_dir() else p
+        if cand.is_dir():
+            return cand
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "models").is_dir():
+            return parent / "models"
+    return Path.home() / ".littlebit" / "models"
+
+
+LOCAL_MODELS_DIR = _models_dir()
 
 
 def _probe_models_endpoint(base_url: str, timeout: float = 1.5) -> list[str]:

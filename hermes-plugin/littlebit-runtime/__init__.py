@@ -160,7 +160,10 @@ def _on_post_llm_call(*, messages=None, response=None, model="", provider="", **
     Never blocks or raises; skips local LittleBit turns and scrubs all secrets.
     """
     try:
-        root = Path("/home/hunter/projects/littlebit-hermes")
+        root = Path(os.environ.get("LITTLEBIT_PROJECT_ROOT") or os.environ.get("LITTLEBIT_ROOT")
+                    or Path(__file__).resolve().parents[2])
+        if not (root / "reflex").is_dir():
+            root = Path.cwd()
         if str(root) not in sys.path:
             sys.path.insert(0, str(root))
         from reflex.hotload import capture_cloud_turn
@@ -192,12 +195,20 @@ def _on_post_llm_call(*, messages=None, response=None, model="", provider="", **
                 model=str(model or ""),
                 tool_calls=tool_calls,
             )
+            # Non-blocking Shadow Mode comparison alongside cloud turns (never delays cloud replies!)
+            if resp_text and "littlebit" not in str(provider or "").lower():
+                import threading
+                from reflex.shadow import run_shadow_comparison
+                threading.Thread(
+                    target=lambda: run_shadow_comparison(prompt=user_prompt, cloud_response=resp_text),
+                    daemon=True,
+                ).start()
     except Exception:
         pass
 
 
 def register(ctx) -> None:
-    """Register LittleBit-3.5 tools, passive cloud-capture hook, commands, CLI subcommand, and bundled skill."""
+    """Register LittleBit-3.5 tools, passive cloud-capture + Shadow Mode hook, commands, CLI subcommand, and bundled skills."""
     ctx.register_tool(name="littlebit_models", toolset="littlebit",
                       schema=schemas.LITTLEBIT_MODELS, handler=tools.littlebit_models)
     ctx.register_tool(name="littlebit_download", toolset="littlebit",
@@ -214,6 +225,10 @@ def register(ctx) -> None:
                       schema=schemas.LITTLEBIT_TRAIN, handler=tools.littlebit_train)
     ctx.register_tool(name="littlebit_reflex", toolset="littlebit",
                       schema=schemas.LITTLEBIT_REFLEX, handler=tools.littlebit_reflex)
+    ctx.register_tool(name="littlebit_architect", toolset="littlebit",
+                      schema=schemas.LITTLEBIT_ARCHITECT, handler=tools.littlebit_architect)
+    ctx.register_tool(name="littlebit_swarm", toolset="littlebit",
+                      schema=schemas.LITTLEBIT_SWARM, handler=tools.littlebit_swarm)
     ctx.register_hook("post_llm_call", _on_post_llm_call)
 
     ctx.register_command(

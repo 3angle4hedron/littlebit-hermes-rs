@@ -29,9 +29,22 @@ from typing import Any
 
 from hardware import DeviceProfile, assess_model_fit, detect_linux_host, detect_s25_ultra
 
-PROJECT_ROOT = Path("/home/hunter/projects/littlebit-hermes")
+# Repository root: $LITTLEBIT_ROOT wins, otherwise this file's parent's parent.
+# No absolute paths, so a fresh clone runs wherever it is unpacked.
+PROJECT_ROOT = Path(os.environ.get("LITTLEBIT_ROOT") or Path(__file__).resolve().parents[1])
 MODELS_DIR = PROJECT_ROOT / "models"
 CATALOG_CACHE = PROJECT_ROOT / "hub" / "catalog_cache.json"
+
+
+def gpu_python() -> str:
+    """Interpreter that has the optional training stack installed."""
+    for cand in (os.environ.get("LITTLEBIT_TRAIN_PYTHON"),
+                 str(PROJECT_ROOT / ".venv" / "bin" / "python")):
+        if cand and Path(cand).is_file():
+            return cand
+    return sys.executable
+
+
 DEFAULT_TTL_S = 6 * 3600  # 6 hours auto-refresh
 
 # Curated high-utility massive & edge GGUF repos whose exact file lists & timestamps
@@ -577,9 +590,7 @@ def download_model(source: str, filename: str | None = None, *, quantize_heads: 
     if needs_convert:
         # Download full HF LittleBit safetensors repo and convert to GGUF via littlebit_gguf!
         ckpt_dir = out_dir / "checkpoint"
-        py = "/home/hunter/.venvs/diffusion/bin/python"
-        if not Path(py).exists():
-            py = sys.executable
+        py = gpu_python()
         dl_code = (
             "from huggingface_hub import snapshot_download; "
             f"snapshot_download(repo_id={repo_id!r}, local_dir={str(ckpt_dir)!r})"

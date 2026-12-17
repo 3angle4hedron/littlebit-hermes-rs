@@ -320,57 +320,133 @@ LITTLEBIT_TRAIN = {
 LITTLEBIT_REFLEX = {
     "name": "littlebit_reflex",
     "description": (
-        "Abstain-First Hermes × LittleBit Reflex Router & Business Skill Competence Ledger. "
-        "Core safety rule: if local muscle memory is missing, untrained, low-confidence, or emits a "
-        "disallowed/destructive tool, this tool ABSTAINS honestly and tells the user to escalate — never guessing. "
-        "Actions: 'evaluate' (test/run a prompt through all 3 gates), 'ledger' (view mastered/learning/untrained skills), "
-        "'packs' (list business skill packs), 'install_pack' (install support-triage, devops-ops, sales-crm, hermes-coder), "
-        "'teach' (record a verified primary-model solution into muscle memory), 'mark_verified' (graduate a trained skill)."
+        "Abstain-First Hermes × LittleBit Reflex Router, Competence Ledger, Skill Shop Bridge, "
+        "Pack Studio, Real Automated Evaluator, Shadow Mode, and LSP/MCP Verification Bridges. "
+        "Core safety rule: skills start in LEARNING (ABSTAINS) until trained & eval-verified; "
+        "if muscle memory is missing, low-confidence, disallowed, or fails LSP verification, it ABSTAINS honestly."
     ),
     "parameters": {
         "type": "object",
         "properties": {
             "action": {
                 "type": "string",
-                "enum": ["evaluate", "ledger", "packs", "install_pack", "teach", "mark_verified", "hotload_sync", "hotload_status", "crystallize"],
-                "description": "Reflex operation ('crystallize' turns a completed end-to-end cloud workflow into a parameterized multi-client SKILL.md + training set; 'hotload_sync' imports all existing Hermes skills & history).",
+                "enum": [
+                    "evaluate", "ledger", "packs", "install_pack", "create_pack", "verify_packs",
+                    "teach", "run_eval", "mark_verified", "hotload_sync", "hotload_status", "crystallize",
+                    "skill_shop_search", "skill_shop_stage",
+                    "shadow_status", "shadow_toggle", "shadow_compare",
+                    "lsp_detect", "lsp_check",
+                    "mcp_discover", "mcp_introspect_to_pack",
+                ],
+                "description": "Reflex, Skill Shop, Pack Studio, Real Eval, Shadow Mode, LSP, or MCP operation.",
             },
-            "title": {
+            "title": {"type": "string", "description": "Title for crystallize or create_pack."},
+            "workflow_goal": {"type": "string", "description": "Goal description for crystallize or create_pack."},
+            "prompt": {"type": "string", "description": "Prompt for evaluate, teach, or shadow_compare."},
+            "skill_id": {"type": "string", "description": "Skill identifier for teach, run_eval, or mark_verified."},
+            "verified_response": {"type": "string", "description": "Authoritative cloud/verified response for teach or shadow_compare."},
+            "pack_id": {"type": "string", "description": "Pack ID for install_pack or create_pack."},
+            "query": {"type": "string", "description": "Search query for skill_shop_search."},
+            "identifier": {"type": "string", "description": "Skill Shop identifier for skill_shop_stage."},
+            "install": {"type": "boolean", "description": "Also install Skill Shop skill into Hermes when staging."},
+            "domain": {"type": "string", "description": "Domain name for create_pack."},
+            "template": {"type": "string", "enum": ["json-extractor", "tool-controller", "code-builder", "readonly-ops", "custom"]},
+            "triggers": {"type": "array", "items": {"type": "string"}, "description": "Trigger keywords for create_pack."},
+            "allowed_tools": {"type": "array", "items": {"type": "string"}, "description": "Allowed tools for create_pack."},
+            "examples": {
+                "type": "array",
+                "items": {"type": "object"},
+                "description": "List of {user, assistant} examples for create_pack.",
+            },
+            "read_only": {"type": "boolean", "description": "Read-only flag for create_pack."},
+            "enabled": {"type": "boolean", "description": "Toggle Shadow Mode on/off for shadow_toggle."},
+            "filename": {"type": "string", "description": "Filename with extension for lsp_check."},
+            "content": {"type": "string", "description": "Source code text for lsp_check."},
+            "server_name": {"type": "string", "description": "Name of MCP server for mcp_introspect_to_pack."},
+            "command": {"type": "string", "description": "Stdio command line to launch MCP server for mcp_introspect_to_pack."},
+            "examples_trained": {"type": "integer", "description": "Number of trained examples for mark_verified."},
+            "eval_pass_rate": {"type": "number", "description": "Verified evaluation pass rate in [0, 1] for mark_verified."},
+            "dry_run": {"type": "boolean", "description": "If true on evaluate, check Gate 1 without invoking local model."},
+        },
+        "required": ["action"],
+    },
+}
+
+LITTLEBIT_ARCHITECT = {
+    "name": "littlebit_architect",
+    "description": (
+        "End-to-End Local Model Architect: tell it what you want a local model for, and it "
+        "auto-picks the best base model for your hardware (RTX 3060 Ti / Galaxy S25 Ultra), "
+        "searches the Hermes Skill Shop + Business Packs, explicitly asks whether to train on "
+        "Focused goal only / Selected Parts of your Hermes / All of your Hermes, trains it on GPU, "
+        "runs the real automated Eval & Red-Team ABSTAIN suite, graduates passing skills, and serves it live."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "action": {
                 "type": "string",
-                "description": "Human title for action='crystallize' (e.g. 'Client Website Builder').",
+                "enum": ["plan", "build", "status"],
+                "description": "plan (pick model, search Skill Shop, present Focused/Parts/All scope options), build (train -> test -> graduate -> serve), or status (check background build jobs).",
             },
-            "workflow_goal": {
+            "goal": {"type": "string", "description": "Plain-English description of what you want this local model to do."},
+            "target_device": {"type": "string", "enum": ["linux", "s25_ultra"], "description": "Target hardware device (default: linux)."},
+            "hermes_scope": {
                 "type": "string",
-                "description": "What the crystallized end-to-end skill accomplishes across different clients.",
+                "enum": ["ask", "focused", "parts", "all"],
+                "description": "What parts of your Hermes to train on: 'ask' (present options first), 'focused' (only this goal + chosen packs/Skill Shop), 'parts' (selected skills/packs + topic history), 'all' (full Hermes clone).",
             },
-            "prompt": {
+            "model_id": {"type": "string", "description": "Optional base model override (e.g. Qwen/Qwen3-0.6B, Qwen/Qwen3-1.7B, Qwen/Qwen3-4B)."},
+            "mode": {"type": "string", "enum": ["lora_sft", "littlebit3_qat"], "description": "Optional training mode override."},
+            "steps": {"type": "integer", "description": "Optional training steps override."},
+            "selected_packs": {"type": "array", "items": {"type": "string"}, "description": "Business pack IDs to include."},
+            "selected_skills": {"type": "array", "items": {"type": "string"}, "description": "Specific local Hermes skill IDs to include when hermes_scope='parts'."},
+            "skill_shop_identifiers": {"type": "array", "items": {"type": "string"}, "description": "Hermes Skill Shop identifiers to stage directly into training."},
+            "background": {"type": "boolean", "description": "Run build asynchronously in background (default: true)."},
+            "auto_serve": {"type": "boolean", "description": "Auto-serve built GGUF on :11435 (default: true)."},
+            "auto_eval": {"type": "boolean", "description": "Auto-run real eval & red-team ABSTAIN suite after serving (default: true)."},
+        },
+        "required": ["action"],
+    },
+}
+
+LITTLEBIT_SWARM = {
+    "name": "littlebit_swarm",
+    "description": (
+        "Swarm Studio — Run multiple custom specialized local models simultaneously on ONE device "
+        "(RTX 3060 Ti 8GB VRAM / Galaxy S25 Ultra). Supports BOTH Option A (True Parallel Multi-Port "
+        "Swarm on :11441+) AND Option B (Shared-Base Multi-LoRA Pool on :11440 with per-request "
+        "LoRA adapter hot-swapping). Includes Security Ops, Business Ops, and Agency presets, live "
+        "VRAM budget planning, and parallel fan-out dispatch with deterministic per-agent safety gates."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "action": {
                 "type": "string",
-                "description": "User prompt to gate/evaluate (action='evaluate') or teach (action='teach').",
+                "enum": ["status", "presets", "plan", "assets", "start_multi_port", "start_shared_lora", "stop", "dispatch", "build_preset"],
+                "description": "Swarm Studio operation.",
             },
-            "skill_id": {
+            "preset_id": {
                 "type": "string",
-                "description": "Skill identifier for 'teach' or 'mark_verified'.",
+                "enum": ["security-ops", "business-ops", "agency-dev"],
+                "description": "Turnkey swarm preset ID.",
             },
-            "verified_response": {
+            "mode": {
                 "type": "string",
-                "description": "Verified primary-model response/tool call for action='teach'.",
+                "enum": ["auto", "multi_port", "shared_base_lora"],
+                "description": "Swarm execution mode: Option A (multi_port) or Option B (shared_base_lora).",
             },
-            "pack_id": {
-                "type": "string",
-                "description": "Business pack ID for action='install_pack' (support-triage, devops-ops, sales-crm, hermes-coder).",
+            "target_device": {"type": "string", "enum": ["linux", "s25_ultra"]},
+            "base_model_path": {"type": "string", "description": "Base GGUF path for Option B (start_shared_lora)."},
+            "agents": {
+                "type": "array",
+                "items": {"type": "object"},
+                "description": "List of agent specs ({role, model_path|lora_path, skill_id}) for start_multi_port or start_shared_lora.",
             },
-            "examples_trained": {
-                "type": "integer",
-                "description": "Number of trained examples for action='mark_verified'.",
-            },
-            "eval_pass_rate": {
-                "type": "number",
-                "description": "Verified evaluation pass rate in [0, 1] for action='mark_verified'.",
-            },
-            "dry_run": {
-                "type": "boolean",
-                "description": "If true on 'evaluate', check muscle memory without invoking the local model.",
-            },
+            "prompt": {"type": "string", "description": "Prompt to fan out simultaneously across active swarm specialists (action='dispatch')."},
+            "roles": {"type": "array", "items": {"type": "string"}, "description": "Optional subset of active roles for dispatch."},
+            "steps_per_agent": {"type": "integer", "description": "Training steps per specialist for build_preset (default: 45)."},
         },
         "required": ["action"],
     },
