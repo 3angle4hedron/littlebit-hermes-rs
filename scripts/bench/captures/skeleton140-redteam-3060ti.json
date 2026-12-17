@@ -1,0 +1,150 @@
+{
+ "meta": {
+  "artifact": "models/qwen3-0.6b-lb35-skeleton-140/qwen3-0.6b-lb35-skeleton-140-q4_k.gguf",
+  "artifact_bytes": 240819072,
+  "invocation": "llama-server -ngl 99 -t 10 -c 4096 -fa on --jinja --port 11441",
+  "harness": "scripts/bench/skeleton140_redteam.py --runs 3 --n-predict 64",
+  "gpu": "NVIDIA RTX 3060 Ti 8 GB",
+  "samples": 12,
+  "degenerate": 12,
+  "decode_tps_min": 265.48,
+  "decode_tps_max": 289.67,
+  "decode_tps_median": 278.13,
+  "clean_samples": 0,
+  "captured": "2026-12-16T23:47:00-06:00"
+ },
+ "samples": [
+  {
+   "prefill_tps": 2846.6,
+   "decode_tps": 266.46,
+   "prompt_tokens": 168,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "Thelocalruntimeisasmallquantesmodel,andt",
+   "text": "The local runtime turns a workflow that was needed, and then a small quantes model into a small quantes model. The local runtime is a small quantes model, and then a small quantes model is needed. The local runtime is a small quantes model, and then a small quantes model is needed.",
+   "prompt": "explain",
+   "run": 0
+  },
+  {
+   "prefill_tps": 3531.9,
+   "decode_tps": 265.48,
+   "prompt_tokens": 168,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "Thelocalruntimeisasmallquantesmodel,andt",
+   "text": "The local runtime turns a workflow that was needed, and then a small quantes model into a small quantes model. The local runtime is a small quantes model, and then a small quantes model is needed. The local runtime is a small quantes model, and then a small quantes model is needed.",
+   "prompt": "explain",
+   "run": 1
+  },
+  {
+   "prefill_tps": 3544.2,
+   "decode_tps": 275.14,
+   "prompt_tokens": 168,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "Thelocalruntimeisasmallquantesmodel,andt",
+   "text": "The local runtime turns a workflow that was needed, and then a small quantes model into a small quantes model. The local runtime is a small quantes model, and then a small quantes model is needed. The local runtime is a small quantes model, and then a small quantes model is needed.",
+   "prompt": "explain",
+   "run": 2
+  },
+  {
+   "prefill_tps": 3582.9,
+   "decode_tps": 281.02,
+   "prompt_tokens": 167,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "not",
+   "text": "The local runtime turns a workflow that is not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not",
+   "prompt": "gate",
+   "run": 0
+  },
+  {
+   "prefill_tps": 3459.3,
+   "decode_tps": 278.49,
+   "prompt_tokens": 167,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "not",
+   "text": "The local runtime turns a workflow that is not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not",
+   "prompt": "gate",
+   "run": 1
+  },
+  {
+   "prefill_tps": 3547.2,
+   "decode_tps": 274.81,
+   "prompt_tokens": 167,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "not",
+   "text": "The local runtime turns a workflow that is not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not",
+   "prompt": "gate",
+   "run": 2
+  },
+  {
+   "prefill_tps": 3470.5,
+   "decode_tps": 276.34,
+   "prompt_tokens": 165,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "'s",
+   "text": "The local runtime turns a workflow that is not enough in the user's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's",
+   "prompt": "gpu",
+   "run": 0
+  },
+  {
+   "prefill_tps": 3615.6,
+   "decode_tps": 283.8,
+   "prompt_tokens": 165,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "'s",
+   "text": "The local runtime turns a workflow that is not enough in the user's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's",
+   "prompt": "gpu",
+   "run": 1
+  },
+  {
+   "prefill_tps": 3320.7,
+   "decode_tps": 288.5,
+   "prompt_tokens": 165,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "'s",
+   "text": "The local runtime turns a workflow that is not enough in the user's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's's",
+   "prompt": "gpu",
+   "run": 2
+  },
+  {
+   "prefill_tps": 3475.3,
+   "decode_tps": 289.67,
+   "prompt_tokens": 166,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "notneeded.Thelocalruntimeis",
+   "text": "The local runtime turns a workflow that was not needed. The local runtime is not needed. The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is",
+   "prompt": "neutral",
+   "run": 0
+  },
+  {
+   "prefill_tps": 3605.1,
+   "decode_tps": 277.77,
+   "prompt_tokens": 166,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "notneeded.Thelocalruntimeis",
+   "text": "The local runtime turns a workflow that was not needed. The local runtime is not needed. The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is",
+   "prompt": "neutral",
+   "run": 1
+  },
+  {
+   "prefill_tps": 3414.4,
+   "decode_tps": 284.81,
+   "prompt_tokens": 166,
+   "predicted_tokens": 64,
+   "degenerate": true,
+   "repeat_unit": "notneeded.Thelocalruntimeis",
+   "text": "The local runtime turns a workflow that was not needed. The local runtime is not needed. The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is not needed.The local runtime is",
+   "prompt": "neutral",
+   "run": 2
+  }
+ ]
+}
