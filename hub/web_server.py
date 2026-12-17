@@ -1414,11 +1414,35 @@ class HubHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         pass
 
+    _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]", "::1"})
+
+    def _origin_ok(self) -> bool:
+        """Loopback Host and same-machine Origin, or refuse — the console has no login.
+
+        Binding 127.0.0.1 keeps other machines out. It does not keep out a web page
+        the user has open in the same browser: a page can POST to 127.0.0.1:11437
+        and reach /api/stop, /api/serve or /api/chat_proxy unless the server checks.
+        Browsers send `Origin` on cross-site POSTs and a foreign `Host` on DNS
+        rebinding, so both are refused with 403. curl and the tests send neither an
+        Origin nor a non-loopback Host, so they are unaffected.
+        """
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host:
+            name = host.split("]", 1)[0] + "]" if host.startswith("[") else host.rsplit(":", 1)[0]
+            if name not in self._LOOPBACK_HOSTS:
+                return False
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        if origin:
+            if urllib.parse.urlparse(origin).hostname not in {"127.0.0.1", "localhost", "::1"}:
+                return False
+        return True
+
     def _send_json(self, obj: Any, code: int = 200) -> None:
         raw = json.dumps(obj).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        # No Access-Control-Allow-Origin: * — every caller is the page this server
+        # serves, and wildcard CORS would let any site read these responses.
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
@@ -1449,6 +1473,9 @@ class HubHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
+        if not self._origin_ok():
+            self._send_json({"error": "forbidden: non-loopback Host or cross-site Origin"}, 403)
+            return
         qs = urllib.parse.parse_qs(parsed.query)
         if parsed.path in ("/", "/index.html"):
             body = HUB_HTML.encode("utf-8")
@@ -1535,6 +1562,11 @@ class HubHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
+        if not self._origin_ok():
+            # Refuse before reading the body: a cross-site page must not be able to
+            # reach /api/stop, /api/serve or /api/chat_proxy on a running console.
+            self._send_json({"error": "forbidden: non-loopback Host or cross-site Origin"}, 403)
+            return
         body = self._read_json()
         if parsed.path == "/api/download":
             self._send_json(download_model(body.get("source", "")))

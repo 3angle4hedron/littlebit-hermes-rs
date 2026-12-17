@@ -50,6 +50,14 @@ through. Treat a training set as sensitive, not as sanitised.
 - **The console has no authentication.** It binds `127.0.0.1` by default and
   serves its JSON API to anyone who can reach the port. Do not expose it on
   `0.0.0.0`. `LITTLEBIT_HOST` changes the bind address; nothing else guards it.
+  Loopback does not stop a web page open in the same browser, so the console
+  answers **403** to any request whose `Host` is not `127.0.0.1`, `localhost` or
+  `[::1]` (the DNS-rebinding case) and to any request whose `Origin` is on another
+  host (a cross-site POST to `/api/stop`, `/api/serve` or `/api/chat_proxy`). It
+  sends no `Access-Control-Allow-Origin` header, so another site cannot read these
+  responses either. A client with no `Origin` — `curl`, a script — is unaffected.
+  If you reach the console through a tunnel or a hostname, map it to `localhost`
+  (`ssh -L 11437:127.0.0.1:11437`), not to a name that arrives in the `Host` header.
 - **Untrusted model output.** The local model's text is attacker-influenced if its
   inputs are. The gates constrain which tools a skill may name, not what a
   malicious prompt inside a document can persuade a mastered skill to do.
