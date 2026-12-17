@@ -3,6 +3,8 @@
 Connects Hermes directly to our patched dual-dialect LittleBit llama-server on:
   - Linux workstation: http://127.0.0.1:11435/v1 (Vulkan RTX 3060 Ti + AVX2)
   - Galaxy S25 Ultra ADB bridge: http://127.0.0.1:11436/v1 (Snapdragon 8 Elite Oryon i8mm / Adreno)
+  - Both ports follow $LITTLEBIT_API_PORT / $LITTLEBIT_ANDROID_PORT, overridable
+    with $LITTLEBIT_BASE_URL / $LITTLEBIT_ANDROID_BASE_URL
 
 Features:
   - Zero-auth local execution (works immediately with no API key required)
@@ -20,8 +22,30 @@ from typing import Any
 from providers import register_provider
 from providers.base import ProviderProfile
 
-DEFAULT_BASE_URL = "http://127.0.0.1:11435/v1"
-S25_BRIDGE_URL = "http://127.0.0.1:11436/v1"
+DEFAULT_API_PORT = 11435
+DEFAULT_ANDROID_PORT = 11436
+# Module-level names kept for callers that import them as constants; the live
+# values are resolved per call so $LITTLEBIT_API_PORT / $LITTLEBIT_ANDROID_PORT
+# (and the explicit $LITTLEBIT_BASE_URL override) take effect without a re-import,
+# the same way reflex.router.local_api_base() does for the rest of the stack.
+DEFAULT_BASE_URL = f"http://127.0.0.1:{DEFAULT_API_PORT}/v1"
+S25_BRIDGE_URL = f"http://127.0.0.1:{DEFAULT_ANDROID_PORT}/v1"
+
+
+def local_api_base() -> str:
+    explicit = (os.environ.get("LITTLEBIT_BASE_URL") or "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    port = os.environ.get("LITTLEBIT_API_PORT") or str(DEFAULT_API_PORT)
+    return f"http://127.0.0.1:{port}/v1"
+
+
+def android_api_base() -> str:
+    explicit = (os.environ.get("LITTLEBIT_ANDROID_BASE_URL") or "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    port = os.environ.get("LITTLEBIT_ANDROID_PORT") or str(DEFAULT_ANDROID_PORT)
+    return f"http://127.0.0.1:{port}/v1"
 
 
 def _models_dir() -> Path:
@@ -63,7 +87,7 @@ class LittleBitProviderProfile(ProviderProfile):
     def fetch_models(self, *, api_key: str | None = None, base_url: str | None = None,
                      timeout: float = 4.0) -> list[str] | None:
         found: list[str] = []
-        for url in (base_url or DEFAULT_BASE_URL, S25_BRIDGE_URL):
+        for url in (base_url or local_api_base(), android_api_base()):
             for mid in _probe_models_endpoint(url, timeout=min(timeout, 2.0)):
                 if mid not in found:
                     found.append(mid)
@@ -90,7 +114,7 @@ register_provider(LittleBitProviderProfile(
     display_name="LittleBit-3 Local Runtime (Linux + S25 Ultra)",
     description="Sub-1-bit LittleBit-1/2/3 & massive IQ1/IQ2/MoE local GGUF server (Vulkan + AVX2 + S25 Ultra)",
     env_vars=("LITTLEBIT_API_KEY", "LITTLEBIT_BASE_URL"),
-    base_url=DEFAULT_BASE_URL,
+    base_url=local_api_base(),
     auth_type="api_key",
     supports_model_listing=True,
     supports_health_check=True,

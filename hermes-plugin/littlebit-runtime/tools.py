@@ -12,6 +12,27 @@ import time
 from pathlib import Path
 from typing import Any
 
+
+def _env_port(env: str, default: int) -> int:
+    """Port from the environment, falling back to the documented default."""
+    try:
+        return int(os.environ.get(env) or default)
+    except ValueError:
+        return default
+
+
+def _api_port() -> int:
+    return _env_port("LITTLEBIT_API_PORT", 11435)
+
+
+def _android_port() -> int:
+    return _env_port("LITTLEBIT_ANDROID_PORT", 11436)
+
+
+def _hub_port() -> int:
+    return _env_port("LITTLEBIT_HUB_PORT", 11437)
+
+
 def _resolve_project_root() -> Path:
     """Locate the repository without any hardcoded home path.
 
@@ -115,11 +136,11 @@ def littlebit_server(args: dict, **kwargs) -> str:
 
         action = (args.get("action") or "status").strip()
         if action == "status":
-            return json.dumps({"ok": True, **get_server_status(port=int(args.get("port") or 11435))})
+            return json.dumps({"ok": True, **get_server_status(port=int(args.get("port") or _api_port()))})
         if action == "stop":
             return json.dumps(stop_server())
         if action == "start_hub_ui":
-            port = int(args.get("port") or 11437)
+            port = int(args.get("port") or _hub_port())
             log_p = hub / "logs" / f"hub-ui-{port}.log"
             log_p.parent.mkdir(parents=True, exist_ok=True)
             with open(log_p, "ab") as fh:
@@ -138,7 +159,7 @@ def littlebit_server(args: dict, **kwargs) -> str:
         if action == "start":
             return json.dumps(start_server(
                 model,
-                port=int(args.get("port") or 11435),
+                port=int(args.get("port") or _api_port()),
                 ngl=args.get("ngl"),
                 threads=args.get("threads"),
                 ctx=args.get("ctx"),
@@ -220,7 +241,7 @@ def littlebit_android(args: dict, **kwargs) -> str:
         return json.dumps(android_deploy(
             model=model,
             action=act,
-            port=int(args.get("port") or 11436),
+            port=int(args.get("port") or _android_port()),
             prefer_vulkan=bool(args.get("prefer_vulkan", False)),
             prompt=str(args.get("prompt") or "Explain low-rank binary quantization in two sentences."),
         ))
@@ -276,7 +297,7 @@ def littlebit_train(args: dict, **kwargs) -> str:
                 "Python and C++ systems engineering",
                 "Linux shell diagnostics and Android ADB workflows",
             ]
-            base_url = (args.get("teacher_base_url") or os.environ.get("OPENAI_BASE_URL") or "http://127.0.0.1:11435/v1").strip()
+            base_url = (args.get("teacher_base_url") or os.environ.get("OPENAI_BASE_URL") or f"http://127.0.0.1:{_api_port()}/v1").strip()
             t_model = (args.get("teacher_model") or os.environ.get("HERMES_MODEL") or "local").strip()
             api_key = os.environ.get("OPENROUTER_API_KEY") or os.environ.get("OPENAI_API_KEY") or "local"
             return json.dumps(trainer.generate_teacher_data(

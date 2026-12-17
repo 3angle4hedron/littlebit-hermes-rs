@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -92,10 +93,10 @@ def _setup_cli(parser) -> None:
     p_srv = sub.add_parser("serve", help="Start local OpenAI-compatible LittleBit server")
     p_srv.add_argument("model")
     p_srv.add_argument("--draft", default="")
-    p_srv.add_argument("--port", type=int, default=11435)
+    p_srv.add_argument("--port", type=int, default=int(os.environ.get("LITTLEBIT_API_PORT") or 11435))
     sub.add_parser("stop", help="Stop local LittleBit server")
     p_ui = sub.add_parser("ui", help="Launch interactive Model Download Web Hub UI")
-    p_ui.add_argument("--port", type=int, default=11437)
+    p_ui.add_argument("--port", type=int, default=int(os.environ.get("LITTLEBIT_HUB_PORT") or 11437))
     p_rea = sub.add_parser("verify", help="Verify model or binary via REA")
     p_rea.add_argument("target")
     p_tr = sub.add_parser("train", help="Train a smart local LittleBit-3 or LoRA model from Hermes traces")

@@ -323,10 +323,14 @@ Nothing needs to be exported, but each can be:
 
 `LITTLEBIT_ROOT`, `LITTLEBIT_PYTHON`, `LITTLEBIT_MODEL`, `LITTLEBIT_MODEL_DIR`,
 `LITTLEBIT_MODELS_DIR`, `LITTLEBIT_BIN`, `LITTLEBIT_TRAIN_PYTHON`, `LITTLEBIT_HOST`,
-`LITTLEBIT_HUB_PORT`, `LITTLEBIT_API_PORT`, `LITTLEBIT_ANDROID_PORT`.
+`LITTLEBIT_HUB_PORT`, `LITTLEBIT_API_PORT`, `LITTLEBIT_ANDROID_PORT`,
+`LITTLEBIT_BASE_URL`, `LITTLEBIT_ANDROID_BASE_URL`.
 
 `LITTLEBIT_MODELS_DIR` points local model discovery (console, preflight, `start.sh`) at an
 external weights tree; `LITTLEBIT_MODEL_DIR` names the `make model` download directory.
+The `littlebit` model provider and the runtime plugin's tool defaults follow the same
+port variables (or the explicit `LITTLEBIT_BASE_URL` / `LITTLEBIT_ANDROID_BASE_URL`) at
+call time, so a stack moved off 11435/11436 moves as one piece.
 
 ### Using Inside Hermes Agent (`a-littlebit-of-hermes`)
 * Switch Hermes to your running local model: `/model qwen4-local` (or `/model s25-ultra`)
