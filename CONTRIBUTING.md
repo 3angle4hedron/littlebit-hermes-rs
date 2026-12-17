@@ -17,6 +17,15 @@ Optional, for a live chat server:
 
 - `cmake`, `git`, and `glslc` (Vulkan shader compiler) — `make runtime`
 - the GPU training stack — `pip install -r requirements-train.txt` into the venv
+- a prebuilt `llama-server` from the latest release, if you would rather not build
+
+Optional, for the application-menu entry:
+
+- `scripts/install-desktop.sh` writes `~/.local/share/applications/littlebit-hermes.desktop`
+  and copies the icon — no root, no desktop session needed to install
+- `xdg-open` launches the console from the entry; `desktop-file-validate` checks it
+  when it is on PATH (`tests/test_desktop_entry.py` installs into a fake
+  `XDG_DATA_HOME` and validates only if the tool exists)
 
 Windows and macOS are untested. Do not add a platform claim to the README until a clean
 machine of that platform has run the install.
