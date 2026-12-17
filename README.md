@@ -54,7 +54,7 @@ Verify in two minutes: stock Python, no GPU, no network:
 ```
                      ┌────────────────────────────────────────────────────────┐
                      │           Hermes Agent (Desktop / CLI / Skills)        │
-                     │   8 Plugin Tools · /littlebit · post_llm_call Hook     │
+                     │   10 Plugin Tools · /littlebit · post_llm_call Hook    │
                      └──────────────┬───────────────────────────┬─────────────┘
                                     │                           │
                    (Cloud / Primary Brain)          (Abstain-First Reflex Gate)

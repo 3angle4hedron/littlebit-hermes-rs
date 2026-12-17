@@ -10,6 +10,7 @@ stops naming the directories.
 from __future__ import annotations
 
 import hashlib
+import re
 import unittest
 from pathlib import Path
 
@@ -64,6 +65,40 @@ class TestPluginLayout(unittest.TestCase):
         doc = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
         self.assertIn("hermes-plugin/littlebit-runtime/", doc)
         self.assertIn("hermes-plugin/model-providers/littlebit/", doc)
+
+
+def _provides_tools() -> list[str]:
+    text = (RUNTIME / "plugin.yaml").read_text(encoding="utf-8")
+    block = text.split("provides_tools:", 1)[1].splitlines()[1:]
+    names = []
+    for line in block:
+        if line.startswith("  - "):
+            names.append(line[4:].strip())
+        elif line.strip():
+            break
+    return names
+
+
+class TestPluginManifestParity(unittest.TestCase):
+    """The README diagram claimed 8 plugin tools when the plugin declared 10."""
+
+    def test_provides_tools_matches_registration_and_schemas(self):
+        declared = _provides_tools()
+        self.assertGreaterEqual(len(declared), 10)
+        self.assertEqual(len(declared), len(set(declared)), "duplicate tool name in plugin.yaml")
+        init = (RUNTIME / "__init__.py").read_text(encoding="utf-8")
+        registered = re.findall(r'register_tool\(name="([^"]+)"', init)
+        schemas = re.findall(r'"name":\s*"(littlebit_[a-z_]+)"', (RUNTIME / "schemas.py").read_text(encoding="utf-8"))
+        defs = re.findall(r"^def (littlebit_[a-z_]+)\(args", (RUNTIME / "tools.py").read_text(encoding="utf-8"), re.M)
+        self.assertEqual(declared, registered)
+        self.assertEqual(sorted(declared), sorted(schemas))
+        self.assertEqual(sorted(declared), sorted(defs))
+
+    def test_readme_diagram_states_the_declared_tool_count(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        m = re.search(r"(\d+) Plugin Tools", readme)
+        self.assertIsNotNone(m, "the architecture diagram no longer states a tool count")
+        self.assertEqual(int(m.group(1)), len(_provides_tools()))
 
 
 if __name__ == "__main__":
