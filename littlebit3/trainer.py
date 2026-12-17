@@ -43,7 +43,11 @@ JOBS_DIR = PROJECT_ROOT / "littlebit3" / "jobs"
 MODELS_DIR = PROJECT_ROOT / "models"
 RUNTIME_PY = PROJECT_ROOT / "runtime" / "python"
 LLAMA_QUANTIZE = PROJECT_ROOT / "dist" / "linux-x86_64" / "llama-quantize"
-DEFAULT_DB = Path(os.environ.get("HERMES_HOME", str(Path.home() / ".hermes" / "profiles" / "gemeni"))) / "state.db"
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+from reflex.hotload import default_hermes_profile_home  # noqa: E402
+
+DEFAULT_DB = Path(os.environ.get("HERMES_HOME") or default_hermes_profile_home()) / "state.db"
 
 SECRET_PATTERNS = [
     (re.compile(r"sk-[A-Za-z0-9_-]{16,}"), "[REDACTED_KEY]"),

@@ -2,7 +2,8 @@
 """Hot-Load & Automatic Cloud-Teacher Capture Engine ("Build It Once, Make It a Skill, Do It Forever for Free").
 
 1. Retroactively discovers ALL existing Hermes skills (`~/.agents/skills/*/SKILL.md` + active profile skills)
-   and matches them against historical cloud-model solutions in `$HERMES_HOME/state.db`.
+   and matches them against historical cloud-model solutions in `$HERMES_HOME/state.db`
+   (default: the single profile under `~/.hermes/profiles`, else `~/.hermes`).
 2. Watches for ANY newly created or updated SKILL.md (by mtime/sha256) and hot-loads it straight into
    the CompetenceLedger — starting strictly in 'learning' (ABSTAIN) until enough examples are collected
    and trained + verified above threshold!
@@ -22,10 +23,29 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .competence import CompetenceLedger, SkillRecord, DATASETS_DIR, PROJECT_ROOT, _tokenize
+from .competence import CompetenceLedger, SkillRecord, DATASETS_DIR, PROJECT_ROOT
 
 SHARED_SKILLS_DIR = Path.home() / ".agents" / "skills"
-HERMES_HOME = Path(os.environ.get("HERMES_HOME", str(Path.home() / ".hermes" / "profiles" / "gemeni")))
+
+
+def default_hermes_profile_home() -> Path:
+    """Profile directory to read when $HERMES_HOME is unset.
+
+    One profile under ~/.hermes/profiles is unambiguous and is used; zero or
+    several fall back to ~/.hermes itself, where the paths simply do not exist
+    and every caller degrades to "nothing to import". The old default named one
+    developer's profile, so a clean install looked inside a directory that only
+    exists on that machine.
+    """
+    root = Path.home() / ".hermes"
+    try:
+        found = sorted(p for p in (root / "profiles").iterdir() if p.is_dir())
+    except OSError:
+        found = []
+    return found[0] if len(found) == 1 else root
+
+
+HERMES_HOME = Path(os.environ.get("HERMES_HOME") or default_hermes_profile_home())
 PROFILE_SKILLS_DIR = HERMES_HOME / "skills"
 STATE_DB = HERMES_HOME / "state.db"
 HOTLOAD_STATE_FILE = PROJECT_ROOT / "reflex" / "hotload_state.json"

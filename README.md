@@ -359,6 +359,11 @@ The `littlebit` model provider and the runtime plugin's tool defaults follow the
 port variables (or the explicit `LITTLEBIT_BASE_URL` / `LITTLEBIT_ANDROID_BASE_URL`) at
 call time, so a stack moved off 11435/11436 moves as one piece.
 
+Hermes-side paths read `HERMES_HOME`; when it is unset, the hot-loader
+(`reflex/hotload.py`) and the dataset builder (`littlebit3/trainer.py`) use the
+single profile under `~/.hermes/profiles`, or `~/.hermes` when there are zero or
+several — never a named profile.
+
 ### Using Inside Hermes Agent (`a-littlebit-of-hermes`)
 * Switch Hermes to your running local model: `/model qwen4-local` (or `/model s25-ultra`)
 * Import all existing `~/.agents/skills` & session history: `/littlebit reflex ledger` or `littlebit_reflex(action="hotload_sync")`
@@ -412,7 +417,7 @@ serving GGUF weights is Apache-2.0 and commercial use is permitted. Running thos
 four scripts is not. Weights inherit their base model's license either way.
 
 `littlebit3/` is an independent implementation, not a fork: 4 shared identifier
-names out of 452 (`__init__`, `backward`, `forward`, `main`) and 6 of 800 lines of
+names out of 452 (`__init__`, `backward`, `forward`, `main`) and 6 of 801 lines of
 40+ characters, all generic library boilerplate. [docs/LICENSE-MAP.md](docs/LICENSE-MAP.md)
 has the full file-by-file provenance and the commands to reproduce every number.
 
