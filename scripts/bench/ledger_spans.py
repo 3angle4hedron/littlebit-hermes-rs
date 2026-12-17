@@ -107,6 +107,66 @@ def _resolve(profile: str | None, db: Path) -> Path | None:
     return eb.profile_db(profile, Path(db))
 
 
+_NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+# A published figure may carry a unit (`6.11 GiB`, `42.2 s`) and may sit outside
+# backticks. Numbers that are part of a name or a dimension (`35B`, `Qwen4`,
+# `2048×2048`) are identifiers, not figures, and are skipped.
+_PUB_NUM = re.compile(r"(?<![A-Za-z0-9_.])(\d[\d,]*(?:\.\d+)?)(?![A-Za-z0-9_.×])")
+
+
+def _published_numbers(text: str) -> list[str]:
+    out = []
+    for m in _PUB_NUM.finditer(text):
+        start = m.start(1)
+        if start and text[start - 1] == "×":
+            continue
+        out.append(m.group(1))
+    return out
+
+
+def _numbers(text: str) -> list[float]:
+    return [float(x.replace(",", "")) for x in _NUM.findall(text)]
+
+
+def _derivable(published: str, evidence: list[float]) -> bool:
+    """Can `published` be read off one of the row's evidence numbers?
+
+    Three readings allowed: the number as printed, rounded to the published
+    precision; the same divided by 1024; the same multiplied by 1024 (the MiB →
+    GiB conversion the withdrawal note documents). Nothing else — a ratio that
+    crosses two rows is not a same-row derivation and must be said in the
+    Rounding cell when that exists.
+    """
+    dec = len(published.split(".")[1]) if "." in published else 0
+    want = float(published.replace(",", ""))
+    tol = 0.5 * 10 ** (-dec) + 1e-9
+    return any(
+        abs(round(candidate, dec) - want) < tol
+        for e in evidence
+        for candidate in (e, e / 1024, e * 1024)
+    )
+
+
+def unsupported_published(ledger_text: str) -> list[tuple[str, str, list[str]]]:
+    """Published numeric figures in column 1 that no evidence in column 3 supports.
+
+    The sweep alone proves the evidence exists somewhere in the cited message,
+    not that the figure beside it came from it: swapping the leading cells of the
+    LB1 and LB3 rows left 49 spans verifying and nothing comparing column 1 to
+    column 3. This compares them by value — a published figure must be a rounding
+    (or a ÷1024 conversion) of a number in one of that row's own spans.
+    """
+    misses = []
+    for row in rows(ledger_text):
+        evidence = [v for span in row["spans"] for v in _numbers(span)]
+        published = _published_numbers(row["published"])
+        bad = [p for p in published if not _derivable(p, evidence)]
+        if bad:
+            misses.append((row["published"], row["cell"], bad))
+    return misses
+
+
 def sweep(ledger: Path, db: Path) -> list[tuple[dict, str, str, list[tuple]]]:
     results = []
     for row in rows(Path(ledger).read_text(encoding="utf-8")):
@@ -159,6 +219,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"FAIL  {status:<9} {where:<24} {span[:64]!r}{note}", file=sys.stderr)
 
     print(f"{ledger.name}: {len(results)} spans — {len(results) - bad} unique, {bad} failed")
+    misses = unsupported_published(ledger.read_text(encoding="utf-8"))
+    for published, cell, values in misses:
+        print(f"WARN  published   {cell:<24} {values} not a rounding of any span in the row",
+              file=sys.stderr)
+    if misses:
+        print(f"{ledger.name}: {len(misses)} rows publish a figure no span in the row "
+              f"derives — a label or a missing span, and only a human can tell which",
+              file=sys.stderr)
     return 0 if bad == 0 else 1
 
 

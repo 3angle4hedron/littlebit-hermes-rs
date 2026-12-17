@@ -146,6 +146,23 @@ class TestLedgerSpans(unittest.TestCase):
                     skipped.append(cells[1])
         self.assertEqual(skipped, [])
 
+    def test_published_figure_must_be_a_rounding_of_its_own_rows_span(self):
+        # The swap @eni demonstrated: LB3's number published beside LB1's span.
+        good = ("| Salient err `0.6097` / cos `0.793` (LB1) | 2011 | "
+                "`salient_out_err=0.60968` `salient_cos=0.79269` |\n")
+        bad = ("| Salient err `0.2894` / cos `0.969` (LB1) | 2011 | "
+               "`salient_out_err=0.60968` `salient_cos=0.79269` |\n")
+        self.assertEqual(ledger_spans.unsupported_published(self.HEADER + good), [])
+        misses = ledger_spans.unsupported_published(self.HEADER + bad)
+        self.assertEqual(len(misses), 1)
+        self.assertEqual(misses[0][2], ["0.2894", "0.969"])
+
+    def test_gib_conversion_is_a_derivation_and_a_wrong_one_is_not(self):
+        row = ("| `6.11 GiB` VRAM | 2116 | `6254 MiB, 1581 MiB, 8192 MiB` |\n")
+        self.assertEqual(ledger_spans.unsupported_published(self.HEADER + row), [])
+        wrong = row.replace("`6.11 GiB`", "`6.25 GiB`")
+        self.assertEqual(len(ledger_spans.unsupported_published(self.HEADER + wrong)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
