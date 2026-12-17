@@ -14,7 +14,7 @@ opens its built-in chat page.
 Unzip, double-click `start-littlebit.bat`. That is the whole install: no
 Python, no cmake, no installer, no admin rights.
 
-1. First run downloads `Qwen3-0.6B-Q4_K_M.gguf` (378 MB) to
+1. First run downloads `Qwen3-0.6B-Q4_K_M.gguf` (378 MiB, 396.7 MB) to
    `%LOCALAPPDATA%\LittleBitHermes\` with `curl.exe` (PowerShell
    `Invoke-WebRequest` fallback), into a `.part` file.
 2. `certutil -hashfile … SHA256` checks it against the hash in
