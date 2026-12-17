@@ -1,5 +1,8 @@
 # A LittleBit Of Hermes
 
+[![CI](https://github.com/hunterlaidlawwork/littlebit-hermes/actions/workflows/ci.yml/badge.svg)](https://github.com/hunterlaidlawwork/littlebit-hermes/actions/workflows/ci.yml)
+  [Python 3.10+](https://www.python.org/downloads/) · Apache-2.0 · no third-party packages to run the console
+
 **Teach it a job once with the cloud. Then it does that job forever for $0/token — and refuses to *act* on anything you never taught it.**
 
 A local skill runtime for your agent: a **crystallizer** that turns a cloud workflow into a reusable skill, a **GPU trainer** that distills it into a 125 MiB model, a **stdlib-only** Mission Control console, and a **Hermes Agent plugin** that routes each request to the cheapest thing that can do it. An 8 GB GPU down to a phone.
