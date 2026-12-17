@@ -71,11 +71,12 @@ provenance. The profile is one path segment: `<profile>:<id>`, never a path.
 ### The 128/64 recapture — three arms, 7–9 runs each
 
 `littlebit bench` hardwires a 128-token prompt and 64 generated tokens at temp 0;
-the three arms differ only in quantisation and `-ngl`. The rows above are one run
-each at a 5-token prompt / 24-token window. This recapture is the longer window,
-run on the 3060 Ti box while it was otherwise loaded (`loadavg 8.74–11.70` on 24
-cores, printed per interleaved round in `4hedron-scary:80749`), so the spread is
-real and the median is the figure that carries:
+the three arms differ only in quantisation and `-ngl`. This recapture is the
+headline table 3 in `README.md`; the table above keeps the earlier one-run
+5-token prompt / 24-token window as its footnote. It was run on the 3060 Ti box
+while the box was otherwise loaded (`loadavg 8.74–11.70` on 24 cores, printed per
+interleaved round in `4hedron-scary:80749`), so the spread is real and the median
+is the figure that carries:
 
 | Published figure | Message | Raw tool output |
 |---|---|---|
