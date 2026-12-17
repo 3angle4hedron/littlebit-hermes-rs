@@ -308,6 +308,7 @@ python3 hub/runtime_mgr.py verify some-model.gguf
 | `--ctx` | auto from VRAM | context window |
 | `--draft-model` | none | speculative-decoding draft GGUF |
 | `--wait` | `90` | seconds to wait for `/health` before reporting |
+| `--force` | off (`start` only) | replace whatever is already listening on the port, even a process this manager did not start |
 
 | Piece | Needed for | Size | Skip it and |
 |---|---|---|---|
@@ -321,10 +322,13 @@ python3 hub/runtime_mgr.py verify some-model.gguf
 Every path is resolved from the script's own location, so a fork works anywhere.
 Nothing needs to be exported, but each can be:
 
-`LITTLEBIT_ROOT`, `LITTLEBIT_PYTHON`, `LITTLEBIT_MODEL`, `LITTLEBIT_MODEL_DIR`,
-`LITTLEBIT_MODELS_DIR`, `LITTLEBIT_BIN`, `LITTLEBIT_TRAIN_PYTHON`, `LITTLEBIT_HOST`,
-`LITTLEBIT_HUB_PORT`, `LITTLEBIT_API_PORT`, `LITTLEBIT_ANDROID_PORT`,
+`LITTLEBIT_ROOT`, `LITTLEBIT_PROJECT_ROOT`, `LITTLEBIT_PYTHON`, `LITTLEBIT_MODEL`,
+`LITTLEBIT_MODEL_DIR`, `LITTLEBIT_MODELS_DIR`, `LITTLEBIT_BIN`, `LITTLEBIT_TRAIN_PYTHON`,
+`LITTLEBIT_HOST`, `LITTLEBIT_HUB_PORT`, `LITTLEBIT_API_PORT`, `LITTLEBIT_ANDROID_PORT`,
 `LITTLEBIT_BASE_URL`, `LITTLEBIT_ANDROID_BASE_URL`.
+
+`LITTLEBIT_PROJECT_ROOT` is the plugin's spelling for the repo root (the `post_llm_call`
+hook reads it before `LITTLEBIT_ROOT`).
 
 `LITTLEBIT_MODELS_DIR` points local model discovery (console, preflight, `start.sh`) at an
 external weights tree; `LITTLEBIT_MODEL_DIR` names the `make model` download directory.
