@@ -220,11 +220,14 @@ make test       # the full suite; no GPU, no network, no model weights needed
 make start      # Mission Control on :11437
 ```
 
-Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Android
-has a buildable APK (`android-app/`, built and run on an Android 13 emulator — not yet
-on a phone); the ADB shell deploy stays in `android-bundle/`. Windows and macOS are
-untested. Both the Windows zip and the APK are **chat-only** — llama-server plus a
-chat page, without the gate or the skill runtime, which live in the Linux console.
+Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Windows
+x86_64 has two zips (`packaging/windows/`): a chat-only one (llama-server + chat
+page) and a console one (embeddable CPython 3.12 + `hub/ reflex/ packs/` + the
+same stock server) exercised under Wine 12, not yet on a physical Windows machine —
+see `docs/WINDOWS.md`. Android has a buildable APK (`android-app/`, built and run
+on an Android 13 emulator — not yet on a phone); the ADB shell deploy stays in
+`android-bundle/`, and the APK is **chat-only** — no gate, no skill runtime.
+macOS is untested.
 
 A per-user desktop entry: `./scripts/install-desktop.sh` adds **LittleBit Hermes** to
 your app menu with no root; clicking it starts Mission Control and opens it in the

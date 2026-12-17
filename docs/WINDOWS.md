@@ -12,10 +12,60 @@ skill runtime, and the stock server here does not load LittleBit-format GGUFs (h
 the default Qwen3-0.6B Q4_K_M).
 
 
-`packaging/windows/` builds a single zip: the official llama.cpp b12257
-Windows CPU server, pruned to the files the server loads, plus a batch launcher
-that downloads the default model, verifies its SHA-256, starts the server and
-opens its built-in chat page.
+`packaging/windows/` builds two zips. The first is the chat one below: the official
+llama.cpp b12257 Windows CPU server, pruned to the files the server loads, plus a
+batch launcher that downloads the default model, verifies its SHA-256, starts the
+server and opens its built-in chat page.
+
+## Mission Control console zip
+
+The second zip carries the full console (`hub/`), the reflex router, the skill packs
+and the trainer, on the official CPython 3.12.10 **embeddable** package: no installer,
+no pip, no PyInstaller, no Electron, no admin rights. The console is stdlib-only, so
+the embeddable interpreter is the whole Python dependency.
+
+```sh
+packaging/windows/build-console-zip.sh
+# -> dist/windows-x86_64/littlebit-hermes-console-windows-x86_64.zip
+```
+
+Both downloads are SHA-256 pinned in the script (`python-3.12.10-embed-amd64.zip`,
+`4acbed6d…`; `llama-b12257-bin-win-cpu-x64.zip`, `9dbb472a…`); `PYTHON_EMBED_ZIP` /
+`LLAMA_WIN_ZIP` reuse local copies. The built zip is 30,952,080 bytes (153 files,
+74,116,609 bytes uncompressed, sha256 `5f0daa4bcec797e23e94fa39b4434b1669e863898f57cb6d77de33bcdc0ec1ac`):
+
+```
+python\            CPython 3.12.10 embeddable-amd64 (python.exe, python312.dll, python312.zip)
+app\               hub\ reflex\ packs\ littlebit3\ littlebit_version.py
+llama\             llama-server.exe + DLLs, start-littlebit.bat, open-browser.bat
+start-console.bat  starts the bundled server (minimized), opens the console page, runs hub\web_server.py
+open-console.bat   waits for /api/status, then opens http://127.0.0.1:11437/
+README.txt
+```
+
+`start-console.bat` sets `LITTLEBIT_ROOT=app\`, `LITTLEBIT_MODELS_DIR` to
+`%LOCALAPPDATA%\LittleBitHermes` when unset, exports `LITTLEBIT_PORT=11435` and
+`LITTLEBIT_NO_BROWSER=1` to the bundled chat launcher so the model server serves the
+port the console expects and only the console page opens. `LITTLEBIT_NO_LLAMA=1`
+starts the console alone.
+
+**Measured under Wine 12.0-rc1** (prefix `~/.wine-lb`), zip extracted into an empty
+directory, `LITTLEBIT_HUB_PORT=11458 LITTLEBIT_NO_LLAMA=1 LITTLEBIT_NO_BROWSER=1
+wine cmd /c start-console.bat`:
+
+- `GET /` returned `200`, 63,415 bytes — the Mission Control HTML, including the PWA
+  manifest link;
+- `GET /api/status`, `/api/models` and `/api/hardware` returned `200` JSON;
+- the console printed `A LittleBit Of Hermes Mission Control running at
+  http://127.0.0.1:11458`.
+
+**Not measured yet:** no run on a Windows 11 VM or physical Windows, and the old
+Windows 11 guest image has not been re-tested with this zip. The llama branch
+(`start-console.bat` starting `llama\start-littlebit.bat`) was not exercised under
+Wine — it reuses the chat launcher that was, but the port hand-off is untested. The
+console's own Start/Stop buttons resolve `dist\linux-x86_64\llama-server` and Linux
+`/proc` paths, so on Windows start the model server with the batch file, not from the
+panel. The zip is unsigned, so SmartScreen will warn on first run.
 
 ## What the user does
 
