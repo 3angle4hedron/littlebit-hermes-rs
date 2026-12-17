@@ -31,8 +31,24 @@ Optional, for the application-menu entry:
   when it is on PATH (`tests/test_desktop_entry.py` installs into a fake
   `XDG_DATA_HOME` and validates only if the tool exists)
 
-Windows and macOS are untested. Do not add a platform claim to the README until a clean
-machine of that platform has run the install.
+Two experimental platform builds exist, and both are labelled with exactly what has been
+run, because neither has been run on the hardware its users actually own:
+
+- **Windows** — `packaging/windows/build-windows-zip.sh` produces a zip whose launcher
+  was exercised under **Wine 12** only, never on a real Windows machine. It ships the
+  stock upstream `llama-server` (standard GGUF; not the LittleBit format) plus a chat
+  page — no console, no gates.
+- **Android** — `android-app/` builds an arm64 APK without Gradle (`aapt2` → `javac` →
+  `d8` → `zipalign` → `apksigner`). The debug keystore is `~/.android/debug.keystore`
+  (override with `ANDROID_DEBUG_KEYSTORE`); rebuilding against a different keystore
+  fails `adb install -r` with a signature mismatch. It ran on an **Android 13 x86_64
+  emulator**; the shipped arm64 APK has not been installed on a phone, and the
+  emulator cannot stand in for one (an arm64 AVD refuses to boot on an x86_64 host).
+
+Never add a platform claim to the README or a doc until the hardware named in the claim
+has run it — "emulator-tested" and "Wine-tested" are the whole of what may be said
+until a phone or a Windows box says otherwise. See `docs/ANDROID.md` and
+`docs/WINDOWS.md` for what each build is and is not.
 
 ## Getting set up
 
