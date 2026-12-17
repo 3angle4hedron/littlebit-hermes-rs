@@ -137,8 +137,8 @@ downloaded model and `LITTLEBIT_PORT=18080`:
 - the launcher printed its start message and the server log, and did not delete
   the pre-existing model file when its hash check was unavailable.
 
-The zip is 19,140,052 bytes (47,337,457 bytes / 26 files uncompressed,
-SHA-256 `09b6c7517225d28a2e0213384432f617da57ba02baeaacf5ed39ca1b281904df`).
+The released zip is 19,140,241 bytes (47,337,835 bytes / 26 files uncompressed,
+SHA-256 `5f3c507c5e966daf2a6770d0c470d9bff52c992a228377cc0c54b0ff74443cc5`).
 `tests/test_windows_zip.py` checks the contents (server exe, DLLs, CRLF batch
 files, model URL and SHA match `scripts/get-model.sh`, `SHA256SUMS` matches the
 zip); it skips when no built zip is present, as on CI.
@@ -148,7 +148,7 @@ zip); it skips when no built zip is present, as on CI.
 Inside a running Windows 11 tiny11 guest with no route to the host except a
 read-only file share, using the released zip:
 
-- the zip was fetched into the guest from the share (19,140,052 bytes) and
+- the zip was fetched into the guest from the share (19,140,052 bytes, the pre-fix build before `--ssl-no-revoke`) and
   extracted with Windows' own `tar` — 26 files, the same list as the Wine run;
 - `set LITTLEBIT_MODEL=C:\Users\Admin\model.gguf`, `set LITTLEBIT_NO_BROWSER=1`,
   then `start "" /min start-littlebit.bat` — the launcher started the server;
