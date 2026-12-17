@@ -794,41 +794,106 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
 # ledger: the number would be proving itself. These markers appear in a table
 # dump or a `git diff` and in no measurement record.
 DOC_READ_MARKERS = ("| throughput |", "| perplexity |", "| vram |", "files_modified", "\n+++ b/")
+# The claim must be a measurement or the command that caused it, never the write
+# that recorded it: a patch/write aimed at the document carries its text in
+# tool_calls arguments, which is the carrier #call reads.
+WRITE_TOOLS = {"patch", "write_file", "write", "edit_file", "apply_patch", "str_replace"}
+DOC_TARGETS = ("scripts/bench/README.md", "README.md")
 
 
-def verify_source(claim: str, msg_id: int, db: Path) -> tuple[bool, str]:
-    """Tier-2 provenance: does ``claim`` appear verbatim in a role='tool' message?
+def _carrier_for_call(con: sqlite3.Connection, msg_id: int) -> tuple[str | None, str]:
+    """The arguments of the tool calls in an assistant record, joined, plus a reason."""
+    row = con.execute("SELECT role, tool_calls FROM messages WHERE id=?", (msg_id,)).fetchone()
+    if row is None:
+        return None, f"msg {msg_id} is not in this database"
+    role, calls_raw = row
+    if not calls_raw:
+        return None, f"msg {msg_id} has no tool_calls (role={role}, content-only)"
+    try:
+        calls = json.loads(calls_raw)
+    except (json.JSONDecodeError, TypeError):
+        return None, f"msg {msg_id} tool_calls is not JSON"
+    parts: list[str] = []
+    for call in calls:
+        fn = (call or {}).get("function") or {}
+        name = (fn.get("name") or "").lower()
+        args = fn.get("arguments")
+        if not isinstance(args, str):
+            args = json.dumps(args)
+        if name in WRITE_TOOLS and any(t in args for t in DOC_TARGETS):
+            return None, f"msg {msg_id} is a {name} call on the document, not a command that produced a measurement"
+        parts.append(args)
+    if not parts:
+        return None, f"msg {msg_id} has no tool call arguments"
+    return "\n".join(parts), ""
 
-    Returns ``(ok, reason)``. Rejects a missing message, a non-tool role, a claim
-    that is not a substring of the message, and a hit inside a message that is a
-    read or a diff of the document itself — that last case is the failure the
-    extractor exists to catch, because a number quoted back from the README is
-    not evidence for the README.
+
+def verify_source(claim, msg_id: int, db: Path, carrier: str = "output") -> tuple[bool, str]:
+    """Tier-2 provenance: does every span of ``claim`` appear verbatim in a carrier?
+
+    ``claim`` is a string or a list of spans; all must match. ``carrier`` is
+    ``"output"`` (the content of a role='tool' message) or ``"call"`` (the
+    ``function.arguments`` of the tool calls in the issuing assistant record — a
+    command's evidence is the call, not its result, and its text often breaks
+    the path and the flags across lines, which is why a claim is a set of spans
+    and not one joined string).
+
+    Rejects: a missing message, an output carrier on a non-tool role, a call
+    carrier with no tool_calls, any span that is not verbatim present, a hit in a
+    read or diff of the document, and a match inside a write call on the document
+    ("the claim must be a measurement or the command that caused it, never the
+    write that recorded it").
     """
     if db is None or not Path(db).is_file():
         return False, "no database"
+    spans = [claim] if isinstance(claim, str) else list(claim)
+    if not spans:
+        return False, "empty claim"
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         try:
-            row = con.execute(
-                "SELECT role, tool_name, content FROM messages WHERE id=?", (msg_id,)
-            ).fetchone()
+            if carrier == "call":
+                text, why = _carrier_for_call(con, msg_id)
+                if text is None:
+                    return False, why
+            else:
+                row = con.execute(
+                    "SELECT role, tool_name, content FROM messages WHERE id=?", (msg_id,)
+                ).fetchone()
+                if row is None:
+                    return False, f"msg {msg_id} is not in {Path(db).name}"
+                role, tool_name, content = row
+                if role != "tool":
+                    return False, f"msg {msg_id} has role={role}, not a tool output"
+                raw = content or ""
+                flat = _unwrap(raw)
+                if any(mk in raw for mk in DOC_READ_MARKERS) or any(mk in flat for mk in DOC_READ_MARKERS):
+                    return False, f"msg {msg_id} is a read or diff of the document, not a measurement"
+                text = raw if all(s in raw for s in spans) else flat
         finally:
             con.close()
     except sqlite3.Error as exc:
         return False, f"cannot read {Path(db).name}: {exc}"
-    if row is None:
-        return False, f"msg {msg_id} is not in {Path(db).name}"
-    role, tool_name, content = row
-    if role != "tool":
-        return False, f"msg {msg_id} has role={role}, not a tool output"
-    raw = content or ""
-    flat = _unwrap(raw)
-    if claim not in raw and claim not in flat:
-        return False, f"{claim!r} does not appear in msg {msg_id}"
-    if any(mk in raw for mk in DOC_READ_MARKERS) or any(mk in flat for mk in DOC_READ_MARKERS):
-        return False, f"msg {msg_id} is a read or diff of the document, not a measurement"
-    return True, f"ok: msg {msg_id} ({tool_name}) contains {claim!r}"
+    missing = [s for s in spans if s not in text]
+    if missing:
+        return False, f"span(s) not in msg {msg_id} ({carrier}): {missing!r}"
+    return True, f"ok: msg {msg_id} ({carrier}) contains {len(spans)} span(s)"
+
+
+def rounds_to(claim: str, published: str, decimals: int, factor: float = 1.0) -> bool:
+    """The published column may be a rounded (or unit-converted) form of a claim.
+
+    ``0.60968 -> 0.6097`` (4 dp), ``1.70868 -> 1.71`` (2 dp), ``6254 MiB -> 6.11``
+    (factor 1/1024). Rounding is checked by arithmetic, never by substring: a
+    correct ledger must not read red because the table prints 4 decimals of a
+    5-decimal record.
+    """
+    try:
+        a = float(str(claim).replace(",", ""))
+        b = float(str(published).replace(",", ""))
+    except ValueError:
+        return False
+    return round(a * factor, decimals) == round(b, decimals)
 
 
 def main() -> int:
@@ -864,11 +929,13 @@ def main() -> int:
     if args.verify:
         bad = 0
         for item in args.verify:
-            if "=" not in item or not item.split("=", 1)[0].strip().isdigit():
-                print(f"--verify expects MSG_ID=CLAIM, got {item!r}", file=sys.stderr)
+            head, _, claim = item.partition("=")
+            mid_text, _, carrier = head.strip().partition("#")
+            if not claim or not mid_text.isdigit():
+                print(f"--verify expects MSG_ID[#output|#call]=CLAIM, got {item!r}", file=sys.stderr)
                 return 2
-            mid_text, claim = item.split("=", 1)
-            ok, reason = verify_source(claim, int(mid_text), db)
+            spans = claim.split("||") if "||" in claim else claim
+            ok, reason = verify_source(spans, int(mid_text), db, carrier=carrier or "output")
             print(("PASS  " if ok else "FAIL  ") + reason, file=sys.stdout if ok else sys.stderr)
             bad += 0 if ok else 1
         return 1 if bad else 0

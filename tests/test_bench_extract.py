@@ -658,11 +658,11 @@ class TestVramAndTier2(unittest.TestCase):
         con = sqlite3.connect(tmp.name)
         con.execute(
             "CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT,"
-            " tool_name TEXT, timestamp REAL, content TEXT)"
+            " tool_name TEXT, timestamp REAL, content TEXT, tool_calls TEXT)"
         )
         con.executemany(
-            "INSERT INTO messages (id, session_id, role, tool_name, timestamp, content)"
-            " VALUES (?,?,?,?,?,?)", rows)
+            "INSERT INTO messages (id, session_id, role, tool_name, timestamp, content, tool_calls)"
+            " VALUES (?,?,?,?,?,?,?)", [tuple(r) + (None,) if len(r) == 6 else r for r in rows])
         con.commit()
         con.close()
         self.addCleanup(Path(tmp.name).unlink)
@@ -705,6 +705,45 @@ class TestVramAndTier2(unittest.TestCase):
         ok, why = bench.verify_source("6254 MiB, 1581 MiB, 8192 MiB", 9001, db)
         self.assertFalse(ok)
         self.assertIn("read or diff of the document", why)
+
+    def test_call_carrier_reads_the_issuing_tool_calls(self):
+        # msg 2012 shape: role=assistant, content empty, the command in tool_calls,
+        # path and flags on separate lines -> two spans, not one joined string.
+        args = json.dumps({"command": "littlebit bench \\\n  /m/models/qwen3-0.6b-lb35-skeleton-q4_k.gguf \\\n  -ngl 99 -t 10"})
+        db = self._db([
+            (2012, "local-abc", "assistant", None, 0.0, "",
+             json.dumps([{"id": "call_1", "function": {"name": "terminal", "arguments": args}}])),
+        ])
+        ok, why = bench.verify_source(
+            ["qwen3-0.6b-lb35-skeleton-q4_k.gguf", "-ngl 99 -t 10"], 2012, db, carrier="call")
+        self.assertTrue(ok, why)
+        # one joined string with a newline between them is NOT a claim
+        bad, _ = bench.verify_source(
+            "qwen3-0.6b-lb35-skeleton-q4_k.gguf\\\n  -ngl 99 -t 10", 2012, db, carrier="call")
+        self.assertFalse(bad)
+        # the same id through the output carrier is an assistant record, so refused
+        no, why2 = bench.verify_source("qwen3-0.6b-lb35-skeleton-q4_k.gguf", 2012, db)
+        self.assertFalse(no)
+        self.assertIn("role=assistant", why2)
+
+    def test_call_carrier_refuses_a_write_against_the_document(self):
+        # A patch call carries the ledger's own text; it must never verify it.
+        args = json.dumps({"path": "scripts/bench/README.md",
+                           "new_string": "| `6254 MiB` | 2116 | `6254 MiB, 1581 MiB, 8192 MiB` |"})
+        db = self._db([
+            (9100, "local-abc", "assistant", None, 0.0, "",
+             json.dumps([{"id": "c1", "function": {"name": "patch", "arguments": args}}])),
+        ])
+        ok, why = bench.verify_source("6254 MiB, 1581 MiB, 8192 MiB", 9100, db, carrier="call")
+        self.assertFalse(ok)
+        self.assertIn("patch call on the document", why)
+
+    def test_rounds_to_checks_arithmetic_not_substring(self):
+        self.assertTrue(bench.rounds_to("0.60968", "0.6097", 4))
+        self.assertTrue(bench.rounds_to("1.70868", "1.71", 2))
+        self.assertTrue(bench.rounds_to("6254", "6.11", 2, factor=1 / 1024))   # GiB, correct
+        self.assertTrue(bench.rounds_to("6254", "6.25", 2, factor=1 / 1000))   # decimal GB — what 6.25 actually is
+        self.assertFalse(bench.rounds_to("6254", "6.25", 2, factor=1 / 1024))  # the slip: 6.25 wearing a GiB label
 
 
 if __name__ == "__main__":
