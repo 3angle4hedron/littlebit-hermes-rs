@@ -23,12 +23,12 @@ A local skill runtime for your agent: a **crystallizer** that turns a cloud work
 
 Everything here verifies in two minutes on stock Python, no GPU, no network:
 
-- `make test` — **25 tests, 0.26 s**, nothing installed; the console imports only the stdlib.
+- `make test` — **37 tests, 0.32 s**, nothing installed; the console imports only the stdlib.
 - A naked clone serves the console at **HTTP 200**, 62 KB, before any weights exist.
 - `./start.sh --check` names every missing piece and the fix, exiting non-zero.
 - `make model` fetches a GGUF and verifies its SHA-256 against Hugging Face metadata.
 
-Benchmark rows are single-run on the hardware named in each, not vendor numbers; a copy-paste harness is the next thing this repo owes. Apache-2.0, with one carve-out in five lines below.
+Benchmark rows are single-run measurements on the hardware named in each, not vendor numbers. Every published figure traces to a run: [`scripts/bench/README.md`](scripts/bench/README.md) maps each one to its message id, records the two figures we withdrew and why, and `python3 scripts/bench/extract_benchmarks.py` re-extracts the lot. Apache-2.0, with one carve-out in five lines below.
 
 > **Core Safety Guarantee — Abstain-First Competence Gate**
 > Small local models fail in business when they hallucinate actions they never learned. Every local reflex passes 3 hard gates before executing:
