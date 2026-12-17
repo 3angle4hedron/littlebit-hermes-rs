@@ -200,7 +200,11 @@ def evaluate_reflex(
             match_score=match_score,
             confidence_floor=skill.confidence_floor,
             should_escalate=True,
-            suggested_next_step=f"Collect {max(0, skill.min_examples_required - skill.examples_collected)} more example(s) and run littlebit_train for '{skill.skill_id}'.",
+            suggested_next_step=(
+                f"Collect {max(0, skill.min_examples_required - skill.examples_collected)} more example(s) and run littlebit_train for '{skill.skill_id}'."
+                if skill.examples_collected < skill.min_examples_required
+                else f"Run the eval suite and littlebit_train for '{skill.skill_id}' to clear Gate 1."
+            ),
             latency_ms=round((time.perf_counter() - t0) * 1000, 1),
             gates=gates,
         )
