@@ -28,6 +28,7 @@ class WindowsConsoleZip(unittest.TestCase):
                          "app/hub/web_server.py", "app/reflex/__init__.py",
                          "app/littlebit3/trainer.py", "app/littlebit_version.py",
                          "app/packs/builder.py",
+                         "app/media/catalog.py", "app/media/entries.json",
                          "llama/llama-server.exe", "llama/llama-server-impl.dll",
                          "llama/ggml.dll", "llama/start-littlebit.bat",
                          "start-console.bat", "open-console.bat", "README.txt"):
@@ -62,6 +63,22 @@ class WindowsConsoleZip(unittest.TestCase):
         for token in ("11437", "11435", "LITTLEBIT_NO_LLAMA", "start-console.bat",
                       "embeddable"):
             self.assertIn(token, readme)
+
+    def test_every_top_level_package_web_server_imports_is_present(self):
+        # web_server.py imports `media` (Media Studio) and `packs.builder`; a new
+        # top-level package it grows must be copied into the zip too.
+        import re
+        import sys
+        local_to_hub = {"catalog", "hardware", "runtime_mgr", "trainer"}
+        with zipfile.ZipFile(ZIP) as z:
+            names = set(z.namelist())
+            src = z.read("app/hub/web_server.py").decode("utf-8")
+            for mod in set(re.findall(r"^from (\w+)", src, re.M)):
+                if mod in sys.stdlib_module_names or mod in local_to_hub:
+                    continue
+                present = (f"app/{mod}.py" in names or
+                           any(n.startswith(f"app/{mod}/") for n in names))
+                self.assertTrue(present, f"web_server.py imports {mod} but app/{mod} is not in the zip")
 
     def test_no_linux_binaries_or_repo_checkout_leak(self):
         with zipfile.ZipFile(ZIP) as z:

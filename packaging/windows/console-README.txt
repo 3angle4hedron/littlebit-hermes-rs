@@ -33,6 +33,14 @@ Options (set before running)
   LITTLEBIT_NO_LLAMA=1       start only the console, not llama-server
   LITTLEBIT_NO_BROWSER=1     do not open the console page
 
+Media Studio
+  The Media Studio tab lists image/speech/music/video rows and runs jobs through
+  a separate Python that has the generator packages (torch, diffusers, ...).
+  This zip does not bundle one, so set LITTLEBIT_MEDIA_PYTHON to such an
+  interpreter before starting; until then the tab reports that it is unset and
+  refuses generation rather than failing halfway. Only the image sd-turbo row
+  has an adapter today; the other rows are manifest-only.
+
 Notes
   The bundled server is stock upstream llama.cpp b12257 win-cpu-x64: it runs
   standard GGUF models such as the default Qwen3-0.6B. LittleBit-format GGUFs

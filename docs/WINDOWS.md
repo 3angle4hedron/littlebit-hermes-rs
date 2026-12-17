@@ -19,10 +19,11 @@ server and opens its built-in chat page.
 
 ## Mission Control console zip
 
-The second zip carries the full console (`hub/`), the reflex router, the skill packs
-and the trainer, on the official CPython 3.12.10 **embeddable** package: no installer,
-no pip, no PyInstaller, no Electron, no admin rights. The console is stdlib-only, so
-the embeddable interpreter is the whole Python dependency.
+The second zip carries the full console (`hub/`), the reflex router, the skill packs,
+the trainer and the `media/` job store / Media Studio, on the official CPython 3.12.10
+**embeddable** package: no installer, no pip, no PyInstaller, no Electron, no admin
+rights. Everything the console imports is stdlib-only, so the embeddable interpreter is
+the whole Python dependency (see Media Studio below for what it cannot do).
 
 ```sh
 packaging/windows/build-console-zip.sh
@@ -31,17 +32,23 @@ packaging/windows/build-console-zip.sh
 
 Both downloads are SHA-256 pinned in the script (`python-3.12.10-embed-amd64.zip`,
 `4acbed6d…`; `llama-b12257-bin-win-cpu-x64.zip`, `9dbb472a…`); `PYTHON_EMBED_ZIP` /
-`LLAMA_WIN_ZIP` reuse local copies. The built zip is 30,952,080 bytes (153 files,
-74,116,609 bytes uncompressed, sha256 `5f0daa4bcec797e23e94fa39b4434b1669e863898f57cb6d77de33bcdc0ec1ac`):
+`LLAMA_WIN_ZIP` reuse local copies. The built zip is 30,966,166 bytes (164 files,
+74,150,560 bytes uncompressed, sha256 `8e9e817d73522fc954eb0c5404ade8b5608cd227c3a8391453f3befa259feff5`):
 
 ```
 python\            CPython 3.12.10 embeddable-amd64 (python.exe, python312.dll, python312.zip)
-app\               hub\ reflex\ packs\ littlebit3\ littlebit_version.py
+app\               hub\ reflex\ packs\ littlebit3\ media\ littlebit_version.py
 llama\             llama-server.exe + DLLs, start-littlebit.bat, open-browser.bat
 start-console.bat  starts the bundled server (minimized), opens the console page, runs hub\web_server.py
 open-console.bat   waits for /api/status, then opens http://127.0.0.1:11437/
 README.txt
 ```
+
+`app/media/` was added to the bundle after the Media Studio tab landed: `web_server.py`
+imports `media.catalog` and `media.jobs` at module level, so a console zip without it
+fails at import. `tests/test_windows_console_zip.py` now walks `web_server.py`'s
+top-level `from X` imports and asserts every non-stdlib, non-hub package is under
+`app/`.
 
 `start-console.bat` sets `LITTLEBIT_ROOT=app\`, `LITTLEBIT_MODELS_DIR` to
 `%LOCALAPPDATA%\LittleBitHermes` when unset, exports `LITTLEBIT_PORT=11435` and
@@ -54,10 +61,18 @@ directory, `LITTLEBIT_HUB_PORT=11458 LITTLEBIT_NO_LLAMA=1 LITTLEBIT_NO_BROWSER=1
 wine cmd /c start-console.bat`:
 
 - `GET /` returned `200`, 63,415 bytes — the Mission Control HTML, including the PWA
-  manifest link;
+  manifest link (69,699 bytes after Media Studio);
 - `GET /api/status`, `/api/models` and `/api/hardware` returned `200` JSON;
 - the console printed `A LittleBit Of Hermes Mission Control running at
-  http://127.0.0.1:11458`.
+  http://127.0.0.1:11458`;
+- after `media/` was bundled: `GET /api/media/catalog` returned `200` with the eight
+  manifest rows and `GET /api/media/jobs` returned `200` with an empty job list.
+
+**Media Studio in this zip.** The zip carries the job store and the panel, but no
+Python with `torch`/`diffusers`, so `LITTLEBIT_MEDIA_PYTHON` is unset and generation
+is refused with that reason instead of failing halfway. To run image jobs on Windows,
+point `LITTLEBIT_MEDIA_PYTHON` at an interpreter with the generator packages (see
+`docs/MEDIA.md`; only `probe-echo` and `image-sd-turbo` have adapters).
 
 **Not measured yet:** no run on a Windows 11 VM or physical Windows, and the old
 Windows 11 guest image has not been re-tested with this zip. The llama branch

@@ -47,7 +47,7 @@ done
 cp "$WORK"/x/ggml-cpu-*.dll "$STAGE/llama/"
 
 # The console tree. Nothing here is compiled or generated; drop bytecode caches.
-for d in hub reflex packs littlebit3; do
+for d in hub reflex packs littlebit3 media; do
   cp -r "$ROOT/$d" "$STAGE/app/$d"
   find "$STAGE/app/$d" -name "__pycache__" -type d -prune -exec rm -rf {} +
 done
