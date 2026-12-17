@@ -71,9 +71,11 @@ class TestManifest(unittest.TestCase):
 
     def test_manifest_only_rows_are_marked(self):
         rows = {r["id"]: r for r in catalog.list_entries()}
-        self.assertIsNone(rows["speech-kokoro"]["adapter"])
+        self.assertIsNone(rows["image-flux-schnell"]["adapter"])
+        self.assertIsNone(rows["video-wan21-1.3b"]["adapter"])
         self.assertIsNotNone(rows["probe-echo"]["adapter"])
         self.assertIsNotNone(rows["image-sd-turbo"]["adapter"])
+        self.assertIsNotNone(rows["speech-kokoro"]["adapter"])
 
 
 class TestWeights(unittest.TestCase):
@@ -200,7 +202,7 @@ class TestJobs(unittest.TestCase):
         self.assertIn("unknown media entry", res["error"])
 
     def test_manifest_row_without_adapter_is_refused(self):
-        res = jobs.submit_job("speech-kokoro", "x")
+        res = jobs.submit_job("video-wan21-1.3b", "x")
         self.assertFalse(res["ok"])
         self.assertIn("manifest row only", res["error"])
 

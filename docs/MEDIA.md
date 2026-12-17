@@ -16,7 +16,7 @@ adapter leaves `torch` out of `sys.modules`.
 | Install state | `media/catalog.py` | `weights_status()` reads the HF cache directory for the repo; `assess()` turns that, the interpreter, the adapter and free VRAM into `ready` + a list of blockers |
 | Jobs | `media/jobs.py` | `submit_job()` writes `media/jobs/<id>.json` atomically and starts `python -m media.runner <id>`; cancel, list, get |
 | Runner | `media/runner.py` | imports the row's adapter, calls `run(job, report)`, appends a job log, turns an exception into `status: failed` with the traceback |
-| Adapters | `media/adapters/*.py` | `echo` (no model, queue probe), `image_diffusers` (text-to-image), `whisper_faster` (speech-to-text), `music_musicgen` (text-to-music) |
+| Adapters | `media/adapters/*.py` | `echo` (no model, queue probe), `image_diffusers` (text-to-image), `whisper_faster` (speech-to-text), `kokoro_tts` (text-to-speech), `music_musicgen` (text-to-music) |
 | CLI | `python3 -m media list \| run \| jobs \| show` | same store as the console |
 | Console | Media Studio tab | `/api/media/catalog`, `/api/media/jobs`, `/api/media/generate`, `/api/media/cancel`, `/api/media/file?name=<basename>` |
 
@@ -104,11 +104,36 @@ spectral flux puts **79.8 bpm** among its top peaks, next to the 80 bpm the prom
 asked for — that is a signal check, not a judgement of whether you like the tune.
 MusicGen is CC-BY-NC-4.0, so this row can demo but not ship in a paid product.
 
-VRAM for image and music is `torch.cuda.max_memory_allocated()` — allocator bytes, not
-`nvidia-smi` total, so the CUDA context (~300 MiB) is not included. Whisper's figure
-is the `nvidia-smi` per-process delta because CTranslate2 allocates outside torch.
-`vram_mib` in the manifest is the measured figure, and every adapter-backed row now
-pins one.
+Speech-out through the layer — `python3 -m media run --entry speech-kokoro
+--prompt "LittleBit runs on your own machine and refuses a skill it was never trained on."
+--params '{"seed": 42}'` (kokoro 0.9.4, `hexgrad/Kokoro-82M`, voice `af_heart`,
+speed 1.0, 24 kHz mono 16-bit WAV written with `array` + `wave`):
+
+| Job | Wall | load | generate | audio | RTF | peak VRAM | WAV | sha256 (16 hex) |
+|---|---|---|---|---|---|---|---|---|
+| `20261217-090054-a942f0` | 6.19 s | 2.00 s | 0.70 s | 5.38 s | 0.130 | 650 MiB | 258,044 B | `3fc0d306ba9b9d35` |
+| `20261217-090101-ce9cb7` | 6.15 s | 2.02 s | 0.65 s | 5.38 s | 0.121 | 650 MiB | 258,044 B | `3fc0d306ba9b9d35` |
+
+Kokoro at RTF 0.13 is ~7× faster than real time — a 1-minute narration is about 8 s of
+GPU. **Seeded it is deterministic, unseeded it is not:** three runs without a seed
+had the same length and no repeated bytes (max sample difference 4136 of 32767 —
+the vocoder draws noise). `torch.manual_seed(seed)` before synthesis fixes that;
+seed 42 twice gives the identical WAV above, seed 43 differs. The adapter records
+the seed in the sidecar, like every other generator.
+
+Dependencies, in `LITTLEBIT_MEDIA_PYTHON`: `uv pip install kokoro` and the spaCy
+model misaki phonemises with, installed straight from its wheel —
+`uv pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl`.
+The trap is `misaki`'s lazy `spacy.cli.download("en_core_web_sm")`: in a uv venv it
+shells out to `uv pip install` without a venv selected and dies with "No virtual
+environment found" — pre-installing the wheel avoids it. No espeak-ng binary is
+needed for English (the library data is on this box, the CLI is not).
+
+VRAM for image, music and Kokoro is `torch.cuda.max_memory_allocated()` — allocator
+bytes, not `nvidia-smi` total, so the CUDA context (~300 MiB) is not included.
+Whisper's figure is the `nvidia-smi` per-process delta because CTranslate2 allocates
+outside torch. `vram_mib` in the manifest is the measured figure, and every
+adapter-backed row now pins one.
 
 Manifest rows whose weights were measured from the HF API (fp16 files, `?blobs=true`),
 not from a run:
@@ -119,15 +144,15 @@ not from a run:
 | `image-sd15` | image | 2.740 GB fp16 subset (incl. 0.61 GB safety_checker) | yes — measured 3257 MiB at 20 steps, 512×512; the repo's `.ckpt` files are 4–7 GB each, don't pull them |
 | `image-flux-schnell` | image | transformer alone 23.78 GB; repo 57.85 GB | no, unquantised; gated repo |
 | `speech-whisper-turbo` | speech | 1.618 GB | yes — measured 1846 MiB (CTranslate2, not torch); weights already in the local cache (1.62 GB model.bin + a 0.55 GB `.incomplete` leftover) |
-| `speech-kokoro` | speech | 0.36 GB repo (0.33 GB `kokoro-v1_0.pth`) | unmeasured |
+| `speech-kokoro` | speech | 0.363 GB repo (327 MB `kokoro-v1_0.pth` + 54 voices) | yes — measured 650 MiB, 0.65–0.70 s for 5.38 s of speech; Apache-2.0 |
 | `music-musicgen-small` | music | 2.364 GB safetensors (repo 5.81 GB incl. a duplicate `.bin`) | yes — measured 2493 MiB, 6.44–7.26 s for 8 s of audio |
 | `video-wan21-1.3b` | video | 17.57 GB (DiT 5.68 + umt5-xxl 11.36 + VAE 0.51) | no, unquantised |
 
-`probe-echo`, `image-sd-turbo`, `image-sd15`, `speech-whisper-turbo` and
-`music-musicgen-small` have adapters. The other three rows (`image-flux-schnell`,
-`speech-kokoro`, `video-wan21-1.3b`) say "manifest row only — no … adapter yet" and
-`submit_job` refuses them; they are a roadmap with measured sizes, not a claim that
-they run.
+`probe-echo`, `image-sd-turbo`, `image-sd15`, `speech-whisper-turbo`,
+`speech-kokoro` and `music-musicgen-small` have adapters. The other two rows
+(`image-flux-schnell`, `video-wan21-1.3b`) say "manifest row only — no … adapter
+yet" and `submit_job` refuses them; they are a roadmap with measured sizes, not a
+claim that they run.
 
 ## Licences, plainly
 
@@ -151,6 +176,8 @@ python3 -m media run --entry speech-whisper-turbo --prompt some-16k-mono.wav \
     --params '{"language":"en"}' --wait
 python3 -m media run --entry music-musicgen-small --prompt "warm lo-fi beat" \
     --params '{"duration_s": 8, "seed": 42}' --wait
+python3 -m media run --entry speech-kokoro --prompt "Read this aloud." \
+    --params '{"voice": "af_heart", "speed": 1.0, "seed": 42}' --wait
 python3 -m media jobs
 python3 -m media show <job id>
 ```
@@ -162,9 +189,9 @@ queued or running can be cancelled; a done job is left alone.
 
 ## Limits, stated rather than hidden
 
-* Four generations run: image (sd-turbo, sd15), speech-to-text (whisper), music
-  (musicgen-small). FLUX, Kokoro and Wan 2.1 are manifest rows only — sizes and
-  licences, no claim that they run.
+* Five generations run: image (sd-turbo, sd15), speech-to-text (whisper),
+  text-to-speech (kokoro), music (musicgen-small). FLUX and Wan 2.1 are manifest
+  rows only — sizes and licences, no claim that they run.
 * Music generation is near real time here (RTF 0.81–0.91 for 8 s), not faster than
   real time: a 60 s track would take about a minute of GPU.
 * The speech adapter computes peak VRAM from `nvidia-smi` per-process figures, not

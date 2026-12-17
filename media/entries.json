@@ -82,12 +82,12 @@
     "title": "Kokoro-82M \u2014 text to speech",
     "repo": "hexgrad/Kokoro-82M",
     "weights_bytes": 360000000,
-    "vram_mib": null,
-    "vram_source": "unmeasured",
+    "vram_mib": 650,
+    "vram_source": "measured on the RTX 3060 Ti, jobs 20261217-090054-a942f0 and 20261217-090101-ce9cb7: torch.cuda.max_memory_allocated() = 650 MiB at 24 kHz, voice af_heart, speed 1.0, seed 42; load 2.00 s / 2.02 s, generate 0.70 s / 0.65 s for 5.38 s of speech (RTF 0.13); same seed -> same WAV (sha256 3fc0d306ba9b9d35)",
     "license": "Apache-2.0",
-    "adapter": null,
-    "defaults": {},
-    "notes": "Manifest row only \u2014 no Kokoro adapter yet. kokoro-v1_0.pth 0.33 GB."
+    "adapter": "media.adapters.kokoro_tts",
+    "defaults": {"voice": "af_heart", "lang": "a", "speed": 1.0},
+    "notes": "Kokoro-82M (kokoro-v1_0.pth 327 MB + 54 voices, Apache-2.0) — the one audio row that can ship commercially. Needs kokoro 0.9.4 + en_core_web_sm (the spaCy model misaki phonemises with) in LITTLEBIT_MEDIA_PYTHON; no espeak-ng binary on the path. Unseeded runs differ (vocoder noise: sample diff up to 4136/32767 across three runs); with seed 42 two runs are bit-identical."
   },
   {
     "id": "music-musicgen-small",
