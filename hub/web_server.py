@@ -1447,7 +1447,7 @@ class HubHandler(BaseHTTPRequestHandler):
             try:
                 t0 = time.perf_counter()
                 req = urllib.request.Request(
-                    "http://127.0.0.1:11435/v1/chat/completions",
+                    f"{local_api_base()}/chat/completions",
                     data=req_body,
                     headers={"Content-Type": "application/json"},
                 )
@@ -1477,6 +1477,17 @@ class HubHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "error": str(e)})
         else:
             self._send_json({"error": "not found"}, 404)
+
+
+def local_api_base() -> str:
+    """Base URL of the local OpenAI-compatible server, honouring LITTLEBIT_API_PORT.
+
+    The console's chat used to post to a literal :11435 while start.sh and
+    runtime_mgr bound the port from the environment, so a console started on any
+    other port answered from whatever happened to be listening on 11435 —
+    including another user's server on the same machine.
+    """
+    return "http://127.0.0.1:%s/v1" % os.environ.get("LITTLEBIT_API_PORT", "11435")
 
 
 def run_web_hub(host: str = "127.0.0.1", port: int = 11437) -> None:
