@@ -1,7 +1,7 @@
 # Windows
 
 **Download:** [`littlebit-hermes-windows-x86_64.zip`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes-windows-x86_64.zip)
-from the v0.1.3 release — 19 MB, sha256 `09b6c7517225d28a2e0213384432f617da57ba02baeaacf5ed39ca1b281904df`.
+from the v0.1.3 release — 19 MB, sha256 `5f3c507c5e966daf2a6770d0c470d9bff52c992a228377cc0c54b0ff74443cc5`.
 Exercised under Wine, and run once on a real Windows 11 image (tiny11 build 10.0.22000.708) in QEMU/KVM — not yet on physical Windows hardware.
 
 **What this build is not.** The zip holds `llama-server.exe`, two batch files and a
@@ -99,17 +99,42 @@ download, and the browser was disabled with `LITTLEBIT_NO_BROWSER=1`. The
 certutil hash result was not visible because the launcher window was minimised,
 so the hash branch is still unobserved on Windows.
 
+## Download branch, Windows 11 guest
+
+Ran `start-littlebit.bat` from a freshly extracted copy in the same guest with no
+`LITTLEBIT_MODEL` set, so the launcher took its own download path for the first
+time on Windows:
+
+- `curl.exe` exited 35 before transferring anything:
+
+  ```
+  curl: (35) schannel: next InitializeSecurityContext failed: Unknown error (0x80092013)
+  - The revocation function was unable to check revocation because the revocation server was offline.
+  ```
+
+  Schannel checks the certificate revocation list during the TLS handshake; a
+  machine that cannot reach the CRL servers — offline, proxied, freshly
+  installed — fails here. `--ssl-no-revoke` gets past it, and the launcher now
+  passes that flag.
+- With the flag, the request reaches huggingface.co, which answers `307` with a
+  relative `Location` for the same path (`…/qwen3-0.6b-q4_k_m.gguf?download=true`,
+  a self-redirect). In this guest curl received the 109-byte redirect body and
+  did not follow it; `.part` held that text. The launcher's SHA-256 check deletes
+  a file that fails the hash, so this is the safe path — but the 378 MiB download
+  did not complete here, so the branch is exercised and **not** proven end to
+  end on Windows.
+
 ## What has NOT been verified
 
 - **No physical Windows machine.** It has run on a Windows 11 guest in
   QEMU/KVM (above) and under Wine; no laptop or desktop has run it, so the
   README support line stays at Linux.
-- The **download branch** (`curl.exe` / PowerShell) and the **certutil SHA-256
-  match path** never ran: Wine's `curl.exe` and `powershell.exe` do not exist
-  and its `certutil` is a stub that prints nothing, so the launcher took its
-  "certutil could not hash the model; skipping the SHA-256 check" branch.
-  Those two branches are plain Windows commands and need one run on a real PC
-  before the launcher's download/verify claims can be called tested.
+- The **download branch** does not complete yet in the Windows 11 guest: curl
+  exited 35 on the certificate-revocation check (now fixed with
+  `--ssl-no-revoke`), and with the flag the 307 was not followed through the
+  guest's egress proxy. So a finished 378 MiB download and the **certutil
+  SHA-256 match path** are still unobserved on Windows — Wine's `curl.exe` and
+  `powershell.exe` do not exist, and its `certutil` is a stub that prints nothing.
 - `open-browser.bat` (4 lines: wait, then open `http://127.0.0.1:%PORT%/`) has
   not been run under Wine; it was skipped with `LITTLEBIT_NO_BROWSER=1`.
 - The server has only been run with the default Qwen3-0.6B; other GGUFs are

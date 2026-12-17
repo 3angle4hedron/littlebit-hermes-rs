@@ -20,7 +20,12 @@ echo.
 echo   LittleBit Hermes - first run: downloading Qwen3-0.6B (378 MB)
 where curl.exe >nul 2>&1
 if errorlevel 1 goto :try_powershell
-curl.exe -L --fail --retry 3 -o "%MODEL%.part" "%URL%"
+rem --ssl-no-revoke: Schannel on Windows checks the certificate revocation list
+rem during the TLS handshake. On an offline, proxied or freshly-installed
+rem machine it cannot reach the CRL servers and curl exits 35 before
+rem downloading anything. Seen on a Windows 11 VM; the bytes are still
+rem SHA-256 checked against the value at the top of this file.
+curl.exe -L --fail --retry 3 --ssl-no-revoke -o "%MODEL%.part" "%URL%"
 if errorlevel 1 goto :download_failed
 goto :accept_download
 
