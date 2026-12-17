@@ -94,11 +94,12 @@ Verify in two minutes: stock Python, no GPU, no network:
 ### 2. Inference Throughput (Patched Dual-Dialect `llama.cpp` b12257)
 | Hardware | Model | Size | Prefill | Decode |
 |---|---|---:|---:|---:|
-| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (`0.55 bpw`) | 125 MiB | **14,490 tok/s** | **227.5 tok/s** |
-| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton` (`32`-step, Mixed `Q1_0+Q4_K`) | 230 MiB | **11,909 tok/s** | **248.4 tok/s** |
+| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3 0.6B Q1_0` (LittleBit format 1, 10 threads) — no `.gguf` named in the log, so no filename | — | **14,490 tok/s** | **199.9 tok/s** |
+| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton` (`32`-step, Mixed `Q1_0+Q4_K`) | 230 MiB | not publishable | not publishable |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton-140` (140-step) | 230 MiB | not captured | not captured |
+| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-hermes-lb3-q4_k.gguf` (LittleBit-3, quantized `2.52 BPW`, `123.2 MiB` on disk) | 123 MiB | **14,427 tok/s** | **199.6 tok/s** |
 | **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | [`Qwen4-35B-A3B-Uncensored-AD-Q4_K_M`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.25 GiB` VRAM) |
-| **Samsung Galaxy S25 Ultra (`SM-S938W`, 6T `i8mm`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (`0.55 bpw`) | 125 MiB | **944.8 tok/s** | **160.8 tok/s** |
+| **Samsung Galaxy S25 Ultra (`SM-S938W`, 6T `i8mm`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (pushed file, `125.1 MiB`; log description `qwen3 0.6B Q1_0`, 6 threads) | 125 MiB | **944.8 tok/s** | **133.7 tok/s** |
 
 Every row above is a single captured run with its raw output in a Hermes session
 log, not a best-of-N. `scripts/bench/README.md` lists the session and message id
@@ -123,6 +124,14 @@ Two honest notes on this table:
   **32-step** build, not the 140-step one. The extractor now rejects any sample
   whose completion is a repeating unit; a loop emits one token forever and always
   scores fastest, which is how it got in.
+- The two 128/64 Vulkan rows (`qwen3 0.6B Q1_0` at `14,490 / 199.9` and LittleBit-3
+  at `14,427 / 199.6`, 10 threads each) are different artifacts whose prefill lands
+  0.43% apart and decode 0.15% apart. The prefill column is thread-bound and does
+  not separate artifacts; neither row is a re-run of the other.
+- The three-way `87.92 / 228.77 / 397.15` series is **not** in this table. Its
+  message carries no `-m` path and no `-ngl`, so the extractor cannot attribute a
+  file or an offload flag to any leg, and the `4.9×` ratio it suggests is not
+  publishable until the command and the measurement sit in one record.
 
 
 The 35B row is a public model, not a private name: base
