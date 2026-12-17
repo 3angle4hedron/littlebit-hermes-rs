@@ -26,6 +26,8 @@ class TestChatFollowsApiPort(unittest.TestCase):
         self.assertEqual(web_server.local_api_base(), "http://127.0.0.1:11435/v1")
         os.environ["LITTLEBIT_API_PORT"] = "11535"
         self.assertEqual(web_server.local_api_base(), "http://127.0.0.1:11535/v1")
+        os.environ["LITTLEBIT_API_PORT"] = ""
+        self.assertEqual(web_server.local_api_base(), "http://127.0.0.1:11435/v1")
 
     def test_chat_endpoint_is_not_a_literal(self) -> None:
         source = (ROOT / "hub" / "web_server.py").read_text()

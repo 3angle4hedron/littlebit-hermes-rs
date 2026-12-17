@@ -12,7 +12,7 @@ from .evaluator import evaluate_multiple_skills, evaluate_skill_live, load_eval_
 from .hotload import capture_cloud_turn, hotload_status, sync_existing_skills_and_history
 from .lsp_bridge import check_code_with_lsp, detect_lsp_servers
 from .mcp_bridge import discover_hermes_mcp_servers, introspect_mcp_to_pack, list_mcp_server_tools, validate_mcp_tool_call
-from .router import ReflexDecision, evaluate_reflex, record_mastery_example
+from .router import ReflexDecision, evaluate_reflex, local_api_base, record_mastery_example
 from .shadow import get_shadow_status, run_shadow_comparison, set_shadow_mode
 from .skill_shop import inspect_and_stage_skill, search_skill_shop, stage_topic_from_shop
 from .swarm import (
@@ -33,6 +33,7 @@ __all__ = [
     "SkillRecord",
     "ReflexDecision",
     "evaluate_reflex",
+    "local_api_base",
     "record_mastery_example",
     "install_business_pack",
     "list_business_packs",
