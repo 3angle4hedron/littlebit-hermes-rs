@@ -287,21 +287,30 @@ def _artifact_before(text: str, pos: int) -> tuple[str | None, str | None]:
     return None, None
 
 
-def _section_before(text: str, pos: int) -> str:
-    """The nearest `=== HEADER ===` line above ``pos``, or "".
+def _bench_shape(flat: str, bracket_end: int, prompt_tokens: int, generated_tokens: int,
+                 completion: str) -> bool:
+    """True when a row is a bench-timing run, decided by shape rather than by a word.
 
-    The bench harness brackets every measurement:
-        === 3. VULKAN RTX 3060 Ti BENCH (-ngl 99) ===
-        [prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]
-        qwen3 0.6B Q1_0, 10 threads
-    A row under a `BENCH` header is a timing run on filler prompt; it prints no
-    completion by design, which is a different thing from a capture that failed.
+    Every bench row in the corpus is the same four-line block:
+
+        === … any header, any wording … ===
+        [prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]
+        qwen3 0.6B Q4_K - Medium, 10 threads
+        === next section ===
+
+    A 128/64 bracket followed directly by a model description line, with no
+    completion text in between, is a timing run: the pair is complete on its own
+    line and the completion was discarded by design. Keying off the word `BENCH`
+    in the header misclassified the identical row under `=== VERIFY … ===`
+    (msg 2013) as a failed capture.
     """
-    head = text[:pos]
-    for line in reversed(head.splitlines()):
-        if _is_section_header(line):
-            return line.strip()
-    return ""
+    if completion:
+        return False
+    if prompt_tokens != 128 or generated_tokens != 64:
+        return False
+    tail = flat[bracket_end:bracket_end + 400]
+    nxt = next((line.strip() for line in tail.splitlines() if line.strip()), "")
+    return bool(BANNER.fullmatch(nxt))
 
 
 def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
@@ -325,14 +334,14 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
             degenerate, unit = is_degenerate(completion)
             tail = flat[m.end():m.end() + 400]
             b = BANNER.search(tail)
-            section = _section_before(flat, m.start())
             artifact_path, artifact_source = _artifact_before(flat, m.start())
             if echo:  # a quoted record has no artifact of its own to claim
                 artifact_path, artifact_source = None, None
             if completion:
                 normal = "DEGENERATE" if degenerate else "ok"
             else:
-                normal = "bench" if "bench" in section.lower() else "no-output"
+                normal = ("bench" if _bench_shape(flat, m.end(), int(m.group(1)), int(m.group(3)),
+                                                  completion) else "no-output")
             rows.append({
                 "kind": "throughput",
                 "session": sid[:26],

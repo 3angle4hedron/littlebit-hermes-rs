@@ -221,12 +221,12 @@ class TestExtraction(unittest.TestCase):
         self.assertEqual(len(bench.extract(db)), 2)
 
     def test_missing_output_is_not_publishable(self):
-        # Real shape: the harness printed throughput but the completion was never
-        # captured, and nothing in the text says a timing run was intended.
+        # Real failure shape: throughput printed, no completion, and no description
+        # line after the bracket to say a timing run was intended.
         payload = {
             "output": (
                 "[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]\n"
-                "qwen3 0.6B Q4_K - Medium, 10 threads\n"
+                "loading model shards…\n"
             )
         }
         db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
@@ -267,12 +267,17 @@ class TestExtraction(unittest.TestCase):
         }
         db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
         statuses = [r["status"] for r in bench.extract(db)]
-        self.assertEqual(statuses, ["bench", "ok"])
+        # The 128/64 row is followed by another section header, not a description
+        # line, so it is a failed capture rather than a bench-timing row; the
+        # 5/32 row below it still has a completion and stays ok.
+        self.assertEqual(statuses, ["no-output", "ok"])
 
     def test_banner_above_the_bracket_is_not_a_completion(self):
         # Real capture, gemeni msg 2013 line 0-1: the section banner sits on the
         # line directly above the throughput tag. Reading it back as the
         # completion turned a bench row into DEGENERATE with repeat unit "=".
+        # Under the shape rule this row is a bench-timing row — the header's
+        # wording ("VERIFY", not "BENCH") does not decide the class.
         payload = {
             "output": (
                 "=== VERIFY 32-STEP MIXED DENSE-SKELETON + LITTLEBIT-3 GGUF LOADS & RUNS ON VULKAN ===\n"
@@ -283,9 +288,10 @@ class TestExtraction(unittest.TestCase):
         db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
         rows = bench.extract(db)
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["status"], "no-output")
+        self.assertEqual(rows[0]["status"], "bench")
         self.assertEqual(rows[0]["repeat_unit"], "")
         self.assertEqual(rows[0]["decode_tok_s"], 248.42)
+        self.assertEqual(len(bench.publishable(rows)), 1)
 
     def test_extractor_report_is_not_a_capture(self):
         # An analyst session pasting this script's own output into a db. Harvesting
