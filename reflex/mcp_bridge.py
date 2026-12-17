@@ -24,6 +24,11 @@ import time
 from pathlib import Path
 from typing import Any
 
+try:
+    from littlebit_version import __version__ as LITTLEBIT_VERSION
+except ImportError:  # plugin installed outside the repository
+    LITTLEBIT_VERSION = "0.1.0"
+
 from .competence import CompetenceLedger, PACKS_DIR, install_business_pack
 from .hotload import HERMES_HOME
 
@@ -153,7 +158,7 @@ def list_mcp_server_tools(
             "params": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "littlebit-hermes", "version": "1.3.0"},
+                "clientInfo": {"name": "littlebit-hermes", "version": LITTLEBIT_VERSION},
             },
         }
         proc.stdin.write((json.dumps(init_req) + "\n").encode("utf-8"))

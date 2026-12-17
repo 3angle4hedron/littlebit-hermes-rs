@@ -71,6 +71,29 @@ SALIENT = re.compile(r"salient_out_err[=:]\s*([\d.]+).*?salient_cos[=:]\s*([\d.]
 # The model banner llama.cpp prints right after a run: "qwen3 0.6B Q4_K - Medium, 10 threads"
 BANNER = re.compile(r"^([A-Za-z][\w.\- ]{2,40}),?\s+(\d+)\s+threads\s*$", re.MULTILINE)
 
+# Only a record where the model actually spoke can be published as a number.
+PUBLISHABLE = "ok"
+
+# This script's own report, quoted back into a database. An analyst session that
+# pastes an extraction result into a db is a notebook, not a capture: harvesting
+# it makes the corpus grow every time the tool runs and closes the provenance
+# chain on itself. Every marker below is a shape llama-server never prints.
+REPORT_ECHO = re.compile(
+    r"^\s*msg\s+\d+\s+\S+\s+\d+tok\b"                     # a copied report row
+    r"|^\d+\s+throughput measurements in the"             # a copied implementation of this tool
+    r"|^\d+\s+publishable,"                               # a copied summary line
+    r"|^===.*(?:rows containing|@\s*[\d.]+)\s*==="        # a search dump over a db
+    r"|^MSG\s+\d+\s+session="                             # a message dump header
+    r'|\{"output":\s*"'                                   # another tool record quoted verbatim
+    r"|^\s*\[(?:ok|DEGENERATE|no-output)\]\s+msg\s+\d+",  # a copied annotated row
+    re.MULTILINE,
+)
+
+
+def _status(echo: bool, normal: str) -> str:
+    """Status for a row, downgraded when its whole source message is our own output."""
+    return "self-report" if echo else normal
+
 
 def _num(s: str) -> float:
     return float(s.replace(",", ""))
@@ -231,6 +254,9 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
         flat = _unwrap(r["content"] or "")
         if "tok/s" not in flat and "ppl" not in flat.lower():
             continue
+        # A message that quotes this script's own report is evidence of a run, not
+        # the run: every record it yields is downgraded so it can never be published.
+        echo = bool(REPORT_ECHO.search(flat))
 
         for m in THROUGHPUT.finditer(flat):
             completion = _completion_before(flat, m.start())
@@ -248,7 +274,8 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
                 "decode_tok_s": _num(m.group(4)),
                 "banner": (b.group(1).strip() + f", {b.group(2)} threads") if b else "",
                 "output_preview": completion[-90:],
-                "status": "DEGENERATE" if degenerate else ("ok" if completion else "no-output"),
+                "status": _status(echo, "DEGENERATE" if degenerate else
+                                  ("ok" if completion else "no-output")),
                 "repeat_unit": unit,
                 "line": flat[m.start():m.end()],
             })
@@ -266,7 +293,7 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
                 "end_ppl": _num(m.group(2)),
                 "elapsed_s": float(el.group(1)) if el else None,
                 "vram_mib": float(vr.group(1)) if vr else None,
-                "status": "ok",
+                "status": _status(echo, "ok"),
                 "line": line,
             })
 
@@ -280,7 +307,7 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
                 "end_ppl": _num(m.group(2)),
                 "elapsed_s": float(m.group(4)),
                 "vram_mib": float(m.group(3)),
-                "status": "ok",
+                "status": _status(echo, "ok"),
                 "line": " ".join(m.group(0).split()),
             })
 
@@ -292,10 +319,21 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
                 "timestamp": r["timestamp"],
                 "salient_out_err": float(m.group(1)),
                 "salient_cos": float(m.group(2)),
-                "status": "ok",
+                "status": _status(echo, "ok"),
                 "line": flat[m.start():m.end()],
             })
     return rows
+
+
+def publishable(rows: list[dict]) -> list[dict]:
+    """The rows that may be printed as a benchmark number.
+
+    Everything else is rejected for a reason worth naming: `DEGENERATE` produced a
+    loop instead of prose, `no-output` recorded throughput but the completion was
+    never captured (so rule 4 cannot be satisfied), and `self-report` is our own
+    report quoted back at us rather than a run of the model.
+    """
+    return [r for r in rows if r["status"] == PUBLISHABLE]
 
 
 def to_markdown(rows: list[dict]) -> str:
@@ -333,7 +371,7 @@ def main() -> int:
         return 2
 
     if args.only_ok:
-        rows = [r for r in rows if r["status"] != "DEGENERATE"]
+        rows = publishable(rows)
 
     if not rows:
         print(f"no measurements found in {db}", file=sys.stderr)
@@ -364,9 +402,13 @@ def main() -> int:
                 print(f"[{'ok':>10}] msg {r['msg_id']:<6} {r['session']} "
                       f"salient_out_err {r['salient_out_err']} · cos {r['salient_cos']}")
 
-    good = [r for r in rows if r["status"] != "DEGENERATE"]
+    good = publishable(rows)
     bad = [r for r in rows if r["status"] == "DEGENERATE"]
-    print(f"\n{len(good)} publishable, {len(bad)} rejected as degenerate repetition.", file=sys.stderr)
+    no_out = [r for r in rows if r["status"] == "no-output"]
+    echoed = [r for r in rows if r["status"] == "self-report"]
+    print(f"\n{len(good)} publishable, {len(bad)} rejected as degenerate repetition, "
+          f"{len(no_out)} rejected for missing output, {len(echoed)} rejected as self-report.",
+          file=sys.stderr)
     return 0
 
 

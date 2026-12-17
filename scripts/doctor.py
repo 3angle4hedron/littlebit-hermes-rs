@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(os.environ.get("LITTLEBIT_ROOT") or Path(__file__).resolve().parent.parent)
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 MIN_PY = (3, 10)
 HUB_PORT = int(os.environ.get("LITTLEBIT_HUB_PORT", "11437"))
 API_PORT = int(os.environ.get("LITTLEBIT_API_PORT", "11435"))
@@ -93,6 +95,12 @@ def main() -> int:
         blockers.append("layout")
     else:
         line(OK, "source tree", f"{len(required)} required paths present")
+
+    try:
+        from littlebit_version import __version__ as lb_version
+        line(OK, "version", f"{lb_version} (littlebit_version.py; git tags must match)")
+    except Exception:
+        pass
 
     heading("Control plane")
     third_party = []

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "littlebit-hermes"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Abstain-first local LLM runtime, skill-distillation factory and Hermes Agent plugin"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -40,7 +40,10 @@ train = [
 Source = "https://github.com/hunterlaidlawwork/littlebit-hermes"
 
 [tool.setuptools]
-py-modules = []
+py-modules = ["littlebit_version"]
+
+[tool.setuptools.dynamic]
+version = { attr = "littlebit_version.__version__" }
 
 [tool.setuptools.packages.find]
 include = ["hub*", "reflex*", "littlebit3*", "packs*", "mimic*"]

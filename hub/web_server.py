@@ -1487,8 +1487,14 @@ def run_web_hub(host: str = "127.0.0.1", port: int = 11437) -> None:
 
 if __name__ == "__main__":
     import argparse
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=11437)
+    import os
+
+    ap = argparse.ArgumentParser(description="LittleBit x Hermes Mission Control console.")
+    # The environment is honoured because start.sh, scripts/doctor.py and this
+    # entrypoint all describe the same port. Defaulting to a literal here while
+    # the rest of the stack reads LITTLEBIT_HUB_PORT makes a preflight check one
+    # number and bind another.
+    ap.add_argument("--host", default=os.environ.get("LITTLEBIT_HOST", "127.0.0.1"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("LITTLEBIT_HUB_PORT", "11437")))
     args = ap.parse_args()
     run_web_hub(args.host, args.port)

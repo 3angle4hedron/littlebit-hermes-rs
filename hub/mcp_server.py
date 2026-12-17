@@ -16,6 +16,11 @@ for _p in (str(PROJECT_ROOT), str(PROJECT_ROOT / "hub"), str(PROJECT_ROOT / "lit
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+try:
+    from littlebit_version import __version__ as LITTLEBIT_VERSION
+except ImportError:  # installed plugin without the repo root on path
+    LITTLEBIT_VERSION = "0.1.0"
+
 MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "littlebit_architect_plan",
@@ -138,7 +143,7 @@ def serve_stdio() -> None:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "a-littlebit-of-hermes", "version": "1.3.0"},
+                    "serverInfo": {"name": "a-littlebit-of-hermes", "version": LITTLEBIT_VERSION},
                 },
             })
         elif method == "notifications/initialized":

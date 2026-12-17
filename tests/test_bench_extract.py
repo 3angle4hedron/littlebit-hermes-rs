@@ -218,6 +218,48 @@ class TestExtraction(unittest.TestCase):
         self.assertEqual(len(bench.extract(db, "local-aaa")), 1)
         self.assertEqual(len(bench.extract(db)), 2)
 
+    def test_missing_output_is_not_publishable(self):
+        # Real shape: the harness printed throughput but the completion was never
+        # captured, so rule 4 ("read the completion") cannot be satisfied.
+        payload = {
+            "output": (
+                "=== 3. VULKAN BENCH ===\n"
+                "[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]\n"
+                "qwen3 0.6B Q4_K - Medium, 10 threads\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = bench.extract(db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["status"], "no-output")
+        self.assertEqual(bench.publishable(rows), [])
+
+    def test_extractor_report_is_not_a_capture(self):
+        # An analyst session pasting this script's own output into a db. Harvesting
+        # it would close the provenance chain on itself.
+        payload = {
+            "output": (
+                "16 throughput measurements in the gemeni profile\n"
+                "[ no-output] msg 1633  local-8f054449499fd3d17b9d  14,489.95 prefill | 199.91 decode\n"
+                "[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]\n"
+                "19 publishable, 6 rejected as degenerate repetition.\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "execute_code", 0.0, json.dumps(payload))])
+        rows = bench.extract(db)
+        self.assertTrue(rows)
+        self.assertEqual({r["status"] for r in rows}, {"self-report"})
+        self.assertEqual(bench.publishable(rows), [])
+
+    def test_publishable_keeps_only_spoken_output(self):
+        rows = [
+            {"status": "ok", "msg_id": 1},
+            {"status": "no-output", "msg_id": 2},
+            {"status": "DEGENERATE", "msg_id": 3},
+            {"status": "self-report", "msg_id": 4},
+        ]
+        self.assertEqual([r["msg_id"] for r in bench.publishable(rows)], [1])
+
 
 if __name__ == "__main__":
     unittest.main()
