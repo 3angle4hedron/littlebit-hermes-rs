@@ -67,7 +67,15 @@ jobs:
         run: |
           bash -n start.sh
           bash -n scripts/get-model.sh
+          # A naked clone has neither runtime nor weights, and --check is
+          # documented to exit non-zero while a piece is missing. Assert that
+          # rather than treating the non-zero exit as a CI failure.
+          set +e
           ./start.sh --check
+          rc=$?
+          set -e
+          echo "start.sh --check exit=$rc"
+          [ "$rc" -eq 1 ]
 
       - name: Boot the console and hit it
         run: |
