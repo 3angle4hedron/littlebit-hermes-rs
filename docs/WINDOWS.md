@@ -1,5 +1,9 @@
 # Windows
 
+**Download:** [`littlebit-hermes-windows-x86_64.zip`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes-windows-x86_64.zip)
+from the v0.1.3 release — 19 MB, sha256 `09b6c7517225d28a2e0213384432f617da57ba02baeaacf5ed39ca1b281904df`.
+Exercised under Wine only; no real Windows machine has run it.
+
 `packaging/windows/` builds a single zip: the official llama.cpp b12257
 Windows CPU server, pruned to the files the server loads, plus a batch launcher
 that downloads the default model, verifies its SHA-256, starts the server and

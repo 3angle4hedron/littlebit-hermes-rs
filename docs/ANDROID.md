@@ -1,5 +1,10 @@
 # Android app
 
+**Download:** [`littlebit-hermes.apk`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes.apk)
+from the v0.1.3 release — 5.1 MB, arm64, sha256 `5205659a7b4f52844d9d8429584dce0c49e4584f24a792dbf36e4d18fe272443`.
+Built from the emulator-tested tree; read "not yet run on a physical phone" below
+before relying on it.
+
 `android-app/` is a one-screen Android client for the local runtime. It is a
 single `Activity` in Java with no AndroidX, built by a shell script — no Gradle
 project, no dependency downloads.
