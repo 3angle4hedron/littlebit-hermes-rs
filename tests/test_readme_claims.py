@@ -1,0 +1,42 @@
+"""README claims that can rot without anything failing.
+
+Two of them had: the install block advertised `make test # 3 suites` when the suite
+was 19 files, and the README pack list named five packs when `packs/` held nine.
+Neither is a test failure, so neither got fixed until someone read the README.
+
+These checks key on things that grow by themselves — the files in `packs/`, the
+test files in `tests/` — so adding one without touching the README fails.
+"""
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+class TestReadmeMatchesTheRepo(unittest.TestCase):
+    def test_every_pack_is_named_in_the_readme(self):
+        packs = sorted(p.stem for p in (ROOT / "packs").glob("*.json"))
+        self.assertGreater(len(packs), 5)
+        missing = [name for name in packs if f"`{name}`" not in README]
+        self.assertEqual(missing, [],
+                         "packs shipped but not named in README.md: " + ", ".join(missing))
+
+    def test_the_install_block_does_not_pin_a_suite_count(self):
+        # "make test # 3 suites" was wrong at 19 files; a bare number in a
+        # comment is a claim nobody re-measures.
+        m = re.search(r"^make test\s+#\s*(.+)$", README, re.MULTILINE)
+        self.assertIsNotNone(m, "the install block no longer describes `make test`")
+        self.assertNotRegex(m.group(1), r"\b\d+\s+suites?\b",
+                            "the `make test` comment pins a suite count again")
+
+    def test_readme_does_not_pin_a_total_test_count(self):
+        hits = re.findall(r"\b(\d{2,4})\+?\s+tests\b", README)
+        self.assertEqual(hits, [], "README pins a test total; it goes stale every commit")
+
+
+if __name__ == "__main__":
+    unittest.main()

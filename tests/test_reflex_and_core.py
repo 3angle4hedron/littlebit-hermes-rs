@@ -9,7 +9,7 @@ Verifies:
      - Blocks destructive shell commands in read-only skills (blocked_destructive_action)
      - Rejects degenerate low-bit loops like `------` or `return return return` (degenerate_output)
      - Executes cleanly when skill is mastered, tool is allowlisted, and confidence clears floor
-  2. Business Skill Packs loading & installation (all 5 packs including website-builder)
+  2. Skill Packs loading & installation (every `packs/*.json`, whatever the count)
   3. End-to-end Parameterized Workflow Crystallizer (multi-client generalization + SKILL.md export)
   4. Passive cloud-teacher capture & secret scrubbing (redacts API keys, skips local student turns)
 """

@@ -211,7 +211,7 @@ Mission Control is stdlib-only. There is nothing to `pip install` to run it.
 ```bash
 git clone https://github.com/hunterlaidlawwork/littlebit-hermes.git littlebit && cd littlebit
 make setup      # creates .venv, checks Python >= 3.10, prints a preflight report
-make test       # 3 suites; no GPU, no network, no model weights needed
+make test       # the full suite; no GPU, no network, no model weights needed
 make start      # Mission Control on :11437
 ```
 
@@ -327,12 +327,14 @@ external weights tree; `LITTLEBIT_MODEL_DIR` names the `make model` download dir
 
 ---
 
-## Included Business Skill Packs (`packs/`)
+## Included Skill Packs (`packs/`, nine files)
 * **`website-builder`** — Parameterized multi-client responsive website scaffolding & targeted `<plan>` edits (abstains on payment/auth/compliance backends).
 * **`support-triage`** — Ticket classification, SLA severity JSON, and mandatory escalation on legal/chargeback disputes.
 * **`devops-ops`** — Strictly read-only log & service diagnostics (blocks destructive commands).
 * **`sales-crm`** — Private on-prem call-notes-to-CRM BANT JSON extraction.
 * **`hermes-coder`** — Schema-locked codebase search, file reads, and REA verification reflexes.
+* **`mimic-s25-phone`** — "Hey Mimic" voice control for a Galaxy S25 Ultra and the PC beside it: apps, timers, Maps, media, camera.
+* **Security Swarm** — `sec-code-audit` (vulnerability review over snippets with an LSP gate), `sec-log-watch` (auth/SIEM log anomalies as alert JSON), `sec-recon` (nmap/ss output into asset inventory JSON).
 
 ---
 
