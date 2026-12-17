@@ -230,8 +230,9 @@ the gate (all three refuse, with the reason and the escalation — no model need
 when a trained arm is on disk, grades it against the support-triage pack's own three
 cases with `scripts/eval_skills.py` on a throwaway port. `make demo --no-execute` is
 the refusal half alone; `make demo --fetch` downloads the 378 MiB support-triage arm
-from the v0.1.3 release (sha256 checked) when none is on disk, so the executing half
-runs on a machine that has never trained anything.
+and, if it is missing, the 15 MB prebuilt `llama-server` from the v0.1.3 release (both
+sha256 checked), so the executing half runs from a fresh clone that has never trained
+anything and has never run `make runtime`.
 
 Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Windows
 x86_64 has two zips (`packaging/windows/`): a chat-only one (llama-server + chat

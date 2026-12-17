@@ -44,6 +44,63 @@ class TestDemo(unittest.TestCase):
             self.assertEqual(mod.find_demo_model(str(f)), f)
         self.assertIsNone(mod.find_demo_model(str(Path(td) / "missing.gguf")))
 
+class TestDemoRuntimeFetch(unittest.TestCase):
+    """`--fetch` also brings the prebuilt llama-server: a clean clone has no dist/."""
+
+    def _tar(self, td: Path) -> tuple[Path, str]:
+        import hashlib, io, tarfile
+
+        body = b"#!/bin/sh\necho fake llama-server\n"
+        sums = hashlib.sha256(body).hexdigest() + "  llama-server\n"
+        tar_path = td / "llama-server-linux-x86_64.tar.gz"
+        with tarfile.open(tar_path, "w:gz") as tf:
+            for name, data in (("llama-server", body), ("SHA256SUMS", sums.encode())):
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                info.mode = 0o755
+                tf.addfile(info, io.BytesIO(data))
+        sha = hashlib.sha256(tar_path.read_bytes()).hexdigest()
+        return tar_path, sha
+
+    def test_fetch_runtime_unpacks_and_verifies(self) -> None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("demo_mod", DEMO)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            tar_path, sha = self._tar(td)
+            out = td / "dist"
+            got = mod.fetch_runtime(out, url=tar_path.as_uri(), sha=sha)
+            self.assertEqual(got, out / "llama-server")
+            self.assertIn(b"fake llama-server", got.read_bytes())
+            self.assertTrue((out / "SHA256SUMS").is_file())
+            self.assertFalse((out / (mod.RUNTIME_NAME + ".part")).exists())
+
+    def test_fetch_runtime_rejects_a_bad_digest(self) -> None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("demo_mod", DEMO)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            tar_path, _ = self._tar(td)
+            with self.assertRaises(SystemExit):
+                mod.fetch_runtime(td / "dist", url=tar_path.as_uri(), sha="0" * 64)
+            self.assertFalse((td / "dist" / "llama-server").exists())
+            self.assertFalse((td / "dist" / "llama-server-linux-x86_64.tar.gz.part").exists())
+
+    def test_pinned_runtime_digest_is_64_hex(self) -> None:
+        import importlib.util, re
+
+        spec = importlib.util.spec_from_file_location("demo_mod", DEMO)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertRegex(mod.RUNTIME_SHA, r"^[0-9a-f]{64}$")
+        self.assertEqual(mod.RUNTIME_SHA, mod.RUNTIME_SHA.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

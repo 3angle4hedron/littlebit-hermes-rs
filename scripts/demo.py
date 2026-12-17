@@ -28,6 +28,7 @@ import os
 import socket
 import subprocess
 import sys
+import tarfile
 import urllib.request
 from pathlib import Path
 
@@ -81,6 +82,75 @@ def fetch_arm(dest: Path = ARM_DEST, url: str = ARM_URL, sha: str = ARM_SHA) -> 
     os.replace(part, dest)
     print(f"  sha256 verified: {sha}  ({got} bytes)", flush=True)
     return dest
+
+
+# The Linux x86_64 llama-server prebuilt (with the LittleBit patch), same asset
+# scripts/install.sh uses. Fetched by `make demo --fetch` when it is missing, so a
+# clean clone can go from `git clone` to a passing executing half in one command.
+RUNTIME_NAME = "llama-server-linux-x86_64.tar.gz"
+RUNTIME_URL = ("https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/"
+               "v0.1.3/" + RUNTIME_NAME)
+RUNTIME_SHA = "596acc7713ac7ac26dc495a27c1e011094d5f2709a0a97b96b64f7f3a8ee9f34"
+RUNTIME_DIR = ROOT / "dist" / "linux-x86_64"
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch_runtime(dest_dir: Path = RUNTIME_DIR, url: str = RUNTIME_URL,
+                  sha: str = RUNTIME_SHA) -> Path:
+    """Download the prebuilt llama-server, verify the tarball, unpack only the two files.
+
+    `dist/` is gitignored, so a fresh clone has no binary and the executing half
+    cannot start a server. Only `llama-server` and `SHA256SUMS` are taken out of the
+    archive, and the binary is re-hashed against the checksum file before it is used.
+    """
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    binpath = dest_dir / "llama-server"
+    if binpath.is_file():
+        return binpath
+    tmp = dest_dir / (RUNTIME_NAME + ".part")
+    print(f"  downloading {url}", flush=True)
+    h = hashlib.sha256()
+    with urllib.request.urlopen(url) as r, open(tmp, "wb") as out:
+        for chunk in iter(lambda: r.read(1 << 20), b""):
+            out.write(chunk)
+            h.update(chunk)
+    if h.hexdigest() != sha:
+        tmp.unlink(missing_ok=True)
+        raise SystemExit(f"  sha256 mismatch for runtime: got {h.hexdigest()}, expected {sha}")
+    sums_text = ""
+    try:
+        with tarfile.open(tmp) as tf:
+            for member in tf.getmembers():
+                name = os.path.basename(member.name)
+                if not member.isfile() or name not in ("llama-server", "SHA256SUMS"):
+                    continue
+                data = tf.extractfile(member).read()
+                if name == "llama-server":
+                    binpath.write_bytes(data)
+                else:
+                    sums_text = data.decode("utf-8", "replace")
+    finally:
+        tmp.unlink(missing_ok=True)
+    expected = ""
+    for line in sums_text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1] == "llama-server":
+            expected = parts[0]
+    if not binpath.is_file() or (expected and _sha256_file(binpath) != expected):
+        binpath.unlink(missing_ok=True)
+        raise SystemExit("  unpacked llama-server does not match SHA256SUMS in the tarball")
+    binpath.chmod(0o755)
+    if sums_text:
+        (dest_dir / "SHA256SUMS").write_text(sums_text, encoding="utf-8")
+    print(f"  runtime verified: {sha}  -> {binpath}", flush=True)
+    return binpath
 
 
 def _free_port() -> int:
@@ -137,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-execute", action="store_true", help="refusal half only (no model needed)")
     ap.add_argument("--port", type=int, default=None, help="port for the throwaway llama-server")
     ap.add_argument("--fetch", action="store_true",
-                    help="download the 378 MiB demo arm from the v0.1.3 release if no arm is on disk")
+                    help="download the 378 MiB demo arm and, if missing, the 15 MB llama-server from the v0.1.3 release")
     args = ap.parse_args(argv)
 
     rc = run_abstain()
@@ -158,6 +228,16 @@ def main(argv: list[str] | None = None) -> int:
         print("  Or let it fetch the 378 MiB support-triage arm:  make demo --fetch")
         print("  The three abstain prompts above needed no model because the gate is not a model call.")
         return 0
+
+    if not (RUNTIME_DIR / "llama-server").is_file():
+        if args.fetch:
+            print("== no llama-server binary on disk — fetching the Linux x86_64 prebuilt", flush=True)
+            fetch_runtime()
+        else:
+            print("== 2/2 what it executes — skipped: llama-server is not built or downloaded")
+            print("  One command sets up runtime + base model:  bash scripts/install.sh")
+            print("  Or let the demo fetch the 15 MB prebuilt:   make demo --fetch")
+            return 0
 
     ev = run_execute(model, args.port or _free_port())
     if ev != 0:
