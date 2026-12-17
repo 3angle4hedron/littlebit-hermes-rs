@@ -106,8 +106,15 @@ log, not a best-of-N. `scripts/bench/README.md` lists the session and message id
 for each figure, and `scripts/bench/extract_benchmarks.py` re-derives the whole
 table from that log.
 
-Two honest notes on this table:
+Three honest notes on this table:
 
+- `0.55 bpw` in the first table is the training **target**, not a measured rate. The
+  2048×2048 bench record for this comparison (gemeni msg 1645) prints
+  `"target_eff_bit": 0.55, "actual_eff_bit": 0.5489`, and the checkpoint configs on
+  disk (`models/*/littlebit_ckpt/littlebit_config.json`) record `"actual_avg_bpw"`
+  of `0.5379` (LittleBit-3 Hermes) to `0.5445` (the two skeletons). The labels keep
+  `0.55 bpw` because that is the setting the rows were trained at; the achieved
+  bit rate is the second number.
 - The `Scale-First + Sink-Free MSE` row previously read `66,312 → 2,046.5 (32.4× lower)`.
   Those are two different runs stitched together: `66,312` was the end PPL of a
   16-step run and `2,046.5` the end PPL of the 42.2 s run whose actual start was
