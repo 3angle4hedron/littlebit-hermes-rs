@@ -37,6 +37,12 @@ jobs:
       - name: Test suite
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
 
+      - name: The fold count is not a number someone can move a line to change
+        # Two definitions of "above the fold" must agree, and the total must stay
+        # under budget. Moving the `---` past a paragraph used to shrink the
+        # reported count without shrinking the page; this step makes that fail.
+        run: python3 scripts/fold_wordcount.py --max 370
+
       - name: Business skill packs are valid JSON
         run: |
           python3 - <<'PY'
