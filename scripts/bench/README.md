@@ -5,11 +5,26 @@ This directory exists so a stranger can check that claim instead of trusting it.
 
 ```
 python3 scripts/bench/extract_benchmarks.py --help
-python3 scripts/bench/extract_benchmarks.py --db ~/.hermes/profiles/eni/state.db
+python3 scripts/bench/extract_benchmarks.py --db <profile>/state.db
 python3 scripts/bench/extract_benchmarks.py --db <state.db> --md      # markdown table
 python3 scripts/bench/extract_benchmarks.py --db <state.db> --json measurements.json
 python3 scripts/bench/extract_benchmarks.py --db <state.db> --check-ledger
 ```
+
+**Which database.** `--db` wins, then `$HERMES_STATE_DB`, then the single
+`~/.hermes/profiles/*/state.db` if the machine has exactly one. With several
+profiles it refuses and lists them:
+
+```
+SKIPPED — no database selected (5 profiles under ~/.hermes/profiles (eni, gemeni, …) —
+there is no safe default; pass --db <profile>/state.db or set HERMES_STATE_DB),
+so these 9 ids were NOT re-checked.
+```
+
+That refusal is the point. The captures live in one profile out of many, and a
+harness that picked one silently would check the ledger against the wrong
+database and report "every cited id is present" — a green result for a file it
+never actually consulted.
 
 `--check-ledger` reads every message id cited in this file — the table column and
 the `msg 1919` style prose — and fails if the database no longer contains one. It
