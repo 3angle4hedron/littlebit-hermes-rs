@@ -14,7 +14,7 @@ Samples whose output is a loop are marked DEGENERATE and must not be published.
 
 Usage
     python3 scripts/bench/extract_benchmarks.py
-    python3 scripts/bench/extract_benchmarks.py --db ~/.hermes/profiles/eni/state.db
+    python3 scripts/bench/extract_benchmarks.py --db ~/.hermes/profiles/<profile>/state.db
     python3 scripts/bench/extract_benchmarks.py --json out.json --md
     python3 scripts/bench/extract_benchmarks.py --only-ok
 
@@ -33,8 +33,51 @@ import sqlite3
 import sys
 from pathlib import Path
 
-DEFAULT_DB = Path(os.environ.get("HERMES_STATE_DB")
-                  or (Path.home() / ".hermes" / "profiles" / "eni" / "state.db"))
+def _profiles_dir() -> Path:
+    """Directory holding per-profile state.db files.
+
+    $HERMES_HOME can name either the Hermes root or a single profile directory —
+    this shell's points at profiles/eni — so take the candidate that actually
+    contains `profiles/` instead of joining blindly and looking in `eni/profiles`.
+    """
+    bases = [Path(os.environ["HERMES_HOME"])] if os.environ.get("HERMES_HOME") else []
+    for base in bases:
+        cand = base / "profiles"
+        if cand.is_dir():
+            return cand
+        # HERMES_HOME may name one profile directory itself; its parent is then
+        # the profiles collection. Falling through to ~/.hermes in that case
+        # would silently read a different tree than the one the shell points at.
+        if base.name == "profiles" and base.is_dir():
+            return base
+        if base.parent.name == "profiles" and base.parent.is_dir():
+            return base.parent
+    return Path.home() / ".hermes" / "profiles"
+
+
+def resolve_db(explicit: str | None = None) -> tuple[Path | None, str]:
+    """Pick a state.db, and say how it was picked.
+
+    Order: --db, then $HERMES_STATE_DB, then the single profile if the machine
+    has exactly one. With several profiles there is no safe default — this box
+    has six and the benchmark captures live in one of them — so it refuses and
+    lists what it found rather than silently opening the wrong database. Never
+    names a profile that belongs to somebody else's machine.
+    """
+    if explicit:
+        return Path(explicit).expanduser(), "--db"
+    env = os.environ.get("HERMES_STATE_DB")
+    if env:
+        return Path(env).expanduser(), "HERMES_STATE_DB"
+    found = sorted(p / "state.db" for p in _profiles_dir().glob("*") if (p / "state.db").is_file())
+    if len(found) == 1:
+        return found[0], f"the only profile under {_profiles_dir()}"
+    if not found:
+        return None, (f"no state.db under {_profiles_dir()} — pass --db <profile>/state.db "
+                      f"or set HERMES_STATE_DB")
+    names = ", ".join(p.parent.name for p in found)
+    return None, (f"{len(found)} profiles under {_profiles_dir()} ({names}) — there is no safe "
+                  f"default; pass --db <profile>/state.db or set HERMES_STATE_DB")
 
 # [prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]
 THROUGHPUT = re.compile(
@@ -565,7 +608,7 @@ def ledger_message_ids(text: str) -> list[int]:
     return ids
 
 
-def check_ledger(db: Path, ledger: Path = LEDGER_PATH) -> int:
+def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> int:
     """Fail if the ledger cites a message id the database no longer has.
 
     A public reader has the ledger and not the database, so an absent database
@@ -583,8 +626,10 @@ def check_ledger(db: Path, ledger: Path = LEDGER_PATH) -> int:
     print(f"{ledger.name}: {len(ids)} cited message ids — "
           + ", ".join(map(str, ids)))
 
-    if not db.is_file():
-        print(f"SKIPPED — {db} is not present, so these {len(ids)} ids were NOT re-checked.\n"
+    if db is None or not db.is_file():
+        detail = f" ({why})" if why else ""
+        where = str(db) if db is not None else "no database selected"
+        print(f"SKIPPED — {where}{detail}, so these {len(ids)} ids were NOT re-checked.\n"
               f"           Run this again next to the Hermes profile that captured the runs:\n"
               f"           python3 scripts/bench/extract_benchmarks.py --check-ledger --db <profile>/state.db",
               file=sys.stderr)
@@ -614,7 +659,8 @@ def check_ledger(db: Path, ledger: Path = LEDGER_PATH) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Extract benchmark measurements from a Hermes state.db")
-    ap.add_argument("--db", default=str(DEFAULT_DB), help=f"state.db path (default {DEFAULT_DB})")
+    ap.add_argument("--db", default=None,
+                    help="state.db path (default: $HERMES_STATE_DB, then the single profile under ~/.hermes)")
     ap.add_argument("--check-ledger", action="store_true",
                     help="verify every message id cited in scripts/bench/README.md still exists")
     ap.add_argument("--ledger", default=str(LEDGER_PATH), help=f"ledger path (default {LEDGER_PATH})")
@@ -624,9 +670,18 @@ def main() -> int:
     ap.add_argument("--only-ok", action="store_true", help="hide DEGENERATE samples")
     args = ap.parse_args()
 
-    db = Path(args.db).expanduser()
+    db, why = resolve_db(args.db)
+    if db is None and args.db is None:
+        # No explicit --db and no safe default: say how it was chosen, and let the
+        # caller decide. --check-ledger still skips loudly; extraction has nothing
+        # to read and reports that.
+        if args.check_ledger:
+            return check_ledger(None, Path(args.ledger).expanduser(), why)
+        print(f"no database selected: {why}", file=sys.stderr)
+        return 2
+    db = Path(str(db)).expanduser()
     if args.check_ledger:
-        return check_ledger(db, Path(args.ledger).expanduser())
+        return check_ledger(db, Path(args.ledger).expanduser(), why)
     if not db.is_file():
         print(f"no such database: {db}", file=sys.stderr)
         return 2

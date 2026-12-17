@@ -42,10 +42,17 @@ benchmark session. Message ids are `messages.id` in that database.
 Two figures are **not** in the table because they could not be tied to a single
 run, and are recorded here so the omission is deliberate:
 
-| Withdrawn | Why |
+| Withdrawn (message ids still verified) | Why |
 |---|---|
 | `66,312 → 2,046.5 (32.4×)` | `66,312` is the end PPL of a 16-step run (msg 1919: `98862422.41 → 66312.09`); `2,046.5` is the end PPL of a different run (msg 2011) whose start was `485,165,195`. The ratio crossed two experiments. |
 | `279.6 tok/s` (140-step skeleton) | It is the decode rate of a repetition loop — `Google Google Google …` — on the **32-step** model (msg 2013). Fast because the model emitted one token forever. |
+
+The message ids in the table above are checked by `--check-ledger` exactly like the
+published ones. A withdrawn figure is still evidence that the run existed, and a
+citation that stops being checked rots the same way any other number does — so a
+row is only removed from this table when the run behind it is repudiated, never
+because the number stopped being quoted.
+
 
 The 140-step redteam run quoted in the README notes — 12 samples, 0 clean,
 decode 265.48–289.67 tok/s — is captured at
