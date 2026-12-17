@@ -112,6 +112,23 @@ def is_degenerate(completion: str, min_repeat: int = 3, max_period: int = 80) ->
             i -= period
         if reps >= min_repeat:
             return True, unit[:40]
+    # Longer loops: a repeated clause or sentence can exceed the 240-char period
+    # window above (the 140-step skeleton checkpoint emits a 102-character
+    # sentence twice in a row and slips past a period scan capped at 80), so
+    # compare the last sentences as whole units too. Two identical sentences of
+    # 20+ characters in a row do not occur in natural prose.
+    sentences = [x.strip() for x in re.split(r"(?<=[.!?])\s+", completion.strip()) if x.strip()]
+    if len(sentences) >= 2:
+        last = "".join(sentences[-1].split())
+        run = 0
+        for sentence in reversed(sentences):
+            if "".join(sentence.split()) == last:
+                run += 1
+            else:
+                break
+        if run >= 2 and len(last) >= 20:
+            return True, last[:40]
+
     # whitespace-separated tokens repeating ("Google Google Google")
     words = completion.split()[-60:]
     if len(words) >= min_repeat:

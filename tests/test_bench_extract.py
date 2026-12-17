@@ -54,6 +54,26 @@ class TestDegeneracyFilter(unittest.TestCase):
         ),
     }
 
+    def test_catches_sentence_loop_longer_than_the_period_window(self):
+        # Real capture, RTX 3060 Ti, qwen3-0.6b-lb35-skeleton-140-q4_k.gguf,
+        # 64 predicted tokens at temperature 0: the same 102-character sentence
+        # twice in a row. It passes a period scan capped at 80 characters.
+        text = (
+            "The local runtime turns a workflow that was needed, and then a small quantes model into a small "
+            "quantes model. The local runtime is a small quantes model, and then a small quantes model is "
+            "needed. The local runtime is a small quantes model, and then a small quantes model is needed."
+        )
+        degenerate, unit = bench.is_degenerate(text)
+        self.assertTrue(degenerate)
+        self.assertTrue(unit)
+
+    def test_repeated_short_sentences_are_not_over_rejected(self):
+        text = (
+            "Serve the skill locally. The runtime refuses a skill it was never trained on. "
+            "That refusal is the product. Nothing here calls the cloud."
+        )
+        self.assertFalse(bench.is_degenerate(text)[0])
+
     def test_catches_observed_repetition_loops(self):
         for name, text in self.LOOPS.items():
             with self.subTest(name):
