@@ -1,19 +1,77 @@
-# Security & Safety Policy
+# Security and safety
 
-## 1. Abstain-First Competence Invariant
-Local models in `A LittleBit Of Hermes` are **prohibited from executing unlearned tasks**. Every reflex evaluation enforces:
-- Skill match + `mastered` verification status (`examples_trained >= min_examples_required` and `eval_pass_rate >= 0.80`)
-- Explicit per-skill `allowed_tools` allowlist
-- Destructive pattern blocking (`rm -rf`, `mkfs`, `dd if=`, `DROP TABLE`, `shutdown/reboot`) on read-only skills
-- Calibrated logprob confidence floor and anti-degeneration checks
+What this project enforces, what it does not, and how to report a problem.
+Nothing here has been through a third-party audit.
 
-## 2. Secret & Privacy Hygiene
-- All historical ingestion (`state.db`), passive cloud captures (`post_llm_call`), and feedback queues scrub API keys (`sk-`, `ghp_`, `hf_`, `AIza`, `Bearer`, `password/token/secret=`) before writing to disk.
-- Internal model reasoning/thinking columns are never exported into training sets.
-- `.gitignore` excludes all local datasets, logs, caches, and model weights so private operational data is never committed.
+## The safety property
 
-## 3. Artifact Integrity (REA)
-Downloaded GGUFs and compiled Linux/Android binaries are verified via Reverse Engineer Anything (`rea-agents`) producing SHA-256 Evidence IDs.
+A local model is not allowed to act on a task it was not trained for. That is
+enforced in `reflex/router.py`, outside the model, and it is the one guarantee
+this project will defend:
 
-## Reporting Vulnerabilities
-Please report security issues privately to the repository maintainers before public disclosure.
+- **Gate 1** — the prompt must match a registered skill whose ledger state is
+  `mastered` (trained and eval-verified; not a flag someone sets by hand).
+- **Gate 2** — an emitted `<tool_call>` must be valid JSON naming a tool in that
+  skill's `allowed_tools`, and must not match a destructive pattern when the skill
+  is read-only.
+- **Gate 3** — the output must clear the skill's confidence floor and not be a
+  repetition loop.
+
+A failed gate returns `abstain` with a named reason and an escalation step. See
+`docs/ARCHITECTURE.md` for the full list of reasons.
+
+This is a capability boundary, not a correctness guarantee. A mastered skill can
+still be wrong, and a general question in Local Chat is answered by the model with
+no gate at all — it may be answered confidently and wrongly. That limit is stated
+in the README and should be assumed before deployment.
+
+## Secret handling
+
+Everything written to a dataset goes through `scrub_text` in `reflex/hotload.py`
+first. The patterns it redacts, as implemented:
+
+| Pattern | Replaced with |
+|---|---|
+| `sk-…` | `[REDACTED_KEY]` |
+| `ghp_…` | `[REDACTED_GH_TOKEN]` |
+| `hf_…` | `[REDACTED_HF_TOKEN]` |
+| `AIza…` | `[REDACTED_GOOGLE_KEY]` |
+
+Session ingestion reads visible `user`/`assistant` turns only — internal
+`reasoning` columns are never exported into training sets. `.gitignore` excludes
+datasets, logs, caches and weights so operational data is not committed.
+
+The scrubber is a denylist of common credential shapes. It is not a guarantee that
+no secret can reach a dataset: a credential in an unfamiliar format passes
+through. Treat a training set as sensitive, not as sanitised.
+
+## What is not defended
+
+- **The console has no authentication.** It binds `127.0.0.1` by default and
+  serves its JSON API to anyone who can reach the port. Do not expose it on
+  `0.0.0.0`. `LITTLEBIT_HOST` changes the bind address; nothing else guards it.
+- **Untrusted model output.** The local model's text is attacker-influenced if its
+  inputs are. The gates constrain which tools a skill may name, not what a
+  malicious prompt inside a document can persuade a mastered skill to do.
+- **Prompts from the wider web.** Anything fetched and fed to the crystallizer can
+  become training data. Review a skill's `allowed_tools` before mastering it.
+- **The Hermes Agent around it.** The plugin exposes tools with whatever
+  permissions the agent runs with. The gates limit the *local model*, not the
+  agent calling it.
+- **Weights.** No model weights are distributed here. `make model` downloads a
+  public GGUF and checks its SHA-256 against the published value; the content of
+  that file is the publisher's responsibility.
+
+## Reporting
+
+Open a private report through GitHub:
+
+**Security → Report a vulnerability** on
+[the repository](https://github.com/hunterlaidlawwork/littlebit-hermes/security/advisories/new).
+
+Do not open a public issue for an unfixed vulnerability. There is no paid bounty
+and no formal SLA — this is a pre-1.0 project with a single maintainer. Expect an
+acknowledgement before a fix schedule, and credit in the advisory if you want it.
+
+For anything not security-shaped (a wrong number, a broken claim) open an issue;
+this project cares about those too.
