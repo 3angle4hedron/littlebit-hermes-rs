@@ -234,6 +234,16 @@ and, if it is missing, the 15 MB prebuilt `llama-server` from the v0.1.3 release
 sha256 checked), so the executing half runs from a fresh clone that has never trained
 anything and has never run `make runtime`.
 
+**What the trained skills actually score.** On the six packs that have a trained arm in
+this checkout — 15 of their own eval cases, graded by `scripts/eval_arms.py` — **11 pass
+and 4 fail**: support-triage 3/3, sec-code-audit 2/2, sec-log-watch 2/2, sec-recon 2/2,
+website-builder 1/3, mimic-s25-phone 1/3. The four misses were read, not dismissed: an
+invented tool name the pack's allowlist refuses, an abstain case answered with a tool
+call instead, a page that spent its token budget before writing, and a tool call buried
+in an `ABSTAIN:` line. The cases are the packs' own smoke tests, not a benchmark —
+[docs/BUSINESS.md](docs/BUSINESS.md) has the row, including the questions it answers
+with "not measured".
+
 Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Windows
 x86_64 has two zips (`packaging/windows/`): a chat-only one (llama-server + chat
 page) and a console one (embeddable CPython 3.12 + `hub/ reflex/ packs/` + the
