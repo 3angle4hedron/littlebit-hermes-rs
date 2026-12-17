@@ -4,6 +4,10 @@
 
 `A LittleBit Of Hermes` is an **Abstain-First local LLM runtime, GPU skill-distillation factory, and Hermes Agent plugin** that turns workflows you build once with cloud models into permanent, private, **$0/token local muscle memory** on desktop GPUs (8 GB VRAM) and flagship Android phones (Snapdragon 8 Elite).
 
+![Mission Control running on localhost:11437 — Model Architect tab](docs/media/console.png)
+
+*Mission Control, `http://127.0.0.1:11437`. Stdlib-only — it boots before any model is downloaded.*
+
 > **Core Safety Guarantee — Abstain-First Competence Gate**
 > Small local models fail in business when they hallucinate actions they never learned. Every local reflex passes 3 hard gates before executing:
 > 1. **Muscle-Memory Gate:** If the requested skill isn't trained and eval-verified (`mastered`), the runtime **refuses to guess**, tells you plainly, and escalates to your primary model.
@@ -172,6 +176,12 @@ Nothing needs to be exported, but each can be:
 * **`hermes-coder`** — Schema-locked codebase search, file reads, and REA verification reflexes.
 
 ---
+
+## Screens
+
+![Abstain-First gate tester, Shadow Mode and Skill Packs](docs/media/reflex-gates.png)
+
+*Reflex tab: the five gates that run before any local skill executes, Shadow Mode agreement scores, installable Business Skill Packs, and the Competence Ledger (`LEARNING` until a skill is trained and eval-verified — it abstains instead of guessing).*
 
 ## Documentation
 * [Architecture & LittleBit-3.5 Math](docs/ARCHITECTURE.md)
