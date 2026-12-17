@@ -199,7 +199,7 @@ read 6.25 GiB, which is the `/1000` value wearing a GiB label, inconsistent with
 the `/1024` figures beside it.
 
 
-Benchmarks are single-run on the named hardware, not vendor numbers. Every published figure traces to a run: [`scripts/bench/README.md`](scripts/bench/README.md) maps each one to its message id, records the two figures we withdrew and why, and `python3 scripts/bench/extract_benchmarks.py` re-extracts the lot. Apache-2.0, with one carve-out in five lines below.
+Benchmarks are measured on the named hardware, not vendor numbers: tables 1 and 2 are single captured runs, table 3 is a median of 7–9. Every published figure traces to a run: [`scripts/bench/README.md`](scripts/bench/README.md) maps each one to its message id, records the two figures we withdrew and why, and `python3 scripts/bench/extract_benchmarks.py` re-extracts the lot. Apache-2.0, with one carve-out in five lines below.
 
 
 ---

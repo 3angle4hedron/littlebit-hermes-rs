@@ -158,7 +158,8 @@ a sample sits that close to the line, re-run it rather than publish it.
 
 1. Run it, capture the raw output, keep the message id.
 2. Run it again. Two runs that agree are publishable; one run that looks good is
-   an anecdote. The table publishes single captured runs and says so.
+   an anecdote. A table publishes single captured runs unless it says it is a
+   median with its range and run count.
 3. Never join a start from one run to an end from another. That mistake produced
    the `32.4×` figure above.
 4. Never quote a tok/s figure without reading the completion it produced. The one
