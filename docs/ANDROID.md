@@ -45,6 +45,11 @@ adb install -r littlebit-hermes.apk
 adb shell am start -n com.littlebit.hermes/.MainActivity
 ```
 
+Or one command for all three steps plus the `/health` wait:
+`scripts/android-smoke.sh [path/to/littlebit-hermes.apk]` — it exits 2 with a
+line saying why when the phone is absent, unauthorized, or twice-attached, and
+only exits 0 when `http://127.0.0.1:8080/health` answers `{"status":"ok"}`.
+
 3. The first launch downloads the 378 MiB model with a progress bar and starts the
    server when the SHA-256 matches. To check from the computer without looking at the
    screen (about 50 s after first launch):
