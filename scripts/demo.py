@@ -14,6 +14,7 @@ a benchmark — and the output says so.
     python3 scripts/demo.py                    # both halves if a model is present
     python3 scripts/demo.py --no-execute       # refusals only
     python3 scripts/demo.py --model <gguf>     # name the trained arm yourself
+    python3 scripts/demo.py --fetch            # download the demo arm (378 MiB) first
 
 Exit codes: 0 the refusal half passed (and the execute half, if run, passed),
 1 either half failed, 2 usage error.
@@ -22,10 +23,12 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import os
 import socket
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +45,42 @@ DEMO_MODEL_GLOBS = (
     "models/*support-triage*/*-q4_k_m.gguf",
     "models/demo/*.gguf",
 )
+
+
+# The trained support-triage arm, published as a release asset so a stranger can
+# see the executing half without training one first. 378 MiB, sha256 pinned: the
+# same file the demo key printed in the README was measured against.
+ARM_NAME = "fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf"
+ARM_URL = ("https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/"
+           "v0.1.3/" + ARM_NAME)
+ARM_SHA = "6033c7db7b65e60dc2fdbcd781aa757514078beb7c202d806cda60a93049619a"
+ARM_BYTES = 396704608
+ARM_DEST = ROOT / "models" / "demo" / ARM_NAME
+
+
+def fetch_arm(dest: Path = ARM_DEST, url: str = ARM_URL, sha: str = ARM_SHA) -> Path:
+    """Download the demo arm to dest after checking its sha256. Returns dest."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_suffix(dest.suffix + ".part")
+    print(f"  downloading {url}", flush=True)
+    h = hashlib.sha256()
+    got = 0
+    with urllib.request.urlopen(url) as r, open(part, "wb") as out:
+        while True:
+            chunk = r.read(1 << 20)
+            if not chunk:
+                break
+            out.write(chunk)
+            h.update(chunk)
+            got += len(chunk)
+            if got % (32 << 20) < (1 << 20):
+                print(f"    {got / 1048576:.0f} MiB", flush=True)
+    if h.hexdigest() != sha:
+        part.unlink(missing_ok=True)
+        raise SystemExit(f"  sha256 mismatch: got {h.hexdigest()}, expected {sha}")
+    os.replace(part, dest)
+    print(f"  sha256 verified: {sha}  ({got} bytes)", flush=True)
+    return dest
 
 
 def _free_port() -> int:
@@ -97,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model", default=None, help="trained GGUF to execute against")
     ap.add_argument("--no-execute", action="store_true", help="refusal half only (no model needed)")
     ap.add_argument("--port", type=int, default=None, help="port for the throwaway llama-server")
+    ap.add_argument("--fetch", action="store_true",
+                    help="download the 378 MiB demo arm from the v0.1.3 release if no arm is on disk")
     args = ap.parse_args(argv)
 
     rc = run_abstain()
@@ -107,10 +148,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     model = find_demo_model(args.model)
+    if model is None and args.fetch:
+        print("== no trained arm on disk — fetching the demo arm", flush=True)
+        model = fetch_arm()
     if model is None:
         print("== 2/2 what it executes — skipped: no trained arm on this machine")
         print("  Fetch a base model and train one:  make model   (then the trainer in the console)")
         print("  Or point the demo at an existing arm:  make demo LITTLEBIT_DEMO_MODEL=/path/to/arm.gguf")
+        print("  Or let it fetch the 378 MiB support-triage arm:  make demo --fetch")
         print("  The three abstain prompts above needed no model because the gate is not a model call.")
         return 0
 
