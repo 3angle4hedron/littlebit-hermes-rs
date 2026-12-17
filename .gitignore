@@ -39,3 +39,6 @@ __pycache__/
 # Binary collateral without a source file stays out of git
 docs/*.docx
 docs/*.pptx
+
+# Android build output (generated)
+android-app/build/

@@ -1,0 +1,249 @@
+package com.littlebit.hermes;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+
+/**
+ * The whole Android app: fetch the model once, run the bundled llama-server
+ * from nativeLibraryDir, then show llama-server's own web UI in a WebView.
+ * No Python, no console server, no network after the download.
+ */
+public class MainActivity extends Activity {
+    private static final String MODEL_URL =
+            "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true";
+    private static final String MODEL_SHA =
+            "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a";
+    private static final String MODEL_NAME = "qwen3-0.6b-base-q4_k_m.gguf";
+    private static final String HOST = "127.0.0.1";
+    private static final int PORT = 8080;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private TextView status;
+    private ProgressBar bar;
+    private WebView webView;
+    private Process server;
+    private File modelFile;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setPadding(48, 48, 48, 48);
+
+        status = new TextView(this);
+        status.setTextSize(16);
+        status.setGravity(Gravity.CENTER);
+        status.setOnClickListener(v -> retry());
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        root.addView(status, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(bar, new LinearLayout.LayoutParams(-1, 24));
+        setContentView(root);
+
+        modelFile = new File(new File(getFilesDir(), "models"), MODEL_NAME);
+        setStatus("Preparing " + MODEL_NAME + "\u2026");
+        startPrepare();
+    }
+
+    private void retry() {
+        setStatus("Retrying\u2026");
+        startPrepare();
+    }
+
+    private void startPrepare() {
+        new Thread(() -> {
+            try {
+                prepare();
+            } catch (Throwable t) {
+                final String msg = "Error: " + t.getMessage();
+                ui.post(() -> setStatus(msg + "\n(tap to retry)"));
+            }
+        }, "littlebit-prepare").start();
+    }
+
+    private void setStatus(String s) {
+        ui.post(() -> {
+            if (status != null) status.setText(s);
+        });
+    }
+
+    private void setBarProgress(int p) {
+        ui.post(() -> {
+            if (bar != null) bar.setProgress(p);
+        });
+    }
+
+    private void prepare() throws Exception {
+        File dir = modelFile.getParentFile();
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            throw new IOException("cannot create " + dir);
+        }
+        if (!modelFile.isFile() || modelFile.length() == 0
+                || !MODEL_SHA.equals(sha256(modelFile))) {
+            downloadModel(dir);
+        }
+        startServer();
+        waitHealthy();
+        ui.post(this::showWebView);
+    }
+
+    /** Download with manual redirect following, SHA-256 checked before the rename. */
+    private void downloadModel(File dir) throws Exception {
+        File part = new File(dir, MODEL_NAME + ".part");
+        long total = 0;
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        URL url = new URL(MODEL_URL);
+        HttpURLConnection conn = null;
+        for (int hop = 0; hop < 6; hop++) {
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(20000);
+            conn.setReadTimeout(30000);
+            int code = conn.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null) throw new IOException("redirect without Location");
+                url = new URL(url, loc);
+                continue;
+            }
+            if (code != 200) throw new IOException("HTTP " + code + " for " + url);
+            break;
+        }
+        if (conn == null) throw new IOException("too many redirects");
+        total = conn.getContentLengthLong();
+        if (total <= 0) total = 396705472L; // published size of this file
+        setStatus("Downloading " + MODEL_NAME + " (" + (total / (1024 * 1024)) + " MiB)\u2026");
+        try (InputStream in = conn.getInputStream();
+             FileOutputStream out = new FileOutputStream(part)) {
+            byte[] buf = new byte[64 * 1024];
+            long done = 0;
+            int lastPct = -1;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                digest.update(buf, 0, n);
+                done += n;
+                int pct = (int) (done * 100 / total);
+                if (pct != lastPct) {
+                    lastPct = pct;
+                    setBarProgress(Math.min(100, pct));
+                    setStatus("Downloading " + MODEL_NAME + " \u2014 " + pct + "%");
+                }
+            }
+            out.getFD().sync();
+        } finally {
+            conn.disconnect();
+        }
+        String got = toHex(digest.digest());
+        if (!MODEL_SHA.equals(got)) {
+            if (!part.delete()) part.deleteOnExit();
+            throw new IOException("SHA-256 mismatch: got " + got);
+        }
+        if (!part.renameTo(modelFile)) {
+            throw new IOException("cannot rename " + part + " to " + modelFile);
+        }
+        setBarProgress(100);
+    }
+
+    private void startServer() throws Exception {
+        File bin = new File(getApplicationInfo().nativeLibraryDir, "libllamaserver.so");
+        if (!bin.isFile()) throw new IOException("llama-server missing: " + bin.getAbsolutePath());
+        if (!bin.canExecute() && !bin.setExecutable(true)) {
+            throw new IOException("llama-server is not executable: " + bin.getAbsolutePath());
+        }
+        int threads = Math.max(2, Math.min(8, Runtime.getRuntime().availableProcessors()));
+        File log = new File(getFilesDir(), "llama-server.log");
+        ProcessBuilder pb = new ProcessBuilder(
+                bin.getAbsolutePath(),
+                "-m", modelFile.getAbsolutePath(),
+                "--host", HOST,
+                "--port", String.valueOf(PORT),
+                "--alias", "littlebit",
+                "--ctx-size", "4096",
+                "--threads", String.valueOf(threads));
+        pb.redirectErrorStream(true);
+        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(log));
+        pb.environment().put("LD_LIBRARY_PATH", getApplicationInfo().nativeLibraryDir);
+        setStatus("Starting llama-server on " + HOST + ":" + PORT + "\u2026");
+        server = pb.start();
+    }
+
+    private void waitHealthy() throws Exception {
+        URL health = new URL("http://" + HOST + ":" + PORT + "/health");
+        long deadline = System.currentTimeMillis() + 180_000L;
+        while (System.currentTimeMillis() < deadline) {
+            if (server != null && !server.isAlive()) {
+                throw new IOException("llama-server exited with code " + server.exitValue()
+                        + " (log: " + new File(getFilesDir(), "llama-server.log") + ")");
+            }
+            HttpURLConnection hc = null;
+            try {
+                hc = (HttpURLConnection) health.openConnection();
+                hc.setConnectTimeout(1000);
+                hc.setReadTimeout(1000);
+                int code = hc.getResponseCode();
+                if (code == 200) return;
+            } catch (IOException ignored) {
+                // not listening yet
+            } finally {
+                if (hc != null) hc.disconnect();
+            }
+            Thread.sleep(500);
+        }
+        throw new IOException("server did not answer /health within 180 s");
+    }
+
+    private void showWebView() {
+        webView = new WebView(this);
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        webView.setWebViewClient(new WebViewClient());
+        setContentView(webView);
+        webView.loadUrl("http://" + HOST + ":" + PORT + "/");
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) webView.destroy();
+        if (server != null) server.destroy();
+        super.onDestroy();
+    }
+
+    private static String sha256(File f) throws Exception {
+        MessageDigest d = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) d.update(buf, 0, n);
+        }
+        return toHex(d.digest());
+    }
+
+    private static String toHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+}
