@@ -39,8 +39,8 @@ Measured on the RTX 3060 Ti (8192 MiB, 5659 MiB free with `llama-server` residen
 | 2 | `20261217-082313-f19bda` | 5.50 s | 1.22 s | 0.70 s | 3097 MiB | 430,050 B | `539ec4f3ef0bb17c` |
 
 Prompt `a red fox in fresh snow at dawn, sharp wildlife photo`, seed 42, 1 step,
-guidance 0.0, 512×512, fp16. The 10.04 s first run includes about 5 s of child
-interpreter start plus `import torch`; the second run was warm. **Same seed, same
+guidance 0.0, 512×512, fp16. Of the 10.04 s first run, 1.95 s is load+generate — the rest is the child
+interpreter starting and `import torch` (~8 s); the second run was warm. **Same seed, same
 bytes** — the PNG hash matched exactly, so a figure quoted from a job can be
 reproduced from the job record.
 
