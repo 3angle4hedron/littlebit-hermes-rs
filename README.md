@@ -1,12 +1,25 @@
 # A LittleBit Of Hermes
 
-**Build it once, make it a skill, do it forever for free.**
+**Teach it a job once with the cloud. Then it does that job forever for $0/token — and refuses anything you never taught it.**
 
-`A LittleBit Of Hermes` is an **Abstain-First local LLM runtime, GPU skill-distillation factory, and Hermes Agent plugin** that turns workflows you build once with cloud models into permanent, private, **$0/token local muscle memory** on desktop GPUs (8 GB VRAM) and flagship Android phones (Snapdragon 8 Elite).
+A local skill runtime for your agent: a **crystallizer** that turns a cloud workflow into a reusable skill, a **GPU trainer** that distills it into a 125 MiB model, a **stdlib-only** Mission Control console, and a **Hermes Agent plugin** that routes each request to the cheapest thing that can do it. An 8 GB GPU down to a phone.
 
 ![Mission Control running on localhost:11437 — Model Architect tab](docs/media/console.png)
 
-*Mission Control, `http://127.0.0.1:11437`. Stdlib-only — it boots before any model is downloaded.*
+*Mission Control on an RTX 3060 Ti. Stdlib-only Python — it serves before you own a single model.*
+
+**The loop.** Run the task once with a cloud model. The crystallizer records the tool calls, scrubs the secrets, parameterizes the client-specific parts, and writes a skill with an explicit tool allowlist. The trainer distills a Qwen3-0.6B into 125 MiB; `llama-server` serves it on `:11435` at 227 tok/s, and the same GGUF runs on a Snapdragon 8 Elite.
+
+**What it won't do.** Three hard gates run before any local skill fires. A skill that was never trained and eval-verified is not attempted — the runtime says so and escalates to your primary model. No confident guess, no invented tool call, no mutation behind a read-only skill.
+
+Everything here verifies in two minutes on stock Python, no GPU, no network:
+
+- `make test` — **20 tests, 0.24 s**, nothing installed; the console imports only the stdlib.
+- A naked clone serves the console at **HTTP 200**, 62 KB, before any weights exist.
+- `./start.sh --check` names every missing piece and the fix, exiting non-zero.
+- `make model` fetches a GGUF and verifies its SHA-256 against Hugging Face metadata.
+
+Benchmark rows are single-run on the hardware named in each, not vendor numbers; a copy-paste harness is the next thing this repo owes. Apache-2.0, with one carve-out in five lines below.
 
 > **Core Safety Guarantee — Abstain-First Competence Gate**
 > Small local models fail in business when they hallucinate actions they never learned. Every local reflex passes 3 hard gates before executing:
@@ -181,7 +194,7 @@ Nothing needs to be exported, but each can be:
 
 ![Abstain-First gate tester, Shadow Mode and Skill Packs](docs/media/reflex-gates.png)
 
-*Reflex tab: the five gates that run before any local skill executes, Shadow Mode agreement scores, installable Business Skill Packs, and the Competence Ledger (`LEARNING` until a skill is trained and eval-verified — it abstains instead of guessing).*
+*Reflex tab: the gates that run before any local skill executes, Shadow Mode agreement scores, installable Business Skill Packs, and the Competence Ledger (`LEARNING` until a skill is trained and eval-verified — it abstains instead of guessing).*
 
 ## Documentation
 * [Architecture & LittleBit-3.5 Math](docs/ARCHITECTURE.md)
