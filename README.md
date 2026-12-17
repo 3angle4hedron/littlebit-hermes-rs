@@ -106,7 +106,15 @@ log, not a best-of-N. `scripts/bench/README.md` lists the session and message id
 for each figure, and `scripts/bench/extract_benchmarks.py` re-derives the whole
 table from that log.
 
-Six honest notes on this table:
+Seven honest notes on this table:
+
+- The four error figures in rows 87–90 are the `salient_out_err` column of one
+  record — gemeni msg 2011, `Matrix 2048x2048, rank=264, bpw=0.5489`, lines
+  `0.60968 / 0.37794 / 0.28941 / 0.24836`. They are printed to 4 decimals from the
+  record's 5, so a literal grep for `0.6097` or `0.2484` misses them. The same
+  record also prints `rel_out_err`, and on that column the novel method does not
+  win: `0.62207 / 0.37897 / 0.28952 / 0.30599` — LB3.5's `-34.3%` is a salient-column
+  result, and its `rel_out_err` is 5.7% worse than LB3's.
 
 - `0.55 bpw` in the first table is the training **target**, not a measured rate. The
   2048×2048 bench record for this comparison (gemeni msg 1645) prints
