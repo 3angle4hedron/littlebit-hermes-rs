@@ -16,7 +16,7 @@ adapter leaves `torch` out of `sys.modules`.
 | Install state | `media/catalog.py` | `weights_status()` reads the HF cache directory for the repo; `assess()` turns that, the interpreter, the adapter and free VRAM into `ready` + a list of blockers |
 | Jobs | `media/jobs.py` | `submit_job()` writes `media/jobs/<id>.json` atomically and starts `python -m media.runner <id>`; cancel, list, get |
 | Runner | `media/runner.py` | imports the row's adapter, calls `run(job, report)`, appends a job log, turns an exception into `status: failed` with the traceback |
-| Adapters | `media/adapters/*.py` | `echo` (no model, queue probe) and `image_diffusers` (text-to-image) |
+| Adapters | `media/adapters/*.py` | `echo` (no model, queue probe), `image_diffusers` (text-to-image) and `whisper_faster` (speech-to-text) |
 | CLI | `python3 -m media list \| run \| jobs \| show` | same store as the console |
 | Console | Media Studio tab | `/api/media/catalog`, `/api/media/jobs`, `/api/media/generate`, `/api/media/cancel`, `/api/media/file?name=<basename>` |
 
@@ -47,6 +47,28 @@ reproduced from the job record.
 These confirm the earlier bare probe (`scratch/probe_sd.py`, same card): load 254.9 s
 (the first run, which also downloaded 2.580 GB), generate 1.86 s, peak 3097 MiB.
 
+Speech through the layer — `python3 -m media run --entry speech-whisper-turbo
+--prompt test.wav` (faster-whisper 1.2.1, CTranslate2 4.9.3, weights from the
+local HF snapshot, 16-bit PCM 22.05 kHz mono resampled to 16 kHz in numpy; the
+20 s clip is `hearing-rig/test.wav`):
+
+| Job | Wall | load | transcribe | RTF | peak VRAM | text |
+|---|---|---|---|---|---|---|
+| `20261217-083526-7e322a` | 2.44 s | 1.40 s | 0.76 s | 0.038 | 1846 MiB | `We'll see you next time.` |
+
+VRAM here is `nvidia-smi --query-compute-apps pid,used_memory` delta over the job
+process's own baseline (faster-whisper allocates through CTranslate2, so
+`torch.cuda.max_memory_allocated()` reads 0 and is not the measure). With
+`--params '{"language":"en"}'` a bare probe of the same model transcribed the clip
+in 0.59 s; the 0.76 s above includes language detection. A 20 s silent-ish test
+clip is one sentence — it is a speed and VRAM measurement, not a WER benchmark.
+Audio must be a 16-bit PCM WAV under `media/inputs/` (`media/outputs/` also reads);
+the adapter refuses any path outside the media dir because the console's JSON API
+is unauthenticated. Resampling is numpy `interp`, not a filter — good enough for
+16 kHz speech, and it means no ffmpeg/PyAV dependency on the path (PyAV 19 in the
+venv is rejected by faster-whisper's `metadata_errors=` call; the adapter never
+calls it).
+
 VRAM is `torch.cuda.max_memory_allocated()` — allocator bytes, not `nvidia-smi`
 total, so the CUDA context (~300 MiB) is not included. `vram_mib` in the manifest is
 that measured figure; the manifest row for SD 1.5 and everything else is `null` until
@@ -60,14 +82,14 @@ not from a run:
 | `image-sd-turbo` | image | 2.580 GB (unet 1.73 + text encoder 0.68 + vae 0.17) | yes — measured 3097 MiB |
 | `image-sd15` | image | 2.740 GB fp16 subset (incl. 0.61 GB safety_checker) | unmeasured; the repo's `.ckpt` files are 4–7 GB each, don't pull them |
 | `image-flux-schnell` | image | transformer alone 23.78 GB; repo 57.85 GB | no, unquantised; gated repo |
-| `speech-whisper-turbo` | speech | 1.618 GB | unmeasured; weights already in the local cache (2.17 GB incl. a 0.55 GB `.incomplete`) |
+| `speech-whisper-turbo` | speech | 1.618 GB | yes — measured 1846 MiB (CTranslate2, not torch); weights already in the local cache (1.62 GB model.bin + a 0.55 GB `.incomplete` leftover) |
 | `speech-kokoro` | speech | 0.36 GB repo (0.33 GB `kokoro-v1_0.pth`) | unmeasured |
 | `music-musicgen-small` | music | 2.364 GB safetensors (repo 5.81 GB incl. a duplicate `.bin`) | unmeasured |
 | `video-wan21-1.3b` | video | 17.57 GB (DiT 5.68 + umt5-xxl 11.36 + VAE 0.51) | no, unquantised |
 
-Only `probe-echo` and `image-sd-turbo` have adapters. The other rows say
-"manifest row only — no … adapter yet" and `submit_job` refuses them; they are a
-roadmap with measured sizes, not a claim that they run.
+`probe-echo`, `image-sd-turbo` and `speech-whisper-turbo` have adapters. The other
+five rows say "manifest row only — no … adapter yet" and `submit_job` refuses them;
+they are a roadmap with measured sizes, not a claim that they run.
 
 ## Licences, plainly
 
@@ -86,6 +108,9 @@ export LITTLEBIT_MEDIA_PYTHON=~/.venvs/diffusion/bin/python
 python3 -m media list
 python3 -m media run --entry image-sd-turbo --prompt "a red fox in fresh snow at dawn" \
     --params '{"seed": 42}' --wait
+cp some-16k-mono.wav media/inputs/
+python3 -m media run --entry speech-whisper-turbo --prompt some-16k-mono.wav \
+    --params '{"language":"en"}' --wait
 python3 -m media jobs
 python3 -m media show <job id>
 ```
@@ -97,8 +122,10 @@ queued or running can be cancelled; a done job is left alone.
 
 ## Limits, stated rather than hidden
 
-* No speech, music or video adapter yet; the manifest rows only register sizes and
-  licences.
+* Speech has one adapter (`speech-whisper-turbo`); music, video, FLUX and SD 1.5
+  are manifest rows only — sizes and licences, no claim that they run.
+* The speech adapter computes peak VRAM from `nvidia-smi` per-process figures, not
+  the CUDA allocator; it is a whole-process number and includes the CUDA context.
 * A job holds the GPU for its whole run; there is no VRAM arbitration against
   `llama-server` — `assess()` reports `vram_mib` against free VRAM so the UI can
   warn, it does not block the submit.

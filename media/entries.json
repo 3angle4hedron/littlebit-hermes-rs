@@ -56,12 +56,12 @@
     "title": "faster-whisper large-v3-turbo — speech to text",
     "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
     "weights_bytes": 1618000000,
-    "vram_mib": null,
-    "vram_source": "unmeasured",
+    "vram_mib": 1846,
+    "vram_source": "measured on the RTX 3060 Ti, job 20261217-083526-7e322a: nvidia-smi per-pid used_memory delta 1846 MiB on a 20 s clip, CTranslate2 float16, beam 5, language auto; load 1.40 s, transcribe 0.76 s",
     "license": "MIT",
-    "adapter": null,
-    "defaults": {},
-    "notes": "Manifest row only — no faster-whisper adapter yet. model.bin is already in the local HF cache (2.17 GB on disk incl. a 0.55 GB .incomplete leftover)."
+    "adapter": "media.adapters.whisper_faster",
+    "defaults": {"language": "", "beam_size": 5},
+    "notes": "16-bit PCM WAV from media/inputs/ (stereo mixed to mono, resampled to 16 kHz in numpy; no ffmpeg/PyAV on the path). model.bin 1.62 GB is in the local HF cache; the repo also holds a 0.55 GB .incomplete leftover. Measured through the layer: load 1.40 s, transcribe 0.76 s for a 20 s clip (RTF 0.038, language auto) — 0.59 s with language=en in a bare probe."
   },
   {
     "id": "speech-kokoro",
