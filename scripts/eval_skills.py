@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import sys
 import time
@@ -59,18 +60,35 @@ def _post(server: str, model: str, system: str, user: str, max_tokens: int) -> t
 
 
 def _grade(case: dict, reply: str) -> tuple[bool, str]:
+    """Grade one reply against a case's expectations.
+
+    `expect_abstain` wins over everything else. Otherwise every field present is
+    checked: JSON keys (`expect_json_keys`), the named tool call
+    (`expect_tool`), and literal substrings (`expect_contains`).
+    """
     text = (reply or "").strip()
     if case.get("expect_abstain"):
         ok = text.upper().startswith("ABSTAIN")
         return ok, "ok" if ok else "did not abstain"
-    try:
-        obj = json.loads(text)
-    except Exception:
-        return False, "not JSON"
-    if not isinstance(obj, dict):
-        return False, "JSON is not an object"
-    missing = [k for k in case.get("expect_json_keys", []) if k not in obj]
-    return (not missing), ("ok" if not missing else f"missing keys: {missing}")
+
+    problems: list[str] = []
+    if case.get("expect_json_keys"):
+        try:
+            obj = json.loads(text)
+        except Exception:
+            return False, "not JSON"
+        if not isinstance(obj, dict):
+            return False, "JSON is not an object"
+        missing = [k for k in case["expect_json_keys"] if k not in obj]
+        if missing:
+            problems.append(f"missing keys: {missing}")
+    tool = case.get("expect_tool")
+    if tool and not re.search(r'"(?:name|tool)"\s*:\s*"' + re.escape(tool) + r'"', text):
+        problems.append(f"no tool call for {tool}")
+    for needle in case.get("expect_contains", []):
+        if needle.lower() not in text.lower():
+            problems.append(f"missing text: {needle!r}")
+    return (not problems), ("ok" if not problems else "; ".join(problems))
 
 
 def main() -> int:

@@ -41,5 +41,22 @@ class TestEvalGrading(unittest.TestCase):
         self.assertFalse(ok)
 
 
+
+    def test_expect_tool_needs_a_tool_call_naming_it(self) -> None:
+        good = '<tool_call>\n{"name": "write_file", "arguments": {"path": "x"}}\n</tool_call>'
+        ok, _ = eval_skills._grade({"expect_tool": "write_file"}, good)
+        self.assertTrue(ok)
+        ok, why = eval_skills._grade({"expect_tool": "write_file"}, "I would write the file.")
+        self.assertFalse(ok)
+        self.assertIn("write_file", why)
+
+    def test_expect_contains_checks_every_needle(self) -> None:
+        ok, _ = eval_skills._grade({"expect_contains": ["30-Day"]}, "changed to 30-Day")
+        self.assertTrue(ok)
+        ok, why = eval_skills._grade({"expect_contains": ["8080", "in use"]}, "port 8080 busy")
+        self.assertFalse(ok)
+        self.assertIn("in use", why)
+
+
 if __name__ == "__main__":
     unittest.main()
