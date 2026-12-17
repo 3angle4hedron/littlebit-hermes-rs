@@ -657,6 +657,7 @@ HUB_HTML = r"""<!doctype html>
         </div>
         <div class="row" style="margin-bottom:8px">
           <label class="sub">Steps <input id="medSteps" type="number" min="1" value="1" style="width:70px;min-width:64px" /></label>
+          <label class="sub" id="medDurWrap" style="display:none">Seconds <input id="medDur" type="number" min="1" max="60" value="8" style="width:70px;min-width:64px" /></label>
           <label class="sub">Seed <input id="medSeed" type="number" placeholder="random" style="width:96px;min-width:86px" /></label>
           <button onclick="refreshMediaCatalog()">Refresh</button>
         </div>
@@ -1230,6 +1231,7 @@ async function sendChat() {
 
 // --- Media Studio: manifest rows + one shared job store (media/) -----------
 let mediaEntries = [];
+let medShownJob = null; // the job id currently in Latest output — re-rendering resets <audio>/<video> playback
 async function refreshMediaCatalog() {
   const r = await api('/api/media/catalog');
   if (!r || !r.entries) return;
@@ -1251,6 +1253,12 @@ function medEntryChanged() {
   const vram = e.vram_mib ? ` · ${e.vram_mib} MiB VRAM` : '';
   $('medAssess').innerHTML = `${pill} ${e.repo ? e.repo : 'no model needed'}${vram}${blockers}`;
   if (e.defaults && e.defaults.steps) $('medSteps').value = e.defaults.steps;
+  const music = e.kind === 'music';
+  $('medDurWrap').style.display = music ? '' : 'none';
+  if (music) $('medDur').value = (e.defaults && e.defaults.duration_s) || 8;
+  $('medPrompt').placeholder = music ? 'warm lo-fi hip hop beat, vinyl crackle, mellow piano, 80 bpm'
+    : (e.kind === 'speech' ? 'test.wav — a 16-bit PCM WAV in media/inputs/'
+    : 'a red fox in fresh snow at dawn, sharp wildlife photo');
 }
 async function refreshMedia() { await refreshMediaCatalog(); await refreshMediaJobs(); }
 async function runMediaJob() {
@@ -1258,6 +1266,8 @@ async function runMediaJob() {
   const prompt = $('medPrompt').value.trim();
   if (!entry) return;
   const params = {steps: Number($('medSteps').value || 1)};
+  const picked = mediaEntries.find(x => x.id === entry);
+  if (picked && picked.kind === 'music') params.duration_s = Number($('medDur').value || 8);
   const seed = $('medSeed').value.trim();
   if (seed !== '') params.seed = Number(seed);
   toast('Queuing ' + entry + '...');
@@ -1287,8 +1297,10 @@ async function refreshMediaJobs() {
   if (done) showMediaOutput(done);
 }
 function showMediaOutput(job) {
+  if (job.id === medShownJob) return;
   const name = (job.output || '').split(/[\\/]/).pop();
   if (!name) return;
+  medShownJob = job.id;
   const ext = (name.split('.').pop() || '').toLowerCase();
   const url = '/api/media/file?name=' + encodeURIComponent(name);
   if (['png','jpg','jpeg','webp'].includes(ext)) {
@@ -1296,7 +1308,8 @@ function showMediaOutput(job) {
       `<div class="sub" style="margin-top:6px">${job.entry} · seed ${job.params && job.params.seed != null ? job.params.seed : '-'} · ` +
       `${job.generate_seconds != null ? job.generate_seconds + 's generate' : job.seconds + 's total'} · ${job.vram_peak_mib || 0} MiB peak</div>`;
   } else if (ext === 'wav' || ext === 'mp3') {
-    $('medOut').innerHTML = `<audio controls src="${url}" style="width:100%"></audio><div class="sub">${name}</div>`;
+    $('medOut').innerHTML = `<audio controls src="${url}" style="width:100%"></audio>` +
+      `<div class="sub" style="margin-top:6px">${job.entry} · ${job.generate_seconds != null ? job.generate_seconds + 's for ' + job.audio_seconds + 's of audio' : job.seconds + 's'} · ${job.vram_peak_mib || 0} MiB peak</div>`;
   } else if (ext === 'mp4' || ext === 'webm') {
     $('medOut').innerHTML = `<video controls src="${url}" style="max-width:100%;border-radius:8px"></video>`;
   } else {

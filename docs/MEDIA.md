@@ -16,7 +16,7 @@ adapter leaves `torch` out of `sys.modules`.
 | Install state | `media/catalog.py` | `weights_status()` reads the HF cache directory for the repo; `assess()` turns that, the interpreter, the adapter and free VRAM into `ready` + a list of blockers |
 | Jobs | `media/jobs.py` | `submit_job()` writes `media/jobs/<id>.json` atomically and starts `python -m media.runner <id>`; cancel, list, get |
 | Runner | `media/runner.py` | imports the row's adapter, calls `run(job, report)`, appends a job log, turns an exception into `status: failed` with the traceback |
-| Adapters | `media/adapters/*.py` | `echo` (no model, queue probe), `image_diffusers` (text-to-image) and `whisper_faster` (speech-to-text) |
+| Adapters | `media/adapters/*.py` | `echo` (no model, queue probe), `image_diffusers` (text-to-image), `whisper_faster` (speech-to-text), `music_musicgen` (text-to-music) |
 | CLI | `python3 -m media list \| run \| jobs \| show` | same store as the console |
 | Console | Media Studio tab | `/api/media/catalog`, `/api/media/jobs`, `/api/media/generate`, `/api/media/cancel`, `/api/media/file?name=<basename>` |
 
@@ -82,10 +82,33 @@ is unauthenticated. Resampling is numpy `interp`, not a filter — good enough f
 venv is rejected by faster-whisper's `metadata_errors=` call; the adapter never
 calls it).
 
-VRAM is `torch.cuda.max_memory_allocated()` — allocator bytes, not `nvidia-smi`
-total, so the CUDA context (~300 MiB) is not included. `vram_mib` in the manifest is
-that measured figure; the manifest row for SD 1.5 and everything else is `null` until
-a job measures it.
+Music through the layer — `python3 -m media run --entry music-musicgen-small
+--prompt "warm lo-fi hip hop beat, vinyl crackle, mellow piano, 80 bpm"
+--params '{"duration_s": 8, "seed": 42}'` (transformers 5.24.1 `MusicgenForConditionalGeneration`,
+`facebook/musicgen-small` fp32 2.36 GB, 32 kHz mono 16-bit WAV written with `array` + `wave`, no numpy or scipy in the writer):
+
+| Job | Wall | load | generate | audio | RTF | peak VRAM | WAV | sha256 (16 hex) |
+|---|---|---|---|---|---|---|---|---|
+| `20261217-084632-03b0fa` | 163.97 s | 153.81 s | 7.26 s | 7.94 s | 0.914 | 2493 MiB | 508,204 B | `20612a08544dd9eb` |
+| `20261217-085027-ffc838` | 13.72 s | 1.91 s | 6.44 s | 7.94 s | 0.811 | 2493 MiB | 508,204 B | `20612a08544dd9eb` |
+| `20261217-085303-9a530d` | 11.48 s | 2.10 s | 6.41 s | 7.94 s | 0.808 | 2493 MiB | 508,204 B | `20612a08544dd9eb` |
+
+The first run's 153.81 s load is the 2.36 GB download (~10 MB/s here); warm load is
+1.91 s. Generation is ~55 tokens/s for 400 tokens (50 tokens per second of audio,
+`frame_rate` read from the model config). Same seed, same bytes — all three WAVs
+hash identically (the third ran after the WAV writer was rewritten stdlib-only).
+Every run passed `seed: 42`; without a seed the adapter draws a random one and
+records it in the sidecar. The WAV is not silence (RMS 0.18,
+peak 0.77, per-second RMS between 0.165 and 0.203) and an onset-autocorrelation of the
+spectral flux puts **79.8 bpm** among its top peaks, next to the 80 bpm the prompt
+asked for — that is a signal check, not a judgement of whether you like the tune.
+MusicGen is CC-BY-NC-4.0, so this row can demo but not ship in a paid product.
+
+VRAM for image and music is `torch.cuda.max_memory_allocated()` — allocator bytes, not
+`nvidia-smi` total, so the CUDA context (~300 MiB) is not included. Whisper's figure
+is the `nvidia-smi` per-process delta because CTranslate2 allocates outside torch.
+`vram_mib` in the manifest is the measured figure, and every adapter-backed row now
+pins one.
 
 Manifest rows whose weights were measured from the HF API (fp16 files, `?blobs=true`),
 not from a run:
@@ -97,12 +120,14 @@ not from a run:
 | `image-flux-schnell` | image | transformer alone 23.78 GB; repo 57.85 GB | no, unquantised; gated repo |
 | `speech-whisper-turbo` | speech | 1.618 GB | yes — measured 1846 MiB (CTranslate2, not torch); weights already in the local cache (1.62 GB model.bin + a 0.55 GB `.incomplete` leftover) |
 | `speech-kokoro` | speech | 0.36 GB repo (0.33 GB `kokoro-v1_0.pth`) | unmeasured |
-| `music-musicgen-small` | music | 2.364 GB safetensors (repo 5.81 GB incl. a duplicate `.bin`) | unmeasured |
+| `music-musicgen-small` | music | 2.364 GB safetensors (repo 5.81 GB incl. a duplicate `.bin`) | yes — measured 2493 MiB, 6.44–7.26 s for 8 s of audio |
 | `video-wan21-1.3b` | video | 17.57 GB (DiT 5.68 + umt5-xxl 11.36 + VAE 0.51) | no, unquantised |
 
-`probe-echo`, `image-sd-turbo` and `speech-whisper-turbo` have adapters. The other
-five rows say "manifest row only — no … adapter yet" and `submit_job` refuses them;
-they are a roadmap with measured sizes, not a claim that they run.
+`probe-echo`, `image-sd-turbo`, `image-sd15`, `speech-whisper-turbo` and
+`music-musicgen-small` have adapters. The other three rows (`image-flux-schnell`,
+`speech-kokoro`, `video-wan21-1.3b`) say "manifest row only — no … adapter yet" and
+`submit_job` refuses them; they are a roadmap with measured sizes, not a claim that
+they run.
 
 ## Licences, plainly
 
@@ -124,6 +149,8 @@ python3 -m media run --entry image-sd-turbo --prompt "a red fox in fresh snow at
 cp some-16k-mono.wav media/inputs/
 python3 -m media run --entry speech-whisper-turbo --prompt some-16k-mono.wav \
     --params '{"language":"en"}' --wait
+python3 -m media run --entry music-musicgen-small --prompt "warm lo-fi beat" \
+    --params '{"duration_s": 8, "seed": 42}' --wait
 python3 -m media jobs
 python3 -m media show <job id>
 ```
@@ -135,8 +162,11 @@ queued or running can be cancelled; a done job is left alone.
 
 ## Limits, stated rather than hidden
 
-* Speech has one adapter (`speech-whisper-turbo`); music, video, FLUX and SD 1.5
-  are manifest rows only — sizes and licences, no claim that they run.
+* Four generations run: image (sd-turbo, sd15), speech-to-text (whisper), music
+  (musicgen-small). FLUX, Kokoro and Wan 2.1 are manifest rows only — sizes and
+  licences, no claim that they run.
+* Music generation is near real time here (RTF 0.81–0.91 for 8 s), not faster than
+  real time: a 60 s track would take about a minute of GPU.
 * The speech adapter computes peak VRAM from `nvidia-smi` per-process figures, not
   the CUDA allocator; it is a whole-process number and includes the CUDA context.
 * A job holds the GPU for its whole run; there is no VRAM arbitration against

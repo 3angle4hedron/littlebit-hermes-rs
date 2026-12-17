@@ -11,6 +11,7 @@ the temp dir.
 """
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import re
@@ -32,6 +33,20 @@ _CHILDREN: dict[str, subprocess.Popen] = {}
 def _reap_children() -> None:
     for job_id in [k for k, proc in _CHILDREN.items() if proc.poll() is not None]:
         _CHILDREN.pop(job_id, None)
+
+
+def _wait_children(grace_s: float = 1.0) -> None:
+    """At interpreter exit: give each finished-or-nearly-finished child a moment
+    so the Popen is waited on instead of raising 'still running' at collection."""
+    for proc in list(_CHILDREN.values()):
+        try:
+            proc.wait(timeout=grace_s)
+        except Exception:
+            pass
+    _CHILDREN.clear()
+
+
+atexit.register(_wait_children)
 
 
 def media_root(env: dict | None = None) -> Path:
