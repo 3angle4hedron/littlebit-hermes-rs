@@ -325,7 +325,15 @@ python3 hub/runtime_mgr.py verify some-model.gguf
 | Python >= 3.10 | everything | 0 | nothing runs |
 | `make model` | live chat | 378 MiB | console still boots, API stays down |
 | `make runtime` | live chat | ~3 min cold build | console still boots, API stays down |
-| `requirements-train.txt` | training / compression only | ~3 GiB | training refuses, inference unaffected |
+| `requirements-train.txt` + cu124 torch | training / compression only | 5.4 GiB installed (2.9 GiB downloaded) | training refuses, inference unaffected |
+| `requirements-train.txt` + CPU torch | training / compression only | 1.4 GiB installed | training refuses, inference unaffected |
+
+> Training-stack sizes are fresh `python3.12 -m venv`s measured on this box 2026-12-17.
+> The header's route — `pip install torch --index-url https://download.pytorch.org/whl/cu124`
+> then `pip install -r requirements-train.txt` — takes 380 s + 34 s and lands at
+> 5,798,503,627 bytes (`nvidia/*` 2.87 GB, `torch` 1.62 GB, `triton` 0.46 GB); the CPU
+> index takes 61 s and lands at 1,529,521,184 bytes (`torch` 0.90 GB). The old `~3 GiB`
+> is the cu124 download, not the installed venv.
 
 ### Environment overrides
 
