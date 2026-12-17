@@ -136,6 +136,31 @@ class TestAbstainFirstReflex(unittest.TestCase):
         for req in ("website-builder", "support-triage", "devops-ops", "sales-crm", "hermes-coder"):
             self.assertIn(req, ids)
 
+    def test_website_builder_pack_carries_2026_contract(self) -> None:
+        from reflex.swarm import SWARM_PRESETS
+
+        self.assertGreaterEqual(SWARM_PRESETS["agency-dev"]["max_seq_len"], 2560)
+        rows = (ROOT / "littlebit3" / "datasets" / "pack_website-builder.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertGreaterEqual(len(rows), 40)
+        builds = 0
+        for line in rows:
+            obj = json.loads(line)
+            sys_msg = obj["messages"][0]["content"]
+            if "2026 contract" not in sys_msg:
+                continue
+            out = obj["messages"][2]["content"]
+            if "<tool_call>" not in out:
+                continue
+            args = json.loads(out.split("<tool_call>", 1)[1].split("</tool_call>", 1)[0])
+            if args.get("name") != "write_file" or not args["arguments"]["path"].endswith("index.html"):
+                continue
+            html = args["arguments"]["content"]
+            self.assertLessEqual(len(html), 6000)
+            for marker in ("prefers-reduced-motion", "aria-label", "class='skip'", ":root{--", "font-display:swap", "data-year", "lang='en'"):
+                self.assertIn(marker, html)
+            builds += 1
+        self.assertGreaterEqual(builds, 30)
+
     def test_secret_scrubbing_and_cloud_capture(self) -> None:
         cleaned = scrub_text("Use sk-abcdef1234567890abcd and ghp_1234567890abcdefghij123456")
         self.assertNotIn("sk-abcdef", cleaned)

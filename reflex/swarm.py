@@ -80,6 +80,7 @@ SWARM_PRESETS: dict[str, dict[str, Any]] = {
     "agency-dev": {
         "name": "Web Agency & Engineering Swarm",
         "description": "Runs Parameterized Client Website Builder alongside Hermes Codebase & Runtime Inspector with LSP Gate 4 verification.",
+        "max_seq_len": 2560,
         "roles": [
             {"role": "web-builder", "pack_id": "website-builder", "skill_id": "client-website-builder", "size_class": "0.6b", "title": "Client Website Builder"},
             {"role": "code-inspector", "pack_id": "hermes-coder", "skill_id": "hermes-repo-inspect", "size_class": "0.6b", "title": "Hermes Codebase Inspector"},
@@ -678,7 +679,7 @@ def build_swarm_preset(
             dataset_path=ds_path,
             steps=steps_per_agent,
             lr=1.8e-4,
-            max_seq_len=256,
+            max_seq_len=int(preset.get("max_seq_len", 256)),
             grad_accum=2,
             use_teacher_kl=False,
             lora_rank=16,
