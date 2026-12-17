@@ -109,5 +109,30 @@ class TestReadmeCommandsAndLinksResolve(unittest.TestCase):
                          "BUSINESS.md quotes figures README does not publish: " + ", ".join(missing))
 
 
+class TestBuildConcurrencyClaimMatchesTheCapture(unittest.TestCase):
+    """The `JOBS` cap in the Makefile and the README quote one measured peak.
+
+    The comment said "~1 GB each" while the heaviest translation unit peaks at
+    1.87 GiB; the README said `JOBS=4` on 16 GB while the formula picks 5. Both now
+    quote the capture in scripts/bench/captures/runtime-build-peak-rss-3060ti.txt.
+    """
+
+    def test_peak_rss_quoted_in_readme_and_makefile_is_the_captured_one(self):
+        cap = (ROOT / "scripts" / "bench" / "captures" /
+               "runtime-build-peak-rss-3060ti.txt").read_text(encoding="utf-8")
+        m = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", cap)
+        self.assertIsNotNone(m, "the peak-RSS capture lost its first Maximum resident line")
+        gib = f"{int(m.group(1)) * 1024 / 2**30:.2f} GiB"
+        self.assertIn(gib, README, f"README no longer quotes the measured {gib} peak")
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn(gib, makefile, f"Makefile comment no longer quotes {gib}")
+        self.assertNotIn("~1 GB each", makefile)
+
+    def test_readme_does_not_prescribe_jobs_four_for_a_16gb_box(self):
+        # The formula gives 5 on 16 GB; 4 is an override for margin, not the default.
+        self.assertNotIn("on a 16 GB box use `make runtime JOBS=4`", README)
+        self.assertIn("JOBS=5", README)
+
+
 if __name__ == "__main__":
     unittest.main()

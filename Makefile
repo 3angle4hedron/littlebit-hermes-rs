@@ -14,8 +14,11 @@ SHELL := /bin/bash
 ROOT  := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 VENV  := $(ROOT)/.venv
 PYTHON ?= $(shell [ -x "$(VENV)/bin/python" ] && echo "$(VENV)/bin/python" || command -v python3.12 || command -v python3.11 || command -v python3)
-# Parallel compile jobs: heavy ggml translation units take ~1 GB each, so cap
-# concurrency by installed memory as well as by core count.
+# Parallel compile jobs: the heaviest translation units peak at 1.87 GiB
+# (mul_mm.comp.cpp) and 1.02 GiB (ggml-vulkan.cpp); all five heaviest overlapping
+# is ~3.4 GiB. Cap concurrency by installed memory as well as core count.
+# Captured with /usr/bin/time -v in
+# scripts/bench/captures/runtime-build-peak-rss-3060ti.txt.
 JOBS ?= $(shell n=$$(nproc 2>/dev/null || echo 4); \
           m=$$(awk '/MemTotal/{printf "%d", $$2/1048576}' /proc/meminfo 2>/dev/null || echo 8); \
           c=$$((m/3)); [ $$c -lt 2 ] && c=2; \

@@ -62,7 +62,7 @@ make start      # Mission Control on :11437; boots with no model at all
 ```
 
 `make model` fetches a SHA-256-verified GGUF and `make runtime` builds `llama-server`
-(`~3 min` cold on a 24-core box; cap the jobs with `make runtime JOBS=4` on 16 GB).
+(`~3 min` cold on a 24-core box; jobs are capped by RAM, `JOBS=4` is a safe override on 16 GB).
 `./start.sh --check` exits non-zero while a binary or model is missing and prints the
 command that fixes each gap.
 

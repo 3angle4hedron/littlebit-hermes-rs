@@ -1,0 +1,58 @@
+runtime build: per-translation-unit peak RSS on the 24-core Ryzen 9 3900X box
+===============================================================================
+Captured 2026-12-17 with `/usr/bin/time -v` on the compile commands recorded in
+runtime/build-linux-vk/compile_commands.json (g++ 13, Vulkan backend). The `-o`
+object path was redirected to a scratch file so the existing build was not
+touched; the compile flags are the ones the Makefile's `make runtime` produced.
+
+Why: the Makefile caps `JOBS` by installed RAM (MemTotal_GiB / 3, min 2, capped
+by nproc) and its comment claimed "~1 GB each". The heaviest translation unit is
+almost twice that.
+
+Reproduce:
+  python3 - <<'PY'
+  import json, subprocess, re
+  cc = json.load(open("runtime/build-linux-vk/compile_commands.json"))
+  for name in ("mul_mm.comp.cpp", "ggml-vulkan.cpp", "ggml.c"):
+      e = next(x for x in cc if x["file"].endswith(name))
+      cmd = re.sub(r"-o\s+\S+\.o", "-o /tmp/out.o", e["command"])
+      subprocess.run(f"cd {e['directory']} && /usr/bin/time -v {cmd}", shell=True)
+  PY
+
+Raw figures:
+
+### mul_mm.comp.cpp (source 58.2 MB) exit=0
+	User time (seconds): 12.46
+	System time (seconds): 1.45
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:14.02
+	Maximum resident set size (kbytes): 1959296   -> 1.87 GiB (1913 MiB)
+	Exit status: 0
+
+### ggml-vulkan.cpp (source 6.6 MB) exit=0
+	User time (seconds): 31.40
+	System time (seconds): 0.87
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:32.30
+	Maximum resident set size (kbytes): 1065288   -> 1.02 GiB (1040 MiB)
+	Exit status: 0
+
+### ggml.c (source 4.1 MB) exit=0
+	User time (seconds): 1.47
+	System time (seconds): 0.07
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.54
+	Maximum resident set size (kbytes): 89648     -> 0.09 GiB (88 MiB)
+	Exit status: 0
+
+### mul_mat_vec.comp.cpp (source 14.3 MB) exit=0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.91
+	Maximum resident set size (kbytes): 336824    -> 0.32 GiB (329 MiB)
+
+### copy_to_quant.comp.cpp (source 4.5 MB) exit=0
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.92
+	Maximum resident set size (kbytes): 139036    -> 0.13 GiB (136 MiB)
+
+Consequence: only ONE translation unit is the 1.87 GiB monster (mul_mm.comp.cpp) and
+only one other (ggml-vulkan.cpp) is ~1 GiB. A JOBS=5 stampede on a 16 GB box, with
+all five heaviest units overlapping, peaks at 1.87 + 1.02 + 0.32 + 0.13 + 0.09 = 3.43 GiB.
+The Makefile's own formula (MemTotal_GiB / 3, floor, min 2, capped by nproc) picks
+JOBS=5 on 16 GB and JOBS=10 on 32 GB; the 32 GB runs (JOBS=10, 2 m 47 s / 3 m 35 s)
+had no OOM. So `JOBS=4` on 16 GB is a margin choice, not a requirement.

@@ -260,8 +260,13 @@ way you get a working `llama-server`, only the GPU offload differs. Force one wi
 `make runtime-vulkan` or `make runtime-cpu`. SPIRV-Headers is fetched and installed
 into `runtime/third_party/` automatically, never system-wide.
 
-Compile concurrency is capped by installed RAM, not just core count, because the
-ggml translation units are heavy: on a 16 GB box use `make runtime JOBS=4`.
+Compile concurrency is capped by installed RAM, not just core count: the Makefile
+formula (`MemTotal_GiB / 3`, min 2, capped by `nproc`) picks `JOBS=10` on the 32 GB
+timing box and `JOBS=5` on a 16 GB one. Measured peak per translation unit is
+1.87 GiB for `mul_mm.comp.cpp`, 1.02 GiB for `ggml-vulkan.cpp`, 0.32 GiB for
+`mul_mat_vec.comp.cpp` and 88 MiB for `ggml.c`, so all five heaviest overlapping is
+~3.4 GiB; the default 5 fits a 16 GB box, and `make runtime JOBS=4` is margin for a
+desktop that is also using the RAM.
 
 Measured cold from empty build directories on the 24-core Ryzen 9 3900X box
 (`JOBS=10`): 2 m 47 s and 3 m 35 s, of which 136–140 s was the compile itself and
