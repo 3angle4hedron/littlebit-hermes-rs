@@ -13,7 +13,9 @@ ambiguous citation. Both fail, because "it is in one of these two" is not a
 provenance claim.
 
 Standard library only; opens the database read-only. Exit 0 only when every span
-resolved to a single carrier.
+resolved to a single carrier. Without a database it prints a loud SKIPPED
+message with the number of spans it could not check and exits 0, the same way
+``--check-ledger`` does.
 """
 from __future__ import annotations
 
@@ -200,21 +202,35 @@ def _label(profile: str | None, msg_id: int, carrier: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--ledger", default=str(eb.LEDGER_PATH))
-    ap.add_argument("--db", required=True, help="Hermes state.db that captured the runs")
+    ap.add_argument("--db", default=None,
+                    help="Hermes state.db that captured the runs "
+                         "(default: $HERMES_STATE_DB, then the single profile under ~/.hermes)")
     args = ap.parse_args(argv)
 
-    ledger, db = Path(args.ledger), Path(args.db)
+    ledger = Path(args.ledger)
     if not ledger.is_file():
         print(f"no ledger at {ledger}", file=sys.stderr)
         return 2
-    if not db.is_file():
-        print(f"no database at {db}", file=sys.stderr)
-        return 2
 
-    results = sweep(ledger, db)
-    if not results:
+    ledger_text = ledger.read_text(encoding="utf-8")
+    ledger_rows = list(rows(ledger_text))
+    if not ledger_rows:
         print(f"{ledger} has no evidence rows to check", file=sys.stderr)
         return 1
+
+    db, why = eb.resolve_db(args.db)
+    if db is None or not db.is_file():
+        detail = f" ({why})" if why else ""
+        where = str(db) if db is not None else "no database selected"
+        spans_total = sum(len(row["spans"]) for row in ledger_rows)
+        print(f"SKIPPED — {where}{detail}, so these {spans_total} spans in "
+              f"{len(ledger_rows)} rows were NOT re-checked.\n"
+              f"           Run this again next to the Hermes profile that captured the runs:\n"
+              f"           python3 scripts/bench/ledger_spans.py --db <profile>/state.db",
+              file=sys.stderr)
+        return 0
+
+    results = sweep(ledger, db)
 
     bad = 0
     for row, span, status, hits in results:

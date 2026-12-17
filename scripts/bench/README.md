@@ -35,6 +35,20 @@ what was and was not verified, rather than a silent pass.
 The script opens the database **read-only** (`mode=ro`) so a live Hermes process
 is never disturbed, and it needs nothing but the standard library.
 
+## Running the checks
+
+Both checks are read-only, standard-library only, and run from the repo root.
+
+| Check | Command | What it needs | What it proves |
+|---|---|---|---|
+| Cited ids | `python3 scripts/bench/extract_benchmarks.py --check-ledger --db ~/.hermes/profiles/gemeni/state.db` | a Hermes `state.db`, or `$HERMES_STATE_DB` | every cited message id exists; with a database selected it also runs the span sweep below. With no database it prints `SKIPPED` plus the number of ids it could not check, then exits 0. |
+| Evidence spans | `python3 scripts/bench/ledger_spans.py --db ~/.hermes/profiles/gemeni/state.db` | the same `state.db` | every backticked span in a ledger row is a verbatim substring of exactly one carrier named in that row's Message cell. With no database it prints `SKIPPED` plus the number of spans it could not check, then exits 0. |
+
+`--check-ledger` is the one command that checks both tiers when a database is
+present. `ledger_spans.py` is the standalone entry point for the span sweep;
+it resolves a profile-qualified citation against that profile's own
+`state.db` just as the ledger check does.
+
 ## Where each published figure lives
 
 Session `local-8f05444949…` in `~/.hermes/profiles/gemeni/state.db` is the

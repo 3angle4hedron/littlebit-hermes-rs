@@ -1,9 +1,12 @@
 """Tier-2 ledger spans: every evidence span must land on exactly one carrier."""
+import contextlib
+import io
 import sqlite3
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "bench"))
@@ -82,6 +85,19 @@ class TestLedgerSpans(unittest.TestCase):
         bad = self._ledger(self.HEADER + "| 9.60 | 1 | `9.61` |\n")
         self.assertEqual(ledger_spans.main(["--ledger", str(ok), "--db", str(db)]), 0)
         self.assertEqual(ledger_spans.main(["--ledger", str(bad), "--db", str(db)]), 1)
+
+    def test_missing_database_skips_loudly_with_the_span_count(self):
+        led = self._ledger(self.HEADER + "| 9.60 | 1 | `9.60` `9.61` |\n")
+        err = io.StringIO()
+        with mock.patch.object(ledger_spans.eb, "resolve_db",
+                               return_value=(None, "two profiles — no safe default")):
+            with contextlib.redirect_stderr(err):
+                code = ledger_spans.main(["--ledger", str(led)])
+        self.assertEqual(code, 0)
+        message = err.getvalue()
+        self.assertIn("SKIPPED", message)
+        self.assertIn("2 spans in 1 rows were NOT re-checked", message)
+        self.assertIn("ledger_spans.py --db <profile>/state.db", message)
 
     def test_a_span_with_a_pipe_inside_is_one_row_not_zero(self):
         # L67/L69 shape: a bracket span contains a literal `|` (or an escaped one),

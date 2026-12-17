@@ -49,7 +49,9 @@ jobs:
         # loudly and exit 0 — the guard against a silent pass is that the skip
         # names the count it did not verify. On Hunter's box the same command
         # exits 1 on any id the database no longer holds.
-        run: python3 scripts/bench/extract_benchmarks.py --check-ledger
+        run: |
+          python3 scripts/bench/extract_benchmarks.py --check-ledger
+          python3 scripts/bench/ledger_spans.py
 
       - name: Business skill packs are valid JSON
         run: |
