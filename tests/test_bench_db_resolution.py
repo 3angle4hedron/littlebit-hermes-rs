@@ -77,6 +77,17 @@ class TestDatabaseResolution(unittest.TestCase):
         self.assertIsNone(db)
         self.assertIn("no state.db", why)
 
+    def test_hermes_home_with_no_profiles_dir_does_not_fall_back_to_dot_hermes(self):
+        # HERMES_HOME pointing at a fresh root (no profiles/ inside) used to fall
+        # through to ~/.hermes/profiles, so a run asked to read one tree checked
+        # a different one. It must report the tree it was given.
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.dict(os.environ, {"HERMES_HOME": d}, clear=False):
+                os.environ.pop("HERMES_STATE_DB", None)
+                db, why = bench.resolve_db(None)
+        self.assertIsNone(db)
+        self.assertIn(str(Path(d) / "profiles"), why)
+
     def test_hermes_home_pointing_at_a_profile_dir_still_finds_profiles(self):
         # This shell exports HERMES_HOME=~/.hermes/profiles/eni; joining blindly
         # produced .../profiles/eni/profiles and reported "no state.db".

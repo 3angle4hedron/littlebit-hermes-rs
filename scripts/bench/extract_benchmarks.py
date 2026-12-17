@@ -52,6 +52,11 @@ def _profiles_dir() -> Path:
             return base
         if base.parent.name == "profiles" and base.parent.is_dir():
             return base.parent
+        # HERMES_HOME names a tree that simply has no profiles/ (a fresh root, a
+        # renamed home, a fixture): report that tree's profiles path and let the
+        # caller say "no state.db" there. Returning ~/.hermes below would check a
+        # different tree than the one the shell asked for.
+        return cand
     return Path.home() / ".hermes" / "profiles"
 
 
