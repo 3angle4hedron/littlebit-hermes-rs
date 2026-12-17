@@ -95,11 +95,22 @@ Verify in two minutes: stock Python, no GPU, no network:
 | Hardware | Model | Size | Prefill | Decode |
 |---|---|---:|---:|---:|
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3 0.6B Q1_0` (LittleBit format 1, 10 threads) — no `.gguf` named in the log, so no filename | — | **14,490 tok/s** | **199.9 tok/s** |
-| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3 0.6B Q4_K - Medium` (10 threads) — no `.gguf` path in the log, so no filename | — | **11,909 tok/s** | **248.4 tok/s** |
+| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3 0.6B Q4_K - Medium` (10 threads) — file from the launch command: `qwen3-0.6b-lb35-skeleton-q4_k.gguf` | — | **11,909 tok/s** | **248.4 tok/s** |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton-140` (140-step) | 230 MiB | not captured | not captured |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-hermes-lb3-q4_k.gguf` (LittleBit-3, quantized `2.52 BPW`, `123.2 MiB` on disk) | 123 MiB | **14,427 tok/s** | **199.6 tok/s** |
 | **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | [`Qwen4-35B-A3B-Uncensored-AD-Q4_K_M`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.11 GiB` VRAM) |
 | **Samsung Galaxy S25 Ultra (`SM-S938W`, 6T `i8mm`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (pushed file, `125.1 MiB`; log description `qwen3 0.6B Q1_0`, 6 threads) | 125 MiB | **944.8 tok/s** | **133.7 tok/s** |
+
+### 3. One prompt, three arms (`The capital of France is`, `-t 10 --temp 0 -n 24`)
+| Arm | Model file | Offload | Prefill | Decode | Ratio (decode) |
+|---|---|---:|---:|---:|---:|
+| F16 / CPU | `qwen3-0.6b-hermes-fluent-f16.gguf` | `-ngl 0` | 87.92 tok/s | 22.17 tok/s | baseline |
+| Q4_K_M / CPU | `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` | `-ngl 0` | 228.77 tok/s | 59.76 tok/s | **2.70×** — quant only |
+| Q4_K_M / Vulkan | `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` | `-ngl 99` | 397.15 tok/s | 292.87 tok/s | **4.90×** — offload only; **13.21×** full bundle |
+
+One shell command (three `littlebit run` legs under `echo` headers) and one tool
+output: assistant msg `2228`, tool msg `2230`. Each ratio takes the two arms that
+differ in exactly one thing; the third is the bundle and is labelled as one.
 
 Every row above is a single captured run with its raw output in a Hermes session
 log, not a best-of-N. `scripts/bench/README.md` lists the session and message id
@@ -150,10 +161,13 @@ Seven honest notes on this table:
   at `14,427 / 199.6`, 10 threads each) are different artifacts whose prefill lands
   0.43% apart and decode 0.15% apart. The prefill column is thread-bound and does
   not separate artifacts; neither row is a re-run of the other.
-- The three-way `87.92 / 228.77 / 397.15` series is **not** in this table. Its
-  message carries no `-m` path and no `-ngl`, so the extractor cannot attribute a
-  file or an offload flag to any leg, and the `4.9×` ratio it suggests is not
-  publishable until the command and the measurement sit in one record.
+- The `87.92 / 228.77 / 397.15` series in table 3 is 24 generated tokens per leg
+  on a 5-token prompt at temperature 0, and the Q4_K_M legs repeated a clause
+  inside those 24 tokens. It is short-window decode between three arms of one
+  command, not a 128/64 headline, and each ratio names the single variable it
+  changes. The launch (`-m` path, `-ngl`) lives in assistant msg `2228`, one
+  message before the output in `2230`; the extractor pairs the two records by
+  tool-call id and `===` section label.
 
 
 The 35B row is a public model, not a private name: base

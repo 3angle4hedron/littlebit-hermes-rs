@@ -481,12 +481,20 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
 def _extract_from_connection(con: sqlite3.Connection, session_prefix: str | None = None) -> list[dict]:
     con.row_factory = sqlite3.Row
     rows: list[dict] = []
-    q = "SELECT id, session_id, role, tool_name, timestamp, content FROM messages WHERE role='tool' ORDER BY id"
+    cols = {row[1] for row in con.execute("PRAGMA table_info(messages)")}
+    has_calls = {"tool_call_id", "tool_calls"} <= cols
+    commands = _command_by_call_id(con, session_prefix) if has_calls else {}
+    sel = "id, session_id, role, tool_name, timestamp, content"
+    if has_calls:
+        sel += ", tool_call_id"
+    q = f"SELECT {sel} FROM messages WHERE role='tool' ORDER BY id"
     for r in con.execute(q):
         sid = r["session_id"] or ""
         if session_prefix and not sid.startswith(session_prefix):
             continue
         flat = _unwrap(r["content"] or "")
+        cmd = commands.get(r["tool_call_id"], "") if has_calls else ""
+        legs = _command_legs(cmd) if cmd else {}
         timings = list(TIMINGS.finditer(flat))
         if "tok/s" not in flat and "ppl" not in flat.lower() and not timings:
             continue
@@ -531,8 +539,11 @@ def _extract_from_connection(con: sqlite3.Connection, session_prefix: str | None
             tail = flat[m.end():m.end() + 400]
             b = BANNER.search(tail)
             artifact_path, artifact_source = _artifact_before(flat, m.start())
+            leg_path, ngl = _leg_at(flat, m.start(), legs)
+            if artifact_path is None and leg_path:
+                artifact_path, artifact_source = leg_path, "command"
             if echo:  # a quoted record has no artifact of its own to claim
-                artifact_path, artifact_source = None, None
+                artifact_path, artifact_source, ngl = None, None, None
             if completion:
                 normal = "DEGENERATE" if degenerate else "ok"
             else:
@@ -552,6 +563,7 @@ def _extract_from_connection(con: sqlite3.Connection, session_prefix: str | None
                 "status": _status(echo, normal),
                 "artifact_path": artifact_path,
                 "artifact_source": artifact_source,
+                "ngl": ngl,
                 "repeat_unit": unit,
                 "line": flat[m.start():m.end()],
             })
@@ -632,6 +644,8 @@ def render(rows: list[dict]) -> list[str]:
                 out.append(f"{'':13}model: {r['banner']}")
             if r.get("artifact_path"):
                 out.append(f"{'':13}artifact: {r['artifact_path']} (via {r['artifact_source']})")
+            if r.get("ngl") is not None:
+                out.append(f"{'':13}flags: -ngl {r['ngl']}")
             if r["status"] == "DEGENERATE":
                 out.append(f"{'':13}output: {r['output_preview']!r}")
                 out.append(f"{'':13}repeat unit: {r['repeat_unit']!r} — do not publish this sample")

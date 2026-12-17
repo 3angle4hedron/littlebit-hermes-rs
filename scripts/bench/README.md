@@ -50,10 +50,11 @@ benchmark session. Message ids are `messages.id` in that database.
 | PPL `485,165,195 → 2,046.5`, 42.2 s, 3.59 GiB | 2011 | `start: loss=57.3806 ce_ppl=485165195.41` → `end: loss=14.5842 ce_ppl=2046.52`, `vram 3680.9 MiB | elapsed: 42.2s` |
 | PPL `1,778,763 → 44.88`, 140 steps, 96.7 s, 2.84 GiB | 2013 | `140-step Skeleton Hybrid: start_ppl=1778763.37 -> end_ppl=44.88 … elapsed=96.72s | vram=2911.7 MiB` |
 | `14,490` prefill / `199.9` decode, 125 MiB | 1633 | `[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]` + live run `227.45` (5-token prompt, 32 generated, repetition loop — not published) |
-| `11,909` prefill / `248.4` decode, 32-step skeleton | 2013 | `[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]`, banner `qwen3 0.6B Q4_K - Medium, 10 threads` |
+| `11,909` prefill / `248.4` decode, 32-step skeleton | 2013 | `[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]`, banner `qwen3 0.6B Q4_K - Medium, 10 threads`; launch command (msg 2012) names `qwen3-0.6b-lb35-skeleton-q4_k.gguf -ngl 99 -t 10` |
 | `944.8` prefill / `133.7` decode, S25 Ultra | 1687 | `[prompt 128 tokens, 944.82 tok/s | generated 64 tokens, 133.69 tok/s]`, on-device `160.79` (5-token prompt, 32 generated, repetition loop — not published) |
 | `14,427` prefill / `199.6` decode, LittleBit-3 `q4_k` (`2.52 BPW`) | 2088 | `quantizing '…-f16.gguf' to '…/qwen3-0.6b-hermes-lb3-q4_k.gguf'` → `[prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]` |
 | `1.71` prefill / `3.70` decode, 35B Qwen4 hybrid, `6.11 GiB` VRAM | 2118 (rates), 2116 (VRAM) | `"timings":{"prompt_n":45,"prompt_per_second":1.7086842891757545,"predicted_n":64,"predicted_per_second":3.7016831200605664}`; launch record `=== HEALTH & VRAM ===` → `6254 MiB, 1581 MiB, 8192 MiB` |
+| Three-arm ladder: F16/CPU `22.17`, Q4_K_M/CPU `59.76`, Q4_K_M/Vulkan `292.87` decode (5-token prompt, 24 generated) | 2230 (output), 2228 (launch command) | `[prompt 5 tokens, 87.92 tok/s \| generated 24 tokens, 22.17 tok/s]`, `228.77 / 59.76`, `397.15 / 292.87`; the `.gguf` paths and `-ngl 0 / 0 / 99` are in the assistant tool_call that issued the run, matched to each `===` section |
 
 Two figures are **not** in the table because they could not be tied to a single
 run, and are recorded here so the omission is deliberate:
@@ -139,3 +140,10 @@ a sample sits that close to the line, re-run it rather than publish it.
    followed directly by a model banner whose pair is complete. `no-output` is
    throughput with no completion and no bench shape to explain it — a capture
    that failed, and never publishable.
+8. A multi-arm run's flags live one message earlier, not only in the output. The
+   extractor pairs each tool message with the assistant `tool_call_id` that
+   issued it, splits the command on its `echo "=== LABEL ==="` markers and the
+   output on the same `=== LABEL ===` headers, and takes the `.gguf` path and
+   `-ngl` from the matching leg (`artifact_source: command`). A leg with no
+   `-ngl` records `None`, never `0`. A ratio still has to name the one variable
+   between its two arms — same prompt, same thread count, one change.

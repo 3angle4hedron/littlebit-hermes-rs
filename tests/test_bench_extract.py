@@ -466,6 +466,101 @@ class TestExtraction(unittest.TestCase):
         self.assertEqual(unclosed, [], "extract() leaked an open sqlite3.Connection")
 
 
+class TestCommandLegAttribution(unittest.TestCase):
+    """A multi-arm run: flags in the assistant tool_call, numbers in the output.
+
+    msg 2228 issued three `littlebit run` legs under `echo "=== LABEL ==="`
+    markers; msg 2230 printed the three measurements under the same headers.
+    Pairing them by tool_call_id and section label is what makes the
+    `22.17 / 59.76 / 292.87` ladder attributable to files and `-ngl` flags.
+    """
+
+    COMMAND = (
+        'echo "=== PLAIN PROMPT ON F16 (CPU) ==="\n'
+        "/opt/lb/dist/linux-x86_64/littlebit run \\\n"
+        "  /m/qwen3-0.6b-hermes-fluent/qwen3-0.6b-hermes-fluent-f16.gguf \\\n"
+        "  -ngl 0 -t 10 --temp 0 -n 24 -p \"The capital of France is\"\n"
+        'echo "=== PLAIN PROMPT ON Q4_K_M (CPU) ==="\n'
+        "/opt/lb/dist/linux-x86_64/littlebit run \\\n"
+        "  /m/qwen3-0.6b-hermes-fluent/qwen3-0.6b-hermes-fluent-q4_k_m.gguf \\\n"
+        "  -ngl 0 -t 10 --temp 0 -n 24 -p \"The capital of France is\"\n"
+        'echo "=== PLAIN PROMPT ON Q4_K_M (VULKAN -ngl 99) ==="\n'
+        "/opt/lb/dist/linux-x86_64/littlebit run \\\n"
+        "  /m/qwen3-0.6b-hermes-fluent/qwen3-0.6b-hermes-fluent-q4_k_m.gguf \\\n"
+        "  -ngl 99 -t 10 --temp 0 -n 24 -p \"The capital of France is\""
+    )
+    OUTPUT = {
+        "output": (
+            "=== PLAIN PROMPT ON F16 (CPU) ===\n"
+            " Paris, and the capital of Italy is Rome. The capital of Spain is Madrid."
+            " The capital of China is Beijing."
+            "[prompt 5 tokens, 87.92 tok/s | generated 24 tokens, 22.17 tok/s]\n\n\n"
+            "=== PLAIN PROMPT ON Q4_K_M (CPU) ===\n"
+            " Paris, and the capital of the United States is Washington, D.C."
+            " The capital of the United States is Washington,"
+            "[prompt 5 tokens, 228.77 tok/s | generated 24 tokens, 59.76 tok/s]\n\n\n"
+            "=== PLAIN PROMPT ON Q4_K_M (VULKAN -ngl 99) ===\n"
+            " Paris, and the capital of the United States is Washington, D.C."
+            " The capital of the United States is Washington,"
+            "[prompt 5 tokens, 397.15 tok/s | generated 24 tokens, 292.87 tok/s]"
+        ),
+        "exit_code": 0,
+    }
+
+    def _make_db(self):
+        tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        tmp.close()
+        con = sqlite3.connect(tmp.name)
+        con.execute(
+            "CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT,"
+            " tool_name TEXT, timestamp REAL, content TEXT, tool_call_id TEXT, tool_calls TEXT)"
+        )
+        calls = [{"id": "call_1", "call_id": "call_1", "type": "function",
+                  "function": {"name": "terminal",
+                               "arguments": json.dumps({"command": self.COMMAND})}}]
+        con.executemany(
+            "INSERT INTO messages VALUES (?,?,?,?,?,?,?,?)",
+            [
+                (1, "local-abc", "assistant", None, 0.0, "", None, json.dumps(calls)),
+                (2, "local-abc", "tool", "terminal", 1.0, json.dumps(self.OUTPUT), "call_1", None),
+            ],
+        )
+        con.commit()
+        con.close()
+        self.addCleanup(Path(tmp.name).unlink)
+        return Path(tmp.name)
+
+    def test_each_leg_gets_its_own_file_and_offload_flag(self):
+        rows = bench.extract(self._make_db())
+        self.assertEqual([r["decode_tok_s"] for r in rows], [22.17, 59.76, 292.87])
+        self.assertEqual([r["ngl"] for r in rows], [0, 0, 99])
+        self.assertEqual(
+            [r["artifact_path"].rsplit("/", 1)[-1] for r in rows],
+            ["qwen3-0.6b-hermes-fluent-f16.gguf",
+             "qwen3-0.6b-hermes-fluent-q4_k_m.gguf",
+             "qwen3-0.6b-hermes-fluent-q4_k_m.gguf"],
+        )
+        self.assertTrue(all(r["artifact_source"] == "command" for r in rows))
+        self.assertTrue(all(r["status"] == "ok" for r in rows))
+
+    def test_a_leg_without_offload_is_none_not_zero(self):
+        legs = bench._command_legs(
+            'echo "=== CPU ===\n/m/a.gguf -t 10\necho "=== GPU ===\n/m/b.gguf -ngl 99"'
+        )
+        self.assertEqual(legs["cpu"], ("/m/a.gguf", None))
+        self.assertEqual(legs["gpu"], ("/m/b.gguf", 99))
+
+    def test_output_section_with_no_matching_command_leg_stays_unattributed(self):
+        self.assertEqual(bench._leg_at("=== OTHER ===\n[x]\n", 10, {"cpu": ("/m/a.gguf", 0)}),
+                         (None, None))
+
+    def test_two_legs_on_one_file_keeps_the_output_order(self):
+        db = self._make_db()
+        rows = bench.extract(db)
+        self.assertNotEqual(rows[1]["artifact_path"], rows[0]["artifact_path"])
+        self.assertEqual(rows[1]["artifact_path"], rows[2]["artifact_path"])
+
+
 class TestLedgerProvenance(unittest.TestCase):
     """The ledger cites message ids; nothing else re-checked that they exist.
 
