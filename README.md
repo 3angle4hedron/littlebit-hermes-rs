@@ -5,7 +5,7 @@
 
 **Teach it a job once with the cloud. Then it does that job forever for $0/token — and refuses to *act* on anything you never taught it.**
 
-A local skill runtime for your agent: a **crystallizer** that turns a cloud workflow into a reusable skill, a **GPU trainer** that distills it into a 125 MiB model, a **stdlib-only** Mission Control console, and a **Hermes Agent plugin** that routes each request to the cheapest thing that can do it. An 8 GB GPU down to a phone.
+A local skill runtime for your agent: a **crystallizer** that turns cloud workflows into reusable skills, a **GPU trainer** that distills them into 125 MiB models, a **stdlib-only** Mission Control console, and a **Hermes Agent plugin** that routes each request to the cheapest thing that can do it. 8 GB GPU down to a phone.
 
 ![Mission Control running on localhost:11437 — Model Architect tab](docs/media/console.png)
 
@@ -26,17 +26,15 @@ Verify in two minutes: stock Python, no GPU, no network:
 - `./start.sh --check` names every missing piece and the fix, exiting non-zero.
 - `make model` fetches a GGUF and verifies its SHA-256 against Hugging Face metadata.
 
-Benchmarks are single-run on the named hardware, not vendor numbers. Every published figure traces to a run: [`scripts/bench/README.md`](scripts/bench/README.md) maps each one to its message id, records the two figures we withdrew and why, and `python3 scripts/bench/extract_benchmarks.py` re-extracts the lot. Apache-2.0, with one carve-out in five lines below.
-
 > **Core Safety Guarantee — Abstain-First Competence Gate**
 > Small local models fail in business when they hallucinate actions they never learned. Every local reflex passes 3 hard gates before executing:
 > 1. **Muscle-Memory Gate:** If the requested skill isn't trained and eval-verified (`mastered`), the runtime **refuses to guess**, tells you plainly, and escalates to your primary model.
 > 2. **Tool Schema & Safety Gate:** Emitted `<tool_call>` JSON must match an explicit per-skill tool allowlist; destructive mutations are blocked in read-only skills.
 > 3. **Calibrated Confidence Gate:** Token logprobs from `llama-server` must clear `confidence_floor` and pass anti-degeneration checks.
 
----
-
 **The limit, stated plainly.** The gates cover *work*, not trivia. Local Chat answers general questions straight from the 125 MiB model, and a 0.6B model gets facts wrong — ask it what a GGUF is and it may well confabulate. Nothing here verifies knowledge. What is verified is that it will not run a skill it was never trained on, and that it says so when it refuses.
+
+---
 
 ## Why This Exists
 
@@ -140,6 +138,9 @@ numbers:
 
 The 6.25 GiB VRAM figure is what `llama-server --cpu-moe --moe-cache-mib 2048 --fit on`
 holds on the card; the experts stay in system RAM.
+
+
+Benchmarks are single-run on the named hardware, not vendor numbers. Every published figure traces to a run: [`scripts/bench/README.md`](scripts/bench/README.md) maps each one to its message id, records the two figures we withdrew and why, and `python3 scripts/bench/extract_benchmarks.py` re-extracts the lot. Apache-2.0, with one carve-out in five lines below.
 
 
 ---
