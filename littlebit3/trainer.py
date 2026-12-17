@@ -693,6 +693,28 @@ def _make_littlebit3_qat_linear_cls():
     return LittleBit3QATLinear
 
 
+def _chunked_cross_entropy(logits_row, labels, chunk: int = 128):
+    """Cross-entropy over [T, V] logits without a float32 copy of the whole row.
+
+    `logits.float()` on a 2,201-token row with a 151,936 vocab is 1.22 GiB — the
+    allocation that OOMs a LoRA run at `max_seq_len` 2,560 on an 8 GB card with a
+    llama-server resident. Summing the loss in token chunks needs one chunk of
+    float32 logits at a time instead.
+    """
+    torch, _, F = _lazy_torch_imports()
+    total = None
+    counted = 0
+    for i in range(0, logits_row.shape[0], chunk):
+        sl = logits_row[i:i + chunk].float()
+        lb = labels[i:i + chunk]
+        part = F.cross_entropy(sl, lb, ignore_index=-100, reduction="sum")
+        total = part if total is None else total + part
+        counted += int((lb != -100).sum())
+    if total is None or counted == 0:
+        return None
+    return total / counted
+
+
 def _make_lora_linear_cls():
     torch, nn, F = _lazy_torch_imports()
 
@@ -1132,13 +1154,21 @@ def run_training(
 
             # Shift for next-token prediction + skip attention sink tokens (`sink_skip`)
             start_pos = min(sink_skip, max(0, logits.shape[1] - 3))
-            shift_logits = logits[0, start_pos:-1, :].float()
             shift_labels = lbl[0, start_pos + 1:]
-
-            if (shift_labels != -100).any():
-                ce_loss = F.cross_entropy(shift_logits, shift_labels, ignore_index=-100)
+            if teacher_cache is None and not use_teacher_kl:
+                # No teacher gather needs the full logits row: chunk the loss so an
+                # 8 GB card can hold a 2,560-token example (see _chunked_cross_entropy).
+                ce_loss = _chunked_cross_entropy(logits[0, start_pos:-1, :], shift_labels)
+                if ce_loss is None:
+                    ce_loss = _chunked_cross_entropy(logits[0, start_pos:-1, :],
+                                                      inp[0, start_pos + 1:])
+                shift_logits = None
             else:
-                ce_loss = F.cross_entropy(shift_logits, inp[0, start_pos + 1:])
+                shift_logits = logits[0, start_pos:-1, :].float()
+                if (shift_labels != -100).any():
+                    ce_loss = F.cross_entropy(shift_logits, shift_labels, ignore_index=-100)
+                else:
+                    ce_loss = F.cross_entropy(shift_logits, inp[0, start_pos + 1:])
 
             kl_loss = torch.zeros((), device=device, dtype=torch.float32)
             mse_loss = torch.zeros((), device=device, dtype=torch.float32)
