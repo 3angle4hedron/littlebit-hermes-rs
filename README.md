@@ -248,6 +248,23 @@ Both are optional and both fail loudly rather than silently: a truncated model
 fails its checksum, a missing binary is reported by `start.sh --check` before
 anything launches.
 
+### Prebuilt binary (no cmake)
+
+The `v0.1.3` release ships a prebuilt `llama-server` for Linux x86_64 — 44 MB, Vulkan,
+built from `runtime/`. It runs on libvulkan, libstdc++ and libgomp and nothing else
+from the repo; it loads the LittleBit format as well as plain GGUF.
+
+```bash
+curl -LO https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/llama-server-linux-x86_64.tar.gz
+tar xzf llama-server-linux-x86_64.tar.gz -C dist/linux-x86_64/
+./start.sh --check
+```
+
+A stock upstream llama.cpp release binary does **not** work for LittleBit-dialect
+GGUFs — it exits with `check_tensor_dims: tensor 'blk.0.attn_q.weight' not found`.
+It does load the default `make model` Qwen3-0.6B Q4_K_M, so upstream binaries are
+usable for that one path and nothing else here.
+
 ### Runtime CLI
 
 `hub/runtime_mgr.py` is the lifecycle manager `start.sh` calls. It works on its

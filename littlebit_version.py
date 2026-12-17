@@ -23,7 +23,7 @@ Two version lines exist on purpose, and they measure different things:
 """
 from __future__ import annotations
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 __version_info__ = tuple(int(part) for part in __version__.split(".") if part.isdigit())
 
 __all__ = ["__version__", "__version_info__"]
