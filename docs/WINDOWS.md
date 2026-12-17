@@ -184,10 +184,17 @@ time on Windows:
 - With the flag, the request reaches huggingface.co, which answers `307` with a
   relative `Location` for the same path (`…/qwen3-0.6b-q4_k_m.gguf?download=true`,
   a self-redirect). In this guest curl received the 109-byte redirect body and
-  did not follow it; `.part` held that text. The launcher's SHA-256 check deletes
-  a file that fails the hash, so this is the safe path — but the 378 MiB download
-  did not complete here, so the branch is exercised and **not** proven end to
-  end on Windows.
+  did not follow it; `.part` held that text. `curl.exe -w "%{http_code}
+  %{num_redirects}"` printed `307 0`; `curl.exe --version` is
+  `curl 7.79.1 (Windows) libcurl/7.79.1 Schannel`. The guest's
+  `HTTPS_PROXY`/`HTTP_PROXY` are `http://10.0.2.100:8888` (curl honours those,
+  not the WinINET system proxy) and `-x ""` fails with `Could not resolve host:
+  huggingface.co`, so there is no direct path to bypass to. From the host the
+  same URL returns `302` to an absolute `us.aws.cdn.hf.co` `Location`, which is
+  the header a Windows machine with real internet sees. The launcher's SHA-256
+  check deletes a file that fails the hash, so this is the safe path — but the
+  378 MiB download did not complete here, so the branch is exercised and **not**
+  proven end to end on Windows.
 
 ## What has NOT been verified
 
