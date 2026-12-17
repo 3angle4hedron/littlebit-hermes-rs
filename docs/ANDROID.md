@@ -5,6 +5,12 @@ from the v0.1.3 release — 5.1 MB, arm64, sha256 `5205659a7b4f52844d9d8429584dc
 Built from the emulator-tested tree; read "not yet run on a physical phone" below
 before relying on it.
 
+**What this build is not.** Same shape as the Windows zip: the APK bundles an arm64
+`llama-server` and a WebView chat page. There is no gate, no ledger, no skill pack in
+it — those run in the Linux Python console. The phone gets a private local chat model;
+the abstain-first runtime is not in this APK.
+
+
 `android-app/` is a one-screen Android client for the local runtime. It is a
 single `Activity` in Java with no AndroidX, built by a shell script — no Gradle
 project, no dependency downloads.

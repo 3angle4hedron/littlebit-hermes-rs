@@ -218,7 +218,8 @@ make start      # Mission Control on :11437
 Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Android
 has a buildable APK (`android-app/`, built and run on an Android 13 emulator — not yet
 on a phone); the ADB shell deploy stays in `android-bundle/`. Windows and macOS are
-untested.
+untested. Both the Windows zip and the APK are **chat-only** — llama-server plus a
+chat page, without the gate or the skill runtime, which live in the Linux console.
 
 A per-user desktop entry: `./scripts/install-desktop.sh` adds **LittleBit Hermes** to
 your app menu with no root; clicking it starts Mission Control and opens it in the

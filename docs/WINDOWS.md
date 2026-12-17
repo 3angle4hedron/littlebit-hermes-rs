@@ -4,6 +4,14 @@
 from the v0.1.3 release — 19 MB, sha256 `09b6c7517225d28a2e0213384432f617da57ba02baeaacf5ed39ca1b281904df`.
 Exercised under Wine only; no real Windows machine has run it.
 
+**What this build is not.** The zip holds `llama-server.exe`, two batch files and a
+README — no Python, no Mission Control, no reflex router, no skill packs. The
+Abstain-First gate that refuses a skill it was never trained on is not in this build;
+it lives in the Linux console. A Windows user gets a private local chat model, not the
+skill runtime, and the stock server here does not load LittleBit-format GGUFs (hence
+the default Qwen3-0.6B Q4_K_M).
+
+
 `packaging/windows/` builds a single zip: the official llama.cpp b12257
 Windows CPU server, pruned to the files the server loads, plus a batch launcher
 that downloads the default model, verifies its SHA-256, starts the server and
