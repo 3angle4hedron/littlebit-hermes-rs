@@ -254,15 +254,23 @@ anything launches.
 
 ### Prebuilt binary (no cmake)
 
-The `v0.1.3` release ships a prebuilt `llama-server` for Linux x86_64 — 44 MB, Vulkan,
-built from `runtime/`. It runs on libvulkan, libstdc++ and libgomp and nothing else
-from the repo; it loads the LittleBit format as well as plain GGUF.
+The `v0.1.3` release ships a prebuilt `llama-server` for Linux x86_64 — a 44 MB binary
+(15 MB tarball), Vulkan, built from `runtime/`. It runs on libvulkan, libstdc++ and
+libgomp and nothing else from the repo; it loads the LittleBit format as well as plain
+GGUF.
 
 ```bash
 curl -LO https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/llama-server-linux-x86_64.tar.gz
+mkdir -p dist/linux-x86_64
 tar xzf llama-server-linux-x86_64.tar.gz -C dist/linux-x86_64/
+(cd dist/linux-x86_64 && sha256sum -c SHA256SUMS)
 ./start.sh --check
 ```
+
+`dist/` is gitignored, so a fresh clone has no `dist/linux-x86_64/` to extract into —
+the `mkdir -p` is required; without it `tar` exits 2 with `Cannot open: No such file or
+directory`. The tarball carries `SHA256SUMS`; the check prints `llama-server: OK` and
+the binary reports `version: 0.9.0-dev (build 12257)`.
 
 A stock upstream llama.cpp release binary does **not** work for LittleBit-dialect
 GGUFs — it exits with `check_tensor_dims: tensor 'blk.0.attn_q.weight' not found`.
