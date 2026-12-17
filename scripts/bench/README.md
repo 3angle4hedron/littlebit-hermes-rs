@@ -86,3 +86,10 @@ a sample sits that close to the line, re-run it rather than publish it.
 4. Never quote a tok/s figure without reading the completion it produced.
 5. `scripts/bench/extract_benchmarks.py` must still find the number after the
    change. If it can't, the number has no provenance.
+6. A database that quotes this script's own output is a notebook, not a capture.
+   An analyst session that pastes a report back into `state.db` would otherwise
+   grow the corpus on every run and close the provenance chain on itself, so the
+   extractor marks those records `self-report` and never counts them.
+7. `no-output` means throughput was printed but the completion was never captured.
+   It is not publishable either — rule 4 cannot be satisfied from a sample whose
+   output nobody read.
