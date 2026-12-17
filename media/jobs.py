@@ -116,12 +116,16 @@ def new_job_id() -> str:
 
 
 def submit_job(entry_id: str, prompt: str = "", params: dict | None = None,
-               *, adapter: str | None = None) -> dict:
+               *, adapter: str | None = None, vram_free_mib: int | None = None,
+               force: bool = False) -> dict:
     """Write a queued job and start `media.runner` in the entry's interpreter.
 
     Returns {"ok": True, "job": ...} — the runner updates the record from
-    "queued" to "running" to "done"/"failed". A missing interpreter or an entry
-    without an adapter fails here, before a job file is written.
+    "queued" to "running" to "done"/"failed". A missing interpreter, an entry
+    without an adapter, or a pinned VRAM need larger than `vram_free_mib` fails
+    here, before a job file is written; `force=True` queues it anyway and records
+    `vram_forced` on the job. Callers that have no probe pass None and skip the
+    VRAM check.
     """
     entry = catalog.get_entry(entry_id)
     if entry is None:
@@ -133,6 +137,15 @@ def submit_job(entry_id: str, prompt: str = "", params: dict | None = None,
     if python is None:
         return {"ok": False,
                 "error": "no interpreter: set LITTLEBIT_MEDIA_PYTHON to a python with the entry's packages"}
+    need = entry.get("vram_mib")
+    vram_forced = False
+    if need and vram_free_mib is not None and need > vram_free_mib:
+        if not force:
+            return {"ok": False,
+                    "error": "%s needs %d MiB VRAM, %d MiB free — free the card or pass force"
+                             % (entry_id, need, vram_free_mib),
+                    "vram_mib": need, "vram_free_mib": vram_free_mib}
+        vram_forced = True
     merged = dict(entry.get("defaults") or {})
     merged.update(params or {})
     job_id = new_job_id()
@@ -156,6 +169,7 @@ def submit_job(entry_id: str, prompt: str = "", params: dict | None = None,
         "pid": None,
         "output": None,
         "vram_peak_mib": None,
+        "vram_forced": vram_forced,
         "error": None,
         "log": log.name,
     }

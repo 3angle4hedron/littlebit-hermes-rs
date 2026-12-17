@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 
@@ -40,13 +41,29 @@ def _cmd_jobs(limit: int) -> int:
     return 0
 
 
+def _free_vram_mib() -> int | None:
+    """Free VRAM from `nvidia-smi`, or None when the probe is unavailable."""
+    try:
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+            text=True, stderr=subprocess.DEVNULL, timeout=5)
+    except Exception:
+        return None
+    for line in out.splitlines():
+        line = line.strip()
+        if line.isdigit():
+            return int(line)
+    return None
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     try:
         params = json.loads(args.params) if args.params else None
     except ValueError as exc:
         print("--params is not JSON: %s" % exc, file=sys.stderr)
         return 2
-    res = jobs.submit_job(args.entry, args.prompt, params)
+    res = jobs.submit_job(args.entry, args.prompt, params,
+                          vram_free_mib=_free_vram_mib(), force=bool(args.force))
     if not res.get("ok"):
         print("error: %s" % res.get("error"), file=sys.stderr)
         return 1
@@ -79,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--entry", required=True)
     p_run.add_argument("--prompt", default="")
     p_run.add_argument("--params", default="", help="JSON object merged over the entry defaults")
+    p_run.add_argument("--force", action="store_true",
+                       help="queue even when the row's pinned VRAM exceeds free memory")
     p_run.add_argument("--wait", action="store_true")
     p_run.add_argument("--timeout", type=float, default=3600)
     args = ap.parse_args(argv)

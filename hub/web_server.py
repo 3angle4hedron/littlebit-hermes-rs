@@ -1403,6 +1403,13 @@ def _media_vram_free_mib() -> int | None:
         return None
 
 
+def media_submit(entry: str, prompt: str = "", params: dict | None = None,
+                 force: bool = False) -> dict:
+    """Admission point for Media Studio: pinned VRAM is checked against live free memory."""
+    return media_jobs.submit_job(entry, prompt, params,
+                                 vram_free_mib=_media_vram_free_mib(), force=force)
+
+
 class HubHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         pass
@@ -1535,8 +1542,9 @@ class HubHandler(BaseHTTPRequestHandler):
             self._send_json(_start_async_download(body.get("source", "")))
         elif parsed.path == "/api/media/generate":
             params = body.get("params") if isinstance(body.get("params"), dict) else None
-            self._send_json(media_jobs.submit_job(str(body.get("entry") or ""),
-                                                  str(body.get("prompt") or ""), params))
+            self._send_json(media_submit(str(body.get("entry") or ""),
+                                         str(body.get("prompt") or ""), params,
+                                         force=bool(body.get("force"))))
         elif parsed.path == "/api/media/cancel":
             self._send_json(media_jobs.cancel_job(str(body.get("job_id") or "")))
         elif parsed.path == "/api/serve":
