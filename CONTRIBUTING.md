@@ -58,6 +58,11 @@ make packs                  # every packs/*.json must parse
 python3 scripts/fold_wordcount.py --max 370
 ```
 
+`make ci` runs all three plus `compileall` over the same seven directories `ci.yml`
+compiles, so it is the one command to run before opening a pull request;
+`tests/test_readme_claims.py` parses both files and fails if the two directory
+lists differ.
+
 Four of these are gates, not suggestions:
 
 | Gate | What fails without it |
