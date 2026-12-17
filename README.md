@@ -368,6 +368,7 @@ call time, so a stack moved off 11435/11436 moves as one piece.
 * [Business Deployment, ROI & Privacy](docs/BUSINESS.md)
 * [Security & Abstain-First Safety Model](SECURITY.md)
 * [Android app — build, what ran, what has not](docs/ANDROID.md)
+* [Windows zip — build, Wine run, what has not](docs/WINDOWS.md)
 * [Contributing](CONTRIBUTING.md)
 
 ## License
