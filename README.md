@@ -225,6 +225,12 @@ make start      # Mission Control on :11437
 takes 0.3 s — and takes `--desktop` (adds the app-menu entry) or `--start` (boots
 Mission Control when it is done).
 
+**Watch it before you trust it:** `make demo` runs three work-shaped prompts through
+the gate (all three refuse, with the reason and the escalation — no model needed) and,
+when a trained arm is on disk, grades it against the support-triage pack's own three
+cases with `scripts/eval_skills.py` on a throwaway port. `make demo --no-execute` is
+the refusal half alone.
+
 Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Windows
 x86_64 has two zips (`packaging/windows/`): a chat-only one (llama-server + chat
 page) and a console one (embeddable CPython 3.12 + `hub/ reflex/ packs/` + the

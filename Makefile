@@ -5,6 +5,7 @@
 #   make model     download Qwen3-0.6B Q4_K_M (378 MiB) and verify its SHA-256
 #   make runtime   build llama-server from runtime/ with Vulkan
 #   make start     boot Mission Control + local OpenAI API
+#   make demo      watch the gate refuse, then watch a trained skill execute
 #   make test      run the test suite (stdlib only, no GPU needed)
 #   make ci        everything a stranger's first clone is judged on
 #
@@ -38,10 +39,10 @@ SPIRV_PREFIX := $(ROOT)/runtime/third_party/spirv-prefix
 SPIRV_REV    := 7944ae8
 SPIRV_DIR    := $(SPIRV_PREFIX)/share/cmake/SPIRV-Headers
 
-.PHONY: help setup doctor model runtime runtime-vulkan runtime-cpu spirv-headers start ui test ci packs clean
+.PHONY: help setup doctor model runtime runtime-vulkan runtime-cpu spirv-headers start ui test ci packs demo clean
 
 help:
-	@sed -n '2,14p' $(MAKEFILE_LIST) | sed 's/^# \{0,1\}//'
+	@sed -n '2,15p' $(MAKEFILE_LIST) | sed 's/^# \{0,1\}//'
 
 setup:
 	@$(PYTHON) -c 'import sys; assert sys.version_info >= (3,10), f"need Python 3.10+, found {sys.version.split()[0]}"' \
@@ -100,6 +101,9 @@ start:
 
 ui:
 	@bash $(ROOT)/start.sh --ui-only
+
+demo:
+	@$(PYTHON) $(ROOT)/scripts/demo.py
 
 test:
 	@$(PYTHON) -m unittest discover -s $(ROOT)/tests -p "test_*.py" -v
