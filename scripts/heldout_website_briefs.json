@@ -1,0 +1,92 @@
+[
+  {
+    "slug": "harborlight-books",
+    "name": "Harborlight Books",
+    "city": "Astoria, OR",
+    "eyebrow": "Independent bookshop in Astoria, OR",
+    "h1": "A small shop with a long memory.",
+    "lede": "New fiction, used paperbacks and a reading room that smells of salt air.",
+    "cta": "Browse this week's shelf",
+    "phone": "503-555-0192",
+    "email": "hello@harborlightbooks.example",
+    "addr": "Hours and address: 1123 Marine Drive, Astoria, OR",
+    "hours": "Tue to Sun 10:00 to 19:00",
+    "services": [
+      [
+        "New fiction",
+        "Staff picks out front, three shelves deep every month."
+      ],
+      [
+        "Used paperbacks",
+        "Trade credit for old spines, priced under ten dollars."
+      ],
+      [
+        "Reading room",
+        "Eight chairs, a kettle and a map of shipwrecks."
+      ]
+    ],
+    "trust": [
+      [
+        "Opened with a borrowed stack",
+        "Two of the original hundreds still sit on the front table."
+      ],
+      [
+        "No caf\u00e9, no laptop noise",
+        "Silence is part of the inventory."
+      ],
+      [
+        "Special orders in a week",
+        "We call you before anything is charged."
+      ]
+    ],
+    "layout": "editorial",
+    "bg": "#f5f0e6",
+    "accent": "#7a2e1d",
+    "display": "serif"
+  },
+  {
+    "slug": "kestrel-climbing",
+    "name": "Kestrel Climbing",
+    "city": "Chattanooga, TN",
+    "eyebrow": "Bouldering gym in Chattanooga, TN",
+    "h1": "Strength you can take outside.",
+    "lede": "Bouldering, roped routes and coaching, three minutes from the river.",
+    "cta": "Book a first climb",
+    "phone": "423-555-0177",
+    "email": "frontdesk@kestrelclimbing.example",
+    "addr": "Hours and address: 840 Tremont Street, Chattanooga, TN",
+    "hours": "Mon to Fri 06:00 to 22:00",
+    "services": [
+      [
+        "Bouldering",
+        "Reset every Tuesday, thirty-five problems from V0 to V10."
+      ],
+      [
+        "Ropes and lead",
+        "Fourteen top-rope lines and five lead walls checked daily."
+      ],
+      [
+        "Movement coaching",
+        "One-hour sessions focused on footwork and breathing."
+      ]
+    ],
+    "trust": [
+      [
+        "Setters who climb outdoors",
+        "Every route is tested on real rock before it hangs here."
+      ],
+      [
+        "Guides on the floor",
+        "Two certified guides on staff every evening."
+      ],
+      [
+        "No initiation fee",
+        "Flat monthly dues, cancel any time."
+      ]
+    ],
+    "layout": "center",
+    "bg": "#0d1117",
+    "accent": "#2dd4bf",
+    "display": "sans"
+  }
+]

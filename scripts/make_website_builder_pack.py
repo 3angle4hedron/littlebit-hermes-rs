@@ -580,7 +580,7 @@ footer{{border-top:1px solid var(--ln);margin-top:1rem;padding:1.2rem 0 2rem;fon
         f"<meta name='description' content='{esc(b['lede'])}'>\\n<style>{css}</style></head>\\n"
         "<body id='top'><a class='skip' href='#main'>Skip to content</a>\\n"
         "<header><nav aria-label='Primary'>"
-        f"<a class='brand' href='#top'>{esc(b['name'])}</a>"
+        f"<a class='brand' href='#top'><svg viewBox='0 0 24 24' width='18' height='18' aria-hidden='true'><circle cx='12' cy='12' r='8' fill='none' stroke='currentColor' stroke-width='2'/></svg>{esc(b['name'])}</a>"
         "<ul><li><a href='#services'>Services</a></li><li><a href='#why'>Why us</a></li>"
         "<li><a href='#contact'>Contact</a></li></ul></nav></header>\\n"
         f"<main id='main'>{hero}{svc}{why}{contact}</main>\\n"
