@@ -234,6 +234,24 @@ class TestExtraction(unittest.TestCase):
         self.assertEqual(rows[0]["status"], "no-output")
         self.assertEqual(bench.publishable(rows), [])
 
+    def test_banner_above_the_bracket_is_not_a_completion(self):
+        # Real capture, gemeni msg 2013 line 0-1: the section banner sits on the
+        # line directly above the throughput tag. Reading it back as the
+        # completion turned a bench row into DEGENERATE with repeat unit "=".
+        payload = {
+            "output": (
+                "=== VERIFY 32-STEP MIXED DENSE-SKELETON + LITTLEBIT-3 GGUF LOADS & RUNS ON VULKAN ===\n"
+                "[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]\n"
+                "qwen3 0.6B Q4_K - Medium, 10 threads\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = bench.extract(db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["status"], "no-output")
+        self.assertEqual(rows[0]["repeat_unit"], "")
+        self.assertEqual(rows[0]["decode_tok_s"], 248.42)
+
     def test_extractor_report_is_not_a_capture(self):
         # An analyst session pasting this script's own output into a db. Harvesting
         # it would close the provenance chain on itself.
