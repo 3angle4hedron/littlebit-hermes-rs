@@ -27,7 +27,7 @@ trained and passed its own eval cases. It is not a guarantee of correctness.
 | Training run, full 0.55 bpw | 42.2 s, 3.59 GiB VRAM, PPL 485,165,195 → 2,046.5 | `littlebit3/trainer.py` run, ledger row |
 | Training run, dense-skeleton 140 steps | 96.7 s, 2.84 GiB VRAM, PPL 1,778,763 → 44.88 | same |
 | Decode, RTX 3060 Ti | 199.9 tok/s (14,490 tok/s prefill) | `llama-server`, Vulkan |
-| Decode, Galaxy S25 Ultra | 133.7 tok/s (944.8 tok/s prefill) | on-device, 32-token prompt |
+| Decode, Galaxy S25 Ultra | 133.7 tok/s (944.8 tok/s prefill) | on-device, 128-token prompt, 64 generated |
 | 35B MoE hybrid on 8 GB VRAM | 3.70 tok/s while holding 6.11 GiB VRAM | `--cpu-moe`, experts in RAM |
 | Abstain behaviour | three work-shaped prompts refused with a named reason | `python3 scripts/abstain_evidence.py` |
 

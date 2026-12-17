@@ -98,6 +98,16 @@ class TestReadmeCommandsAndLinksResolve(unittest.TestCase):
                     broken.append(f"{md.relative_to(ROOT)}: {target}")
         self.assertEqual(broken, [], "broken relative links: " + "; ".join(broken))
 
+    def test_business_doc_quotes_only_numbers_the_readme_publishes(self):
+        # docs/BUSINESS.md said the S25 row was a "32-token prompt" when the
+        # published capture is a 128-token prompt / 64 generated (msg 1687).
+        business = (ROOT / "docs" / "BUSINESS.md").read_text(encoding="utf-8")
+        measured = business.split("## Measured", 1)[1].split("## Not measured", 1)[0]
+        numbers = set(re.findall(r"\d[\d,]*(?:\.\d+)?", measured))
+        missing = sorted(n for n in numbers if n not in README)
+        self.assertEqual(missing, [],
+                         "BUSINESS.md quotes figures README does not publish: " + ", ".join(missing))
+
 
 if __name__ == "__main__":
     unittest.main()
