@@ -215,9 +215,10 @@ make test       # the full suite; no GPU, no network, no model weights needed
 make start      # Mission Control on :11437
 ```
 
-Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. The
-Android path is a shell deploy over ADB (`android-bundle/`), not an installable app;
-Windows and macOS are untested.
+Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Android
+has a buildable APK (`android-app/`, built and run on an Android 13 emulator — not yet
+on a phone); the ADB shell deploy stays in `android-bundle/`. Windows and macOS are
+untested.
 
 A per-user desktop entry: `./scripts/install-desktop.sh` adds **LittleBit Hermes** to
 your app menu with no root; clicking it starts Mission Control and opens it in the
@@ -358,6 +359,7 @@ external weights tree; `LITTLEBIT_MODEL_DIR` names the `make model` download dir
 * [License map — what ships, what it came from](docs/LICENSE-MAP.md)
 * [Business Deployment, ROI & Privacy](docs/BUSINESS.md)
 * [Security & Abstain-First Safety Model](SECURITY.md)
+* [Android app — build, what ran, what has not](docs/ANDROID.md)
 * [Contributing](CONTRIBUTING.md)
 
 ## License
