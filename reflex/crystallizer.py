@@ -163,6 +163,29 @@ def crystallize_workflow(
         city = v["city"]
         slug = re.sub(r"[^a-z0-9]+", "-", cname.lower()).strip("-")
 
+        # Pre-built payloads keep these f-strings free of backslashes so the module
+        # still compiles on Python 3.10 and 3.11 (a backslash inside an f-string
+        # replacement field is only legal from 3.12 on).
+        q = chr(34)
+        html_page = (
+            "<!doctype html><html lang=" + q + "en" + q + "><head><meta charset=" + q + "utf-8" + q + ">"
+            "<meta name=" + q + "viewport" + q + " content=" + q + "width=device-width,initial-scale=1" + q + ">"
+            "<title>" + cname + "</title>"
+            "<style>:root{--accent:" + acc + "}body{font-family:system-ui,sans-serif;margin:0;color:#0f172a;background:#fff}"
+            "header{padding:64px 24px;max-width:960px;margin:0 auto}h1{font-size:42px;margin:0 0 12px}"
+            ".btn{display:inline-block;background:var(--accent);color:#fff;padding:12px 20px;border-radius:8px;"
+            "text-decoration:none;font-weight:600}</style></head><body><header>"
+            "<h1>" + cname + "</h1><p>Trusted " + ind + " serving " + city + ".</p>"
+            "<a class=" + q + "btn" + q + " href=" + q + "#contact" + q + ">" + cta + "</a></header></body></html>"
+        )
+        write_call = {"name": "write_file", "arguments": {"path": "sites/" + slug + "/index.html", "content": html_page}}
+        patch_call = {"name": "patch", "arguments": {
+            "path": "sites/" + slug + "/index.html",
+            "old_string": "<a class=" + q + "btn" + q + " href=" + q + "#contact" + q + ">" + cta + "</a></header></body>",
+            "new_string": ("<a class=" + q + "btn" + q + " href=" + q + "#contact" + q + ">Get Free Estimate</a></header>"
+                           "<footer style=" + q + "padding:24px;max-width:960px;margin:0 auto;color:#64748b" + q + ">"
+                           + cname + " · " + city + "</footer></body>"),
+        }}
         # Example A: End-to-end creation for a brand new client (generalization!)
         examples.append({
             "source": f"crystallized:{clean_id}",
@@ -177,7 +200,7 @@ def crystallize_workflow(
                     f"- Keep semantic HTML + clean dark/light contrast, zero external build dependencies.\n"
                     f"</plan>\n"
                     f"<tool_call>\n"
-                    f"{json.dumps({'name': 'write_file', 'arguments': {'path': f'sites/{slug}/index.html', 'content': f'<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{cname}</title><style>:root{{--accent:{acc}}}body{{font-family:system-ui,sans-serif;margin:0;color:#0f172a;background:#fff}}header{{padding:64px 24px;max-width:960px;margin:0 auto}}h1{{font-size:42px;margin:0 0 12px}}.btn{{display:inline-block;background:var(--accent);color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600}}</style></head><body><header><h1>{cname}</h1><p>Trusted {ind} serving {city}.</p><a class=\"btn\" href=\"#contact\">{cta}</a></header></body></html>'}}, ensure_ascii=False)}\n"
+                    f"{json.dumps(write_call, ensure_ascii=False)}\n"
                     f"</tool_call>"
                 )},
             ],
@@ -196,7 +219,7 @@ def crystallize_workflow(
                     f"- Apply targeted patch replacing '{cta}' with 'Get Free Estimate' and appending a clean footer.\n"
                     f"</plan>\n"
                     f"<tool_call>\n"
-                    f"{json.dumps({'name': 'patch', 'arguments': {'path': f'sites/{slug}/index.html', 'old_string': f'<a class=\"btn\" href=\"#contact\">{cta}</a></header></body>', 'new_string': f'<a class=\"btn\" href=\"#contact\">Get Free Estimate</a></header><footer style=\"padding:24px;max-width:960px;margin:0 auto;color:#64748b\">{cname} · {city}</footer></body>'}}, ensure_ascii=False)}\n"
+                    f"{json.dumps(patch_call, ensure_ascii=False)}\n"
                     f"</tool_call>"
                 )},
             ],
