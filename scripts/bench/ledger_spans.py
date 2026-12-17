@@ -25,17 +25,22 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_benchmarks as eb  # noqa: E402
 
-_CELL_ID = re.compile(r"^(\d+)(?:#(output|call))?$")
+_CELL_ID = re.compile(r"^(?:([A-Za-z0-9][A-Za-z0-9._-]*):)?(\d+)(?:#(output|call))?$")
 _SPAN = re.compile(r"`([^`]+)`")
 
 
-def carriers(cell: str) -> list[tuple[int, str]]:
-    """`2118#output, 2116#output` -> [(2118, 'output'), (2116, 'output')]."""
-    out: list[tuple[int, str]] = []
+def carriers(cell: str) -> list[tuple[str | None, int, str]]:
+    """`2118#output, 4hedron-scary:80665` -> [(None, 2118, 'output'), ('4hedron-scary', 80665, 'output')].
+
+    The leading element is the profile that holds the capture, or None for the
+    database passed to --db. Without it the recapture rows were silently skipped
+    by rows() — a table nobody checks is worse than no table.
+    """
+    out: list[tuple[str | None, int, str]] = []
     for part in cell.split(","):
         m = _CELL_ID.match(part.strip())
         if m:
-            out.append((int(m.group(1)), m.group(2) or "output"))
+            out.append((m.group(1), int(m.group(2)), m.group(3) or "output"))
     return out
 
 
@@ -51,18 +56,31 @@ def rows(ledger_text: str):
             yield {"published": cells[0], "cell": cells[1], "carriers": ids, "spans": spans}
 
 
-def sweep(ledger: Path, db: Path) -> list[tuple[dict, str, str, list[tuple[int, str]]]]:
+def _resolve(profile: str | None, db: Path) -> Path | None:
+    """The state.db a carrier lives in, or None when the profile is absent here."""
+    if profile is None:
+        return Path(db)
+    return eb.profile_db(profile, Path(db))
+
+
+def sweep(ledger: Path, db: Path) -> list[tuple[dict, str, str, list[tuple]]]:
     results = []
     for row in rows(Path(ledger).read_text(encoding="utf-8")):
         for span in row["spans"]:
-            hits = [
-                (msg_id, carrier)
-                for msg_id, carrier in row["carriers"]
-                if eb.verify_source(span, msg_id, Path(db), carrier=carrier)[0]
-            ]
+            hits = []
+            for profile, msg_id, carrier in row["carriers"]:
+                target = _resolve(profile, db)
+                if target is None:
+                    continue
+                if eb.verify_source(span, msg_id, target, carrier=carrier)[0]:
+                    hits.append((profile, msg_id, carrier))
             status = "unique" if len(hits) == 1 else ("ambiguous" if len(hits) > 1 else "unmatched")
             results.append((row, span, status, hits))
     return results
+
+
+def _label(profile: str | None, msg_id: int, carrier: str) -> str:
+    return f"{profile + ':' if profile else ''}{msg_id}#{carrier}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -86,12 +104,15 @@ def main(argv: list[str] | None = None) -> int:
 
     bad = 0
     for row, span, status, hits in results:
-        where = ",".join(f"{i}#{c}" for i, c in (hits or row["carriers"]))
+        where = ",".join(_label(p, i, c) for p, i, c in (hits or row["carriers"]))
         if status == "unique":
             print(f"PASS  {where:<24} {span[:64]!r}")
         else:
             bad += 1
-            print(f"FAIL  {status:<9} {where:<24} {span[:64]!r}", file=sys.stderr)
+            absent = sorted({p for p, _, _ in row["carriers"]
+                             if p is not None and _resolve(p, db) is None})
+            note = f"  [no state.db for profile {', '.join(absent)}]" if absent else ""
+            print(f"FAIL  {status:<9} {where:<24} {span[:64]!r}{note}", file=sys.stderr)
 
     print(f"{ledger.name}: {len(results)} spans — {len(results) - bad} unique, {bad} failed")
     return 0 if bad == 0 else 1

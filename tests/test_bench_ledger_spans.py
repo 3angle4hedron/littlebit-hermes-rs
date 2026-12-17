@@ -48,8 +48,8 @@ class TestLedgerSpans(unittest.TestCase):
             '| 1.71 prefill | 2118#output, 2116#output | `"prompt_per_second":1.70868` `6254 MiB, 1581 MiB, 8192 MiB` |\n')
         results = ledger_spans.sweep(led, db)
         self.assertEqual([(s, st, hits) for _, s, st, hits in results],
-                         [('"prompt_per_second":1.70868', "unique", [(2118, "output")]),
-                          ("6254 MiB, 1581 MiB, 8192 MiB", "unique", [(2116, "output")])])
+                         [('"prompt_per_second":1.70868', "unique", [(None, 2118, "output")]),
+                          ("6254 MiB, 1581 MiB, 8192 MiB", "unique", [(None, 2116, "output")])])
 
     def test_span_present_in_both_carriers_is_ambiguous(self):
         db = self._db([
@@ -67,9 +67,14 @@ class TestLedgerSpans(unittest.TestCase):
         self.assertEqual(ledger_spans.sweep(led, db)[0][2], "unmatched")
 
     def test_bare_id_means_output_carrier(self):
-        self.assertEqual(ledger_spans.carriers("2011"), [(2011, "output")])
+        self.assertEqual(ledger_spans.carriers("2011"), [(None, 2011, "output")])
         self.assertEqual(ledger_spans.carriers("2230#output, 2228#call"),
-                         [(2230, "output"), (2228, "call")])
+                         [(None, 2230, "output"), (None, 2228, "call")])
+
+    def test_a_profile_prefix_is_carried_not_dropped(self):
+        self.assertEqual(ledger_spans.carriers("4hedron-scary:80665, 4hedron-scary:80737#output"),
+                         [("4hedron-scary", 80665, "output"),
+                          ("4hedron-scary", 80737, "output")])
 
     def test_exit_code(self):
         db = self._db([(1, "s", "tool", "terminal", 0, "value 9.60", None, None)])
