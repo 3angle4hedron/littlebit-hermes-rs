@@ -138,6 +138,9 @@ Benchmark claims in this repository are checked rather than asserted:
   local model knows facts.
 - **No guarantee that a mastered skill is correct** — only that it was trained,
   eval-verified against its own cases, and stayed inside its tool allowlist.
-- **No Windows or macOS support.** `start.sh` is bash, `make` is GNU make, and the
-  runtime is built for Linux x86_64 and Termux on Android. See the Install section
-  of the README.
+- **No macOS support.** `start.sh` is bash and `make` is GNU make, so the supported
+  path is Linux x86_64. Two other platforms have code and partial evidence but no
+  support claim: `packaging/windows/` builds a zip that was exercised under Wine —
+  no real Windows machine has run it — and `android-app/` builds an APK that ran on
+  an Android 13 x86_64 emulator, not on a physical phone. The README support line
+  stays at Linux until one of them runs on real hardware.

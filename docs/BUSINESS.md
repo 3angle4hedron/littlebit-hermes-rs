@@ -44,7 +44,7 @@ not published.
 | Cost of a human building a skill | **not measured** |
 | Any ROI or payback period | **not measured**; no customer has run this in production |
 | Throughput under concurrent load | **not measured** on the 0.6B path |
-| Windows / macOS behaviour | **not supported**, not untested-but-probable |
+| Windows / macOS behaviour | **Windows: Wine only**, no real Windows machine has run the launcher; **macOS: unsupported** |
 
 The "$0/token" line is exact and narrow: a request served by the local model
 incurs no API charge. It does not mean the system is free to run.
@@ -63,9 +63,11 @@ incurs no API charge. It does not mean the system is free to run.
 6. Try to make it act on something untrained. It should abstain and name the
    reason. `scripts/abstain_evidence.py` is the reproduction.
 
-Steps 2–3 are the friction today: a Windows or macOS user cannot run this without
-a shell and a compiler. See the Install section of the README for the honest
-platform statement.
+Steps 2–3 are the friction today, and both have a shortcut: the release ships a
+prebuilt `llama-server` (unpack it and skip 3), and `packaging/windows/` builds a
+zip that ran under Wine but not on a real Windows machine. A macOS user still
+needs a shell and a compiler. See the Install section of the README for the
+platform statement it keeps.
 
 ## Before a company ships this
 
