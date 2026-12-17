@@ -44,12 +44,56 @@ def carriers(cell: str) -> list[tuple[str | None, int, str]]:
     return out
 
 
-def rows(ledger_text: str):
-    """Yield the evidence rows: a Message cell with ids and a Raw tool output cell."""
-    for line in ledger_text.splitlines():
-        if not line.startswith("| ") or line.count("|") != 4:
+def _cells(line: str) -> list[str]:
+    """Split a markdown row on unescaped `|`, leaving pipes inside backticks alone.
+
+    Counting pipes instead (`line.count("|") != 4`) dropped the throughput rows:
+    their evidence quotes `[prompt 128 tokens, 14489.95 tok/s | generated 64
+    tokens, 199.91 tok/s]` inside one backticked span, so the row has 5 or 7
+    pipes and the two most-cited rows in the table were skipped before anything
+    was checked (11 of 41 spans). `\\|` is an escaped pipe and becomes a literal
+    `|` in the cell, which is how the three-arm row writes its brackets.
+    """
+    body = line.strip()
+    if body.startswith("|"):
+        body = body[1:]
+    if body.endswith("|"):
+        body = body[:-1]
+    cells, cur, in_code, i = [], [], False, 0
+    while i < len(body):
+        ch = body[i]
+        if ch == "\\" and i + 1 < len(body) and body[i + 1] == "|":
+            cur.append("|")
+            i += 2
             continue
-        cells = [c.strip() for c in line.strip("|").split("|")]
+        if ch == "`":
+            in_code = not in_code
+            cur.append(ch)
+            i += 1
+            continue
+        if ch == "|" and not in_code:
+            cells.append("".join(cur).strip())
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    cells.append("".join(cur).strip())
+    return cells
+
+
+def rows(ledger_text: str):
+    """Yield the evidence rows: a Message cell with ids and a Raw tool output cell.
+
+    Row shape is decided by the cells, not by a pipe count: three cells, the
+    second parsing as carriers and the third containing spans.
+    """
+    for line in ledger_text.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = _cells(line)
+        if len(cells) != 3:
+            continue
         ids = carriers(cells[1])
         spans = _SPAN.findall(cells[2])
         if ids and spans:

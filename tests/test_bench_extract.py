@@ -585,12 +585,19 @@ class TestLedgerProvenance(unittest.TestCase):
     )
 
     def _db(self, ids):
+        # content carries the text each row's span claims, so check_ledger's
+        # tier-2 sweep can resolve it; role='tool' because only a tool output
+        # or its issuing call can carry a claim.
         tmp = Path(tempfile.mkdtemp())
         db = tmp / "state.db"
         con = sqlite3.connect(db)
-        con.execute("create table messages (id integer primary key, content text)")
-        con.executemany("insert into messages (id, content) values (?, '')",
-                        [(i,) for i in ids])
+        con.execute("create table messages (id integer primary key, session_id text, role text,"
+                    " tool_name text, content text, tool_calls text)")
+        body = {2011: "salient_out_err=0.24836", 1633: "14489.95 tok/s"}
+        con.executemany(
+            "insert into messages (id, session_id, role, tool_name, content, tool_calls)"
+            " values (?, 's', 'tool', 'terminal', ?, null)",
+            [(i, body.get(i, "")) for i in ids])
         con.commit()
         con.close()
         return tmp, db

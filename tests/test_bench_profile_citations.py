@@ -42,8 +42,11 @@ def _state_db(path: Path, ids: list[int]) -> Path:
     con = sqlite3.connect(path)
     con.execute("create table messages (id integer primary key, session_id text, role text, "
                 "tool_name text, tool_calls text, content text)")
-    con.executemany("insert into messages (id, role, content) values (?, 'tool', '')",
-                    [(i,) for i in ids])
+    # Each id carries the span text its ledger row claims, so the tier-2 sweep
+    # resolves it to exactly one carrier: 276.28 belongs to 80693, not 80665.
+    body = {80693: "276.28", 2011: "salient_out_err=0.24836"}
+    con.executemany("insert into messages (id, role, content) values (?, 'tool', ?)",
+                    [(i, body.get(i, "")) for i in ids])
     con.commit()
     con.close()
     return path

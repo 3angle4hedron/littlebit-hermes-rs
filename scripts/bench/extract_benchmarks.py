@@ -871,6 +871,32 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
             failed = True
         else:
             print(f"every id cited in {prof} is present in {pdb} ({len(got)} matched)")
+
+    # Tier 2: every evidence span must be a verbatim substring of exactly one of
+    # the carriers named in its row. This is the half that checking ids cannot do:
+    # an id can exist while the text beside it is a paraphrase.
+    try:
+        import ledger_spans  # local import: ledger_spans imports this module
+    except ImportError:
+        print("ledger_spans.py is not next to this script — evidence spans NOT checked",
+              file=sys.stderr)
+        return 1
+    try:
+        results = ledger_spans.sweep(ledger, db)
+    except Exception as exc:  # a broken ledger must read red, not crash
+        print(f"span sweep failed: {exc}", file=sys.stderr)
+        return 2
+    bad = [r for r in results if r[2] != "unique"]
+    for row, span, status, hits in bad:
+        print(f"SPAN {status.upper():9} {row['cell']} {span!r} hits={len(hits)}", file=sys.stderr)
+    if bad:
+        failed = True
+    if results:
+        print(f"evidence spans: {len(results)} — {len(results) - len(bad)} unique, {len(bad)} failed")
+    else:
+        print("evidence spans: none found — the ledger's Raw tool output column is not being read",
+              file=sys.stderr)
+        failed = True
     return 1 if failed else 0
 
 

@@ -83,6 +83,69 @@ class TestLedgerSpans(unittest.TestCase):
         self.assertEqual(ledger_spans.main(["--ledger", str(ok), "--db", str(db)]), 0)
         self.assertEqual(ledger_spans.main(["--ledger", str(bad), "--db", str(db)]), 1)
 
+    def test_a_span_with_a_pipe_inside_is_one_row_not_zero(self):
+        # L67/L69 shape: a bracket span contains a literal `|` (or an escaped one),
+        # so a pipe-count row filter drops the row before any span is checked —
+        # which is how 11 of 41 evidence spans sat unexamined.
+        db = self._db([
+            (1, "s", "tool", "terminal", 0,
+             "=== VULKAN BENCH ===\n[prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]\n"
+             "qwen3 0.6B Q4_K - Medium, 10 threads\n", None, None),
+        ])
+        row = "| `14,427` prefill | 1 | `[prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]` |\n"
+        led = self._ledger(self.HEADER + row)
+        got = list(ledger_spans.rows(led.read_text()))
+        self.assertEqual(len(got), 1)
+        self.assertEqual(len(got[0]["spans"]), 1)
+        self.assertEqual(got[0]["spans"][0],
+                         "[prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]")
+        results = ledger_spans.sweep(led, db)
+        self.assertEqual([st for _, _, st, _ in results], ["unique"])
+
+    def test_escaped_pipe_in_the_three_arm_row_becomes_a_literal(self):
+        # L69 writes `\|` inside the backticked bracket; P findall must yield the
+        # unescaped text the record actually prints.
+        line = ("| Three-arm | 2230#output | `[prompt 5 tokens, 87.92 tok/s \\| generated 24 tokens, 22.17 tok/s]`"
+                " `-ngl 99 -t 10` |\n")
+        cells = ledger_spans._cells(line)
+        self.assertEqual(len(cells), 3)
+        spans = ledger_spans._SPAN.findall(cells[2])
+        self.assertEqual(spans[0], "[prompt 5 tokens, 87.92 tok/s | generated 24 tokens, 22.17 tok/s]")
+        self.assertEqual(spans[1], "-ngl 99 -t 10")
+        self.assertEqual(ledger_spans.carriers(cells[1]), [(None, 2230, "output")])
+
+    def test_a_span_echoed_by_the_run_is_ambiguous_across_carriers(self):
+        # `-ngl 99` appears in the launch command and again in the harness's own
+        # banner line in the output — a command span the run echoed proves the
+        # label, not the launch, and the ambiguity branch must catch it.
+        db = self._db([
+            (2228, "s", "assistant", None, 0, "",
+             '[{"id":"c","function":{"name":"terminal","arguments":"llama-server -m x.gguf -ngl 99 -t 10"}}]', None),
+            (2230, "s", "tool", "terminal", 0,
+             "=== PLAIN PROMPT ON Q4_K_M (VULKAN -ngl 99) ===\n[prompt 5 tokens, 87.92 tok/s | generated 24 tokens, 22.17 tok/s]\n",
+             None, None),
+        ])
+        led = self._ledger(self.HEADER + "| 292.87 | 2230#output, 2228#call | `-ngl 99` |\n")
+        res = ledger_spans.sweep(led, db)
+        self.assertEqual(res[0][2], "ambiguous")
+        self.assertEqual(len(res[0][3]), 2)
+
+    def test_the_shipped_ledger_has_no_unchecked_row_shape(self):
+        # No evidence row may be silently skipped: every 3-cell row whose second
+        # cell parses as carriers must yield at least one span.
+        text = ledger_spans.LEDGER.read_text(encoding="utf-8") if hasattr(ledger_spans, "LEDGER") else \
+            (Path(__file__).resolve().parent.parent / "scripts/bench/README.md").read_text(encoding="utf-8")
+        checked = {r["cell"]: r for r in ledger_spans.rows(text)}
+        skipped = []
+        for line in text.splitlines():
+            if not line.lstrip().startswith("|"):
+                continue
+            cells = ledger_spans._cells(line)
+            if len(cells) == 3 and ledger_spans.carriers(cells[1]) and ledger_spans._SPAN.findall(cells[2]):
+                if cells[1] not in checked:
+                    skipped.append(cells[1])
+        self.assertEqual(skipped, [])
+
 
 if __name__ == "__main__":
     unittest.main()
