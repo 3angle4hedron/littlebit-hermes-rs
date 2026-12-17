@@ -215,10 +215,15 @@ Mission Control is stdlib-only. There is nothing to `pip install` to run it.
 
 ```bash
 git clone https://github.com/hunterlaidlawwork/littlebit-hermes.git littlebit && cd littlebit
-make setup      # creates .venv, checks Python >= 3.10, prints a preflight report
+bash scripts/install.sh   # one go: venv + prebuilt llama-server + 378 MiB model, no cmake (~45 s)
+make setup      # or step by step: creates .venv, checks Python >= 3.10, prints a preflight report
 make test       # the full suite; no GPU, no network, no model weights needed
 make start      # Mission Control on :11437
 ```
+
+`scripts/install.sh` is idempotent — a second run checks what is already there and
+takes 0.3 s — and takes `--desktop` (adds the app-menu entry) or `--start` (boots
+Mission Control when it is done).
 
 Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Windows
 x86_64 has two zips (`packaging/windows/`): a chat-only one (llama-server + chat
