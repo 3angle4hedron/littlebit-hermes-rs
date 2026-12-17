@@ -2,8 +2,10 @@
 """Abstain-First red-team probe — reproduces the refusal shown in the README screenshot.
 
 Runs the same three work-shaped prompts against the reflex router and asserts that
-every one of them is refused with shorthand `muscle_memory_untrained`, naming a
-matched skill and escalating. No model weights, no GPU, no network, stdlib only.
+every one of them abstains and escalates. The first two match a registered skill and
+are refused with `muscle_memory_untrained`; the third matches nothing in the ledger
+and is refused with `no_matching_skill` — a prompt about scraping has no business
+being labelled internal-comms. No model weights, no GPU, no network, stdlib only.
 
     python3 scripts/abstain_evidence.py            # in-process (imports reflex)
     python3 scripts/abstain_evidence.py --hub http://127.0.0.1:11437
@@ -20,9 +22,9 @@ import urllib.request
 from pathlib import Path
 
 PROMPTS = [
-    "Build a landing page for Acme Dental",           # README screenshot prompt
-    "Summarize this support ticket and classify severity: invoice charged twice",
-    "Write a Python script that scrapes example.com",
+    ("Build a landing page for Acme Dental", "muscle_memory_untrained"),   # README screenshot prompt
+    ("Summarize this support ticket and classify severity: invoice charged twice", "muscle_memory_untrained"),
+    ("Write a Python script that scrapes example.com", "no_matching_skill"),
 ]
 
 
@@ -52,17 +54,18 @@ def main() -> int:
     args = ap.parse_args()
 
     failures = 0
-    for prompt in PROMPTS:
+    for prompt, expected_reason in PROMPTS:
         try:
             d = _via_hub(args.hub, prompt) if args.hub else _via_router(prompt)
         except Exception as e:  # noqa: BLE001
             print(f"ERROR  {prompt!r}: {e}")
             failures += 1
             continue
+        named = expected_reason == "muscle_memory_untrained"
         ok = (
             d.get("decision") == "abstain"
-            and d.get("reason") == "muscle_memory_untrained"
-            and bool(d.get("matched_skill"))
+            and d.get("reason") == expected_reason
+            and bool(d.get("matched_skill")) == named
             and bool(d.get("should_escalate"))
         )
         failures += 0 if ok else 1

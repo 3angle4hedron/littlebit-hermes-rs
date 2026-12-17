@@ -93,16 +93,21 @@ def _parse_skill_frontmatter(skill_md: Path) -> dict[str, str]:
     return {"name": name, "description": desc, "body": txt[:2000]}
 
 
-def _extract_triggers(name: str, desc: str) -> list[str]:
-    base = [name.replace("-", " ").replace("_", " ")]
-    words = [w for w in re.findall(r"[a-z0-9]{3,}", (name + " " + desc).lower())
-             if w not in {"use", "when", "the", "and", "for", "with", "that", "this", "from", "into", "your", "skill"}]
-    seen = set(base)
-    for w in words[:10]:
-        if w not in seen:
-            seen.add(w)
-            base.append(w)
-    return base
+def _extract_triggers(name: str, desc: str = "") -> list[str]:
+    """Triggers come from the skill's own name, never from description prose.
+
+    Harvesting the description put "write", "all", "help", "resources", "kinds"
+    on the trigger list of every hot-loaded skill. Any one of those appearing in
+    a prompt scored a phrase hit (0.45) and cleared the 0.22 match threshold —
+    which is how "Write a Python script that scrapes example.com" was reported
+    as skill internal-comms. The description still contributes to match_skill's
+    token overlap; it just no longer mints trigger phrases.
+    """
+    phrases = {
+        name.replace("-", " ").replace("_", " ").strip(),
+        name.strip(),
+    }
+    return [p for p in sorted(phrases) if p]
 
 
 def _load_hotload_state() -> dict[str, Any]:

@@ -67,8 +67,18 @@ class SkillRecord:
         return d
 
 
+_STOPWORDS = frozenset(
+    "a an and are as at be by can do for from has have how if in into is it its of on or "
+    "our that the their them then there these this to was were what when where which who "
+    "will with your you".split()
+)
+
+
 def _tokenize(text: str) -> set[str]:
-    return {t for t in re.findall(r"[a-z0-9_]+", (text or "").lower()) if len(t) >= 2}
+    return {
+        t for t in re.findall(r"[a-z0-9_]+", (text or "").lower())
+        if len(t) >= 2 and t not in _STOPWORDS
+    }
 
 
 class CompetenceLedger:
@@ -145,8 +155,11 @@ class CompetenceLedger:
         best_rec: SkillRecord | None = None
         best_score = 0.0
         for rec in self.skills.values():
-            # Exact phrase hits in triggers carry high weight
-            phrase_hits = sum(1 for tr in rec.triggers if tr.lower() in p_low)
+            # Word-boundary match: "all" must not hit "small", "set" not "reset".
+            phrase_hits = sum(
+                1 for tr in rec.triggers
+                if tr and re.search(rf"(?<![a-z0-9]){re.escape(tr.lower())}(?![a-z0-9])", p_low)
+            )
             trigger_toks = _tokenize(" ".join(rec.triggers + [rec.title, rec.domain, rec.description]))
             overlap = len(p_toks & trigger_toks)
             score = (phrase_hits * 0.45) + (overlap / max(len(p_toks), 3)) * 0.65
