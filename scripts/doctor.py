@@ -147,6 +147,14 @@ def main() -> int:
     heading("Models")
     models = find_models()
     env_model = os.environ.get("LITTLEBIT_MODEL")
+    if env_model:
+        ep = Path(env_model).expanduser()
+        if ep.is_file():
+            ep = ep.resolve()
+            if all(m.resolve() != ep for m in models):
+                models.insert(0, ep)
+        else:
+            line(WARN, "LITTLEBIT_MODEL", f"{env_model} does not exist")
     if models:
         for m in models[:6]:
             line(OK, m.parent.name, f"{m.name} — {m.stat().st_size / 2**20:.0f} MiB")
@@ -156,8 +164,6 @@ def main() -> int:
         line(BAD, "weights", "no .gguf under models/",
              "make model   (Qwen3-0.6B Q4_K_M, 378 MiB, SHA-256 verified)")
         blockers.append("model")
-    if env_model and not Path(env_model).is_file():
-        line(WARN, "LITTLEBIT_MODEL", f"{env_model} does not exist")
 
     heading("Hardware")
     try:
