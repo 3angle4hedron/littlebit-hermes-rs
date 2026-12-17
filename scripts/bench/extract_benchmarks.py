@@ -100,6 +100,11 @@ def is_degenerate(completion: str, min_repeat: int = 3, max_period: int = 80) ->
     47-character sentence (period 47); passes two natural-English samples.
     """
     tail = "".join(completion.split())[-240:]
+    # Whitespace-only output is a loop too: a model that emits nothing but
+    # newlines has stopped producing text, and normalising it away would let the
+    # sample through as clean.
+    if completion and not completion.strip():
+        return True, "<whitespace>"
     if len(tail) < 16:
         return False, ""
     for period in range(1, max_period + 1):
@@ -112,6 +117,21 @@ def is_degenerate(completion: str, min_repeat: int = 3, max_period: int = 80) ->
             i -= period
         if reps >= min_repeat:
             return True, unit[:40]
+
+    # Exact tiling of the whole tail, with no cap on the unit length and no
+    # dependence on punctuation. A 64-token generation can emit a clause twice
+    # and hit the limit; if that clause is longer than max_period and carries no
+    # sentence terminator, neither the period scan above nor the sentence check
+    # below sees it. Both real shapes are caught here:
+    #   "<95-char clause><95-char clause>"   period 95, two repeats, no '.'
+    #   "<102-char sentence>. <same>."       caught by the sentence check too
+    for period in range(1, len(tail) // 2 + 1):
+        reps, remainder = divmod(len(tail), period)
+        if reps < 2 or remainder:
+            continue
+        if tail == tail[:period] * reps:
+            return True, tail[:period][:40]
+
     # Longer loops: a repeated clause or sentence can exceed the 240-char period
     # window above (the 140-step skeleton checkpoint emits a 102-character
     # sentence twice in a row and slips past a period scan capped at 80), so

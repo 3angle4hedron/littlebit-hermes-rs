@@ -55,12 +55,26 @@ Observed in this project's own logs:
 | msg 2013 | 268.88 | `return return return …` | DEGENERATE |
 | msg 2225 | 322.52 | 32 × newline | DEGENERATE |
 
-Thresholds: three exact repetitions of a unit up to 80 characters, or four
-consecutive identical whitespace-separated tokens. Calibrated so that natural
-prose which reuses a phrase is not rejected. A completion repeating a unit only
-twice is **not** flagged — the test trades a little sensitivity for no false
-positives, and a sample that close to the line should be re-run rather than
-published.
+Thresholds, in the order they run:
+
+1. **Whitespace-only output** — the model emitted nothing but newlines; it has
+   stopped producing text.
+2. **Period scan** — three exact repetitions of a unit up to 80 characters, or
+   four consecutive identical whitespace-separated tokens.
+3. **Whole-tail tiling** — the normalised tail divides exactly into two or more
+   identical parts, with no cap on the unit length and no dependence on
+   punctuation. This catches a clause longer than the period-scan cap emitted
+   twice and cut off by the token limit, which is a realistic 64-token failure and
+   invisible to both other checks.
+4. **Sentence repeat** — two or more identical sentences of 20+ characters.
+
+Calibrated so natural prose that reuses a phrase is not rejected.
+
+**Known boundary:** the filter flags tails that *tile exactly*. A completion that
+loops once and then recovers, or that repeats a clause twice inside otherwise
+varied text, is not flagged. That is deliberate — tightening further starts
+rejecting legitimate prose, and a false positive discards a real measurement. If
+a sample sits that close to the line, re-run it rather than publish it.
 
 ## Rules for adding a number
 

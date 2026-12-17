@@ -86,6 +86,30 @@ class TestDegeneracyFilter(unittest.TestCase):
             with self.subTest(name):
                 self.assertFalse(bench.is_degenerate(text)[0], f"{name!r} was over-rejected")
 
+    def test_catches_long_unit_repeated_twice_without_punctuation(self):
+        # Realistic in a 64-token generation: a clause longer than the period
+        # scan's cap, emitted twice, with no sentence terminator to split on.
+        # Neither the period scan nor the sentence check can see this; the
+        # whole-tail tiling check must.
+        unit = "the assistant should not invent tool calls that were never trained and verified by the runtime "
+        degenerate, unit_out = bench.is_degenerate(unit * 2)
+        self.assertTrue(degenerate, "a 95-char clause emitted twice is a loop")
+        self.assertIn("theassistant", unit_out)
+
+        longer = ("the system refuses to act because the skill was never mastered and the ledger has no verified examples ")
+        self.assertTrue(bench.is_degenerate(longer * 2)[0])
+
+    def test_whitespace_only_output_is_a_loop(self):
+        # A model emitting only newlines has stopped producing text; normalising
+        # it away would let the sample through as clean.
+        degenerate, unit = bench.is_degenerate("\n" * 32)
+        self.assertTrue(degenerate)
+        self.assertEqual(unit, "<whitespace>")
+
+    def test_passes_prose_that_restates_a_clause(self):
+        text = ("Build it once with the cloud. Build it once with the cloud and it runs forever.")
+        self.assertFalse(bench.is_degenerate(text)[0])
+
     def test_short_text_is_not_judged(self):
         self.assertFalse(bench.is_degenerate("ok")[0])
 
