@@ -260,6 +260,24 @@ class TestExtraction(unittest.TestCase):
         ]
         self.assertEqual([r["msg_id"] for r in bench.publishable(rows)], [1])
 
+    def test_render_label_cannot_disagree_with_the_tally(self):
+        # The printed label used to be hardcoded `ok` for perplexity and salient
+        # rows, so a self-report row read as publishable while the counter rejected
+        # it. Every rendered tag must be the row's own status.
+        rows = [
+            {"kind": "salient", "msg_id": 1, "session": "s", "salient_out_err": 0.61,
+             "salient_cos": 0.79, "status": "self-report"},
+            {"kind": "perplexity", "msg_id": 2, "session": "s", "start_ppl": 1.0,
+             "end_ppl": 2.0, "elapsed_s": None, "status": "self-report"},
+            {"kind": "throughput", "msg_id": 3, "session": "s", "prefill_tok_s": 4.62,
+             "decode_tok_s": 227.45, "prompt_tokens": 5, "generated_tokens": 32,
+             "banner": "", "status": "ok", "output_preview": "", "repeat_unit": ""},
+        ]
+        tags = [line[1:line.index("]")].strip() for line in bench.render(rows)]
+        self.assertEqual(tags, [r["status"] for r in rows])
+        self.assertEqual(len(bench.publishable(rows)), 1)
+        self.assertIn("| self-report |", bench.to_markdown(rows))
+
 
 if __name__ == "__main__":
     unittest.main()

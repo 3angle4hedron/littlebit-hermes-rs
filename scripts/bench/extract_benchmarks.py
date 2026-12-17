@@ -336,6 +336,34 @@ def publishable(rows: list[dict]) -> list[dict]:
     return [r for r in rows if r["status"] == PUBLISHABLE]
 
 
+def render(rows: list[dict]) -> list[str]:
+    """One line per record, labelled with the status the counter reads.
+
+    The label used to be hardcoded `ok` for perplexity and salient rows, so a
+    self-report salient row printed as ok while the tally counted it as rejected.
+    Both now read ``r["status"]``; a test asserts they cannot diverge again.
+    """
+    out: list[str] = []
+    for r in rows:
+        tag = r["status"]
+        if r["kind"] == "throughput":
+            out.append(f"[{tag:>10}] msg {r['msg_id']:<6} {r['session']} "
+                       f"{r['prefill_tok_s']:>10,.2f} prefill | {r['decode_tok_s']:>8.2f} decode tok/s")
+            if r["banner"]:
+                out.append(f"{'':13}model: {r['banner']}")
+            if r["status"] == "DEGENERATE":
+                out.append(f"{'':13}output: {r['output_preview']!r}")
+                out.append(f"{'':13}repeat unit: {r['repeat_unit']!r} — do not publish this sample")
+        elif r["kind"] == "perplexity":
+            out.append(f"[{tag:>10}] msg {r['msg_id']:<6} {r['session']} "
+                       f"PPL {r['start_ppl']:,.2f} -> {r['end_ppl']:,.2f}"
+                       + (f" in {r['elapsed_s']}s" if r.get("elapsed_s") else ""))
+        else:
+            out.append(f"[{tag:>10}] msg {r['msg_id']:<6} {r['session']} "
+                       f"salient_out_err {r['salient_out_err']} · cos {r['salient_cos']}")
+    return out
+
+
 def to_markdown(rows: list[dict]) -> str:
     out = ["| kind | msg | session | measurement | output | status |", "|---|---:|---|---|---|---|"]
     for r in rows:
@@ -344,10 +372,10 @@ def to_markdown(rows: list[dict]) -> str:
             out.append(f"| throughput | {r['msg_id']} | `{r['session']}` | {meas} | {r['banner'] or '—'} | {r['status']} |")
         elif r["kind"] == "perplexity":
             meas = f"PPL **{r['start_ppl']:,.2f} → {r['end_ppl']:,.2f}**" + (f" in {r['elapsed_s']}s" if r.get("elapsed_s") else "")
-            out.append(f"| perplexity | {r['msg_id']} | `{r['session']}` | {meas} | — | ok |")
+            out.append(f"| perplexity | {r['msg_id']} | `{r['session']}` | {meas} | — | {r['status']} |")
         else:
             meas = f"salient_out_err **{r['salient_out_err']}** · cos {r['salient_cos']}"
-            out.append(f"| salient | {r['msg_id']} | `{r['session']}` | {meas} | — | ok |")
+            out.append(f"| salient | {r['msg_id']} | `{r['session']}` | {meas} | — | {r['status']} |")
     return "\n".join(out)
 
 
@@ -384,23 +412,7 @@ def main() -> int:
     if args.md:
         print(to_markdown(rows))
     else:
-        for r in rows:
-            tag = r["status"]
-            if r["kind"] == "throughput":
-                print(f"[{tag:>10}] msg {r['msg_id']:<6} {r['session']} "
-                      f"{r['prefill_tok_s']:>10,.2f} prefill | {r['decode_tok_s']:>8.2f} decode tok/s")
-                if r["banner"]:
-                    print(f"{'':13}model: {r['banner']}")
-                if r["status"] == "DEGENERATE":
-                    print(f"{'':13}output: {r['output_preview']!r}")
-                    print(f"{'':13}repeat unit: {r['repeat_unit']!r} — do not publish this sample")
-            elif r["kind"] == "perplexity":
-                print(f"[{'ok':>10}] msg {r['msg_id']:<6} {r['session']} "
-                      f"PPL {r['start_ppl']:,.2f} -> {r['end_ppl']:,.2f}"
-                      + (f" in {r['elapsed_s']}s" if r.get("elapsed_s") else ""))
-            else:
-                print(f"[{'ok':>10}] msg {r['msg_id']:<6} {r['session']} "
-                      f"salient_out_err {r['salient_out_err']} · cos {r['salient_cos']}")
+        print("\n".join(render(rows)))
 
     good = publishable(rows)
     bad = [r for r in rows if r["status"] == "DEGENERATE"]
