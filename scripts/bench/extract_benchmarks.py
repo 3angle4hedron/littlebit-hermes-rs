@@ -341,6 +341,85 @@ def _artifact_before(text: str, pos: int) -> tuple[str | None, str | None]:
     return None, None
 
 
+# A/B harness runs put the launch in the *assistant* message that issued the tool
+# call, not in the tool output: three legs under `echo "=== LABEL ==="` markers,
+# each with its own `.gguf` path and `-ngl` flag, and the matching measurement
+# under the same `=== LABEL ===` header in the output (msg 2228 -> 2230). Without
+# pairing the two, a multi-arm record looks unattributable even though both the
+# command and the measurement sit in the same session, one message apart.
+ECHO_HEADER = re.compile(r'echo\s+"?===\s*(.+?)\s*==="?')
+OUT_HEADER = re.compile(r"^===\s*(.+?)\s*===\s*$", re.MULTILINE)
+NGL_FLAG = re.compile(r"(?:^|\s)-ngl\s+(\d+)")
+GGUF_ARG = re.compile(r"([^\s\"']+\.gguf)")
+
+
+def _norm_label(label: str) -> str:
+    return " ".join(label.split()).lower()
+
+
+def _command_by_call_id(con: sqlite3.Connection, session_prefix: str | None = None) -> dict[str, str]:
+    """Map each assistant tool_call id to the shell command that issued it."""
+    cols = {row[1] for row in con.execute("PRAGMA table_info(messages)")}
+    if "tool_call_id" not in cols:
+        return {}
+    out: dict[str, str] = {}
+    q = "SELECT session_id, tool_calls FROM messages WHERE role='assistant' AND tool_calls IS NOT NULL"
+    for r in con.execute(q):
+        if session_prefix and not (r["session_id"] or "").startswith(session_prefix):
+            continue
+        try:
+            calls = json.loads(r["tool_calls"] or "[]")
+        except (TypeError, ValueError):
+            continue
+        for c in calls or []:
+            call_id = c.get("call_id") or c.get("id")
+            fn = c.get("function") or {}
+            try:
+                args = json.loads(fn.get("arguments") or "{}")
+            except (TypeError, ValueError):
+                continue
+            cmd = args.get("command")
+            if call_id and isinstance(cmd, str) and cmd:
+                out[call_id] = cmd
+    return out
+
+
+def _command_legs(command: str) -> dict[str, tuple[str | None, int | None]]:
+    """Split a multi-leg shell command by its `=== LABEL ===` echoes.
+
+    Returns ``{normalised label: (gguf path, -ngl value)}``. A leg that names no
+    ``-ngl`` gets ``None`` rather than a guessed 0: absent is not zero.
+    """
+    marks = list(ECHO_HEADER.finditer(command))
+    legs: dict[str, tuple[str | None, int | None]] = {}
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(command)
+        seg = command[m.end():end]
+        path = GGUF_ARG.search(seg)
+        ngl = NGL_FLAG.search(seg)
+        legs[_norm_label(m.group(1))] = (
+            path.group(1) if path else None,
+            int(ngl.group(1)) if ngl else None,
+        )
+    return legs
+
+
+def _leg_at(flat: str, pos: int, legs: dict[str, tuple[str | None, int | None]]
+            ) -> tuple[str | None, int | None]:
+    """The command leg whose output section contains ``pos``."""
+    if not legs:
+        return None, None
+    label = None
+    for h in OUT_HEADER.finditer(flat):
+        if h.end() <= pos:
+            label = _norm_label(h.group(1))
+        else:
+            break
+    if label is None:
+        return None, None
+    return legs.get(label, (None, None))
+
+
 def _bench_shape(flat: str, bracket_end: int, prompt_tokens: int, generated_tokens: int,
                  completion: str) -> bool:
     """True when a row is a bench-timing run, decided by shape rather than by a word.

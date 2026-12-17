@@ -6,10 +6,12 @@ repeated in five files is five versions, and the one that drifts is always the
 one a stranger reads first.
 
 Release policy: **0.1.x**, pre-1.0, because the plugin API and the skill-pack
-schema can still change without a deprecation cycle. The first public release is
-`v0.1.0`, then `v0.1.1` once the archived tarball needed a licence GitHub could
-read; a tag that claims 1.x while the package says 0.1.x invents a history
-the git log does not contain.
+schema can still change without a deprecation cycle. `v0.1.0` was the first
+public release, `v0.1.1` fixed the licence GitHub could not read, and `v0.1.2`
+is the first archive whose README carries the corrected benchmark numbers — the
+earlier two still quote a throughput figure this project withdrew. A tag that
+claims 1.x while the package says 0.1.x invents a history the git log does not
+contain.
 
 Two version lines exist on purpose, and they measure different things:
 
@@ -21,7 +23,7 @@ Two version lines exist on purpose, and they measure different things:
 """
 from __future__ import annotations
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 __version_info__ = tuple(int(part) for part in __version__.split(".") if part.isdigit())
 
 __all__ = ["__version__", "__version_info__"]
