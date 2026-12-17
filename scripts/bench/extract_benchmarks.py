@@ -709,25 +709,37 @@ LEDGER_PATH = Path(__file__).resolve().parent / "README.md"
 # citations, so both are checked. The `#carrier` suffix says which column of
 # the cited record holds the evidence (`output` = tool content, `call` =
 # the issuing tool_call's arguments); the id is the part before it.
-MSG_CITED = re.compile(r"\bmsg\s+(\d{2,})\b")
+#
+# A citation may also name the profile that holds the capture when it is not the
+# one whose state.db is being checked: `4hedron-scary:80665`. Ids are bare
+# integers, so a recapture that landed in another agent's database could not be
+# cited at all without this prefix. The profile is a single path segment — the
+# pattern cannot contain `/`, so a citation can never point outside
+# <profiles>/<profile>/state.db.
+MSG_CITED = re.compile(r"\bmsg\s+(?:([A-Za-z0-9][A-Za-z0-9._-]*):)?(\d{2,})\b")
 _CARRIER = r"(?:#(?:output|call))?"
+_PROFILE = r"(?:[A-Za-z0-9][A-Za-z0-9._-]*:)?"
 IDLIST_CELL = re.compile(
-    r"^(?:msg\s+)?\d[\d,]*" + _CARRIER + r"(?:\s*\([^)]*\))?"
-    r"(?:\s*,\s*(?:msg\s+)?\d[\d,]*" + _CARRIER + r"(?:\s*\([^)]*\))?)*$"
+    r"^(?:msg\s+)?" + _PROFILE + r"\d[\d,]*" + _CARRIER + r"(?:\s*\([^)]*\))?"
+    r"(?:\s*,\s*(?:msg\s+)?" + _PROFILE + r"\d[\d,]*" + _CARRIER + r"(?:\s*\([^)]*\))?)*$"
 )
+_CITE_ITEM = re.compile(r"(?:([A-Za-z0-9][A-Za-z0-9._-]*):)?(\d[\d,]*)")
 
 
-def ledger_message_ids(text: str) -> list[int]:
-    """Every message id the ledger cites, in first-seen order, deduplicated."""
-    ids: list[int] = []
-    seen: set[int] = set()
+def ledger_citations(text: str) -> list[tuple[str | None, int]]:
+    """Every (profile, message id) the ledger cites, in first-seen order.
 
-    def add(raw: str) -> None:
-        for part in re.findall(r"\d[\d,]*", raw):
-            n = int(part.replace(",", ""))
-            if n not in seen:
-                seen.add(n)
-                ids.append(n)
+    ``profile`` is ``None`` for a bare id — the database the ledger is checked
+    against — and the named profile when the citation says where it lives.
+    """
+    cites: list[tuple[str | None, int]] = []
+    seen: set[tuple[str | None, int]] = set()
+
+    def add(profile: str | None, raw: str) -> None:
+        n = int(raw.replace(",", ""))
+        if (profile, n) not in seen:
+            seen.add((profile, n))
+            cites.append((profile, n))
 
     for line in text.splitlines():
         if not line.lstrip().startswith("|"):
@@ -735,10 +747,54 @@ def ledger_message_ids(text: str) -> list[int]:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         for cell in cells[:2]:
             if IDLIST_CELL.match(cell):
-                add(cell)
+                for m in _CITE_ITEM.finditer(re.sub(r"\bmsg\s+", "", cell)):
+                    add(m.group(1), m.group(2))
     for m in MSG_CITED.finditer(text):
-        add(m.group(1))
+        add(m.group(1), m.group(2))
+    return cites
+
+
+def ledger_message_ids(text: str) -> list[int]:
+    """Every message id the ledger cites, in first-seen order, deduplicated.
+
+    Profile prefixes are dropped here; callers that need to know which database
+    owns a citation must use :func:`ledger_citations`.
+    """
+    ids: list[int] = []
+    for _, n in ledger_citations(text):
+        if n not in ids:
+            ids.append(n)
     return ids
+
+
+def profile_db(profile: str, db: Path | None) -> Path | None:
+    """The state.db for a profile-qualified citation, or None when absent.
+
+    Searched beside the database being checked first (so a copied tree or a
+    test fixture resolves against itself), then under $HERMES_HOME / ~/.hermes.
+    """
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", profile):
+        return None          # one path segment only: no '/', no '..'
+    roots: list[Path] = []
+    if db is not None:
+        parent = Path(db).expanduser().parent.parent
+        if parent.name == "profiles" and parent.is_dir():
+            roots.append(parent)
+    roots.append(_profiles_dir())
+    for root in roots:
+        cand = root / profile / "state.db"
+        if cand.is_file():
+            return cand
+    return None
+
+
+def _ids_present(db: Path, ids: list[int]) -> set[int]:
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        return {row[0] for row in con.execute(
+            f"select id from messages where id in ({','.join('?' * len(ids))})", ids)}
+    finally:
+        con.close()
 
 
 def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> int:
@@ -748,46 +804,74 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
     is a loud skip rather than a silent pass: the check says what it could not
     verify and why. Exit 0 in that case, 1 on a missing id, 2 if the ledger is
     unreadable.
+
+    Bare ids are checked against ``db``. Profile-qualified ids
+    (``4hedron-scary:80665``) are checked against that profile's own state.db;
+    when the machine does not have that profile the citation is reported as
+    unverifiable and fails, because an id nobody can open is not provenance.
     """
     if not ledger.is_file():
         print(f"no ledger at {ledger}", file=sys.stderr)
         return 2
-    ids = ledger_message_ids(ledger.read_text(encoding="utf-8"))
-    if not ids:
+    cites = ledger_citations(ledger.read_text(encoding="utf-8"))
+    if not cites:
         print(f"{ledger} cites no message ids — the ledger link is decorative", file=sys.stderr)
         return 1
-    print(f"{ledger.name}: {len(ids)} cited message ids — "
-          + ", ".join(map(str, ids)))
+    shown = ", ".join(f"{p}:{i}" if p else str(i) for p, i in cites)
+    print(f"{ledger.name}: {len(cites)} cited message ids — {shown}")
 
     if db is None or not db.is_file():
         detail = f" ({why})" if why else ""
         where = str(db) if db is not None else "no database selected"
-        print(f"SKIPPED — {where}{detail}, so these {len(ids)} ids were NOT re-checked.\n"
+        print(f"SKIPPED — {where}{detail}, so these {len(cites)} ids were NOT re-checked.\n"
               f"           Run this again next to the Hermes profile that captured the runs:\n"
               f"           python3 scripts/bench/extract_benchmarks.py --check-ledger --db <profile>/state.db",
               file=sys.stderr)
         return 0
 
+    bare = [i for p, i in cites if p is None]
     try:
-        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        try:
-            present = {row[0] for row in con.execute(
-                f"select id from messages where id in ({','.join('?' * len(ids))})", ids)}
-        finally:
-            con.close()
+        present = _ids_present(db, bare) if bare else set()
     except sqlite3.Error as exc:
         print(f"cannot read {db}: {exc}", file=sys.stderr)
         return 2
 
-    missing = [i for i in ids if i not in present]
+    failed = False
+    missing = [i for i in bare if i not in present]
     if missing:
         print(f"MISSING from {db.name}: {', '.join(map(str, missing))}\n"
               f"           The ledger cites {len(missing)} id(s) this database does not contain.",
               file=sys.stderr)
-        return 1
-    print(f"every cited id is present in {db.name} "
-          f"({len(present)} matched)")
-    return 0
+        failed = True
+    elif bare:
+        print(f"every cited id is present in {db.name} "
+              f"({len(present)} matched)")
+
+    by_profile: dict[str, list[int]] = {}
+    for p, i in cites:
+        if p is not None:
+            by_profile.setdefault(p, []).append(i)
+    for prof, ids in by_profile.items():
+        pdb = profile_db(prof, db)
+        if pdb is None:
+            print(f"UNCHECKED profile {prof!r}: no state.db on this machine, so "
+                  f"{', '.join(map(str, ids))} were NOT re-checked", file=sys.stderr)
+            failed = True
+            continue
+        try:
+            got = _ids_present(pdb, ids)
+        except sqlite3.Error as exc:
+            print(f"cannot read {pdb}: {exc}", file=sys.stderr)
+            return 2
+        gone = [i for i in ids if i not in got]
+        if gone:
+            print(f"MISSING from {prof}/state.db: {', '.join(map(str, gone))}\n"
+                  f"           The ledger cites {len(gone)} id(s) this database does not contain.",
+                  file=sys.stderr)
+            failed = True
+        else:
+            print(f"every id cited in {prof} is present in {pdb} ({len(got)} matched)")
+    return 1 if failed else 0
 
 
 # A message that is a read or a diff of the ledger cannot source a claim in the
@@ -931,11 +1015,22 @@ def main() -> int:
         for item in args.verify:
             head, _, claim = item.partition("=")
             mid_text, _, carrier = head.strip().partition("#")
+            profile, _, mid_text = mid_text.rpartition(":")
             if not claim or not mid_text.isdigit():
-                print(f"--verify expects MSG_ID[#output|#call]=CLAIM, got {item!r}", file=sys.stderr)
+                print(f"--verify expects [PROFILE:]MSG_ID[#output|#call]=CLAIM, got {item!r}",
+                      file=sys.stderr)
                 return 2
+            vdb = db
+            if profile:
+                found = profile_db(profile, db)
+                if found is None:
+                    print(f"FAIL  no state.db for profile {profile!r} on this machine",
+                          file=sys.stderr)
+                    bad += 1
+                    continue
+                vdb = found
             spans = claim.split("||") if "||" in claim else claim
-            ok, reason = verify_source(spans, int(mid_text), db, carrier=carrier or "output")
+            ok, reason = verify_source(spans, int(mid_text), vdb, carrier=carrier or "output")
             print(("PASS  " if ok else "FAIL  ") + reason, file=sys.stdout if ok else sys.stderr)
             bad += 0 if ok else 1
         return 1 if bad else 0

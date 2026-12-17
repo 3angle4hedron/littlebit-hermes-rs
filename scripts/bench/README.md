@@ -45,6 +45,13 @@ is the `content` of a `role='tool'` message; `#call` is the `function.arguments`
 of the `tool_call` in the issuing assistant record, joined by `tool_call_id`. A
 bare id with no suffix means `#output`.
 
+A capture that lives in another agent's profile is cited by profile:
+`4hedron-scary:80665`. Bare ids are checked against the `--db` given;
+profile-qualified ids are checked against `~/.hermes/profiles/<profile>/state.db`
+(beside the checked database first, then under `$HERMES_HOME`). A profile that is
+not on the machine fails the check by name — an id nobody can open is not
+provenance. The profile is one path segment: `<profile>:<id>`, never a path.
+
 | Published figure | Message | Raw tool output |
 |---|---|---|
 | Target `0.55 bpw` / achieved `0.5489 bpw` (`2048×2048`) | 1645 | `"target_eff_bit": 0.55,` `"actual_eff_bit": 0.5489,` |
@@ -60,6 +67,30 @@ bare id with no suffix means `#output`.
 | `14,427` prefill / `199.6` decode, LittleBit-3 `q4_k` (`2.52 BPW`) | 2088 | `qwen3-0.6b-hermes-lb3-f16.gguf' to` `qwen3-0.6b-hermes-lb3-q4_k.gguf' as Q4_K` → `[prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]` |
 | `1.71` prefill / `3.70` decode, 35B Qwen4 hybrid, `6.11 GiB` VRAM | 2118#output, 2116#output | `"prompt_per_second":1.7086842891757545` `"predicted_per_second":3.7016831200605664`; launch record `=== HEALTH & VRAM ===` → `6254 MiB, 1581 MiB, 8192 MiB` |
 | Three-arm ladder: F16/CPU `22.17`, Q4_K_M/CPU `59.76`, Q4_K_M/Vulkan `292.87` decode (5-token prompt, 24 generated) | 2230#output, 2228#call | `[prompt 5 tokens, 87.92 tok/s \| generated 24 tokens, 22.17 tok/s]`, `[prompt 5 tokens, 228.77 tok/s \| generated 24 tokens, 59.76 tok/s]`, `[prompt 5 tokens, 397.15 tok/s \| generated 24 tokens, 292.87 tok/s]`; launch arms `qwen3-0.6b-hermes-fluent-f16.gguf` `-ngl 0`, `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` `-ngl 0` / `-ngl 99`, `-t 10` |
+
+### The 128/64 recapture — three arms, 7–9 runs each
+
+`littlebit bench` hardwires a 128-token prompt and 64 generated tokens at temp 0;
+the three arms differ only in quantisation and `-ngl`. The rows above are one run
+each at a 5-token prompt / 24-token window. This recapture is the longer window,
+run on the 3060 Ti box while it was otherwise loaded (`loadavg 8.74–11.70` on 24
+cores, printed per interleaved round in `4hedron-scary:80749`), so the spread is
+real and the median is the figure that carries:
+
+| Published figure | Message | Raw tool output |
+|---|---|---|
+| F16 / CPU `-ngl 0`: median **19.01** decode, 7 runs, range 15.04–19.45 | 4hedron-scary:80665, 4hedron-scary:80737, 4hedron-scary:80749 | `generated 64 tokens, 15.04 tok/s` (min) `generated 64 tokens, 19.01 tok/s` (median) `generated 64 tokens, 19.45 tok/s` (max) |
+| Q4_K_M / CPU `-ngl 0`: median **46.30** decode, 7 runs, range 37.84–48.91 | 4hedron-scary:80665, 4hedron-scary:80737, 4hedron-scary:80749 | `generated 64 tokens, 37.84 tok/s` (min) `generated 64 tokens, 46.30 tok/s` (median) `generated 64 tokens, 48.91 tok/s` (max) |
+| Q4_K_M / Vulkan `-ngl 99`: median **276.28** decode, 9 runs, range 246.37–299.85 | 4hedron-scary:80665, 4hedron-scary:80693, 4hedron-scary:80719, 4hedron-scary:80749 | `generated 64 tokens, 246.37 tok/s` (min) `generated 64 tokens, 276.28 tok/s` (median) `generated 64 tokens, 299.85 tok/s` (max) |
+
+At the median: **2.44×** quant only (`46.30 / 19.01`), **5.97×** offload only
+(`276.28 / 46.30`), **14.53×** both (`276.28 / 19.01`). Same ordering as the 5/24
+ladder's `2.70× / 4.90× / 13.21×`, but the longer window penalises the CPU arms
+more than the card (F16 `22.17 → 19.01`, Q4 CPU `59.76 → 46.30`, Vulkan
+`292.87 → 276.28`), so the short window flattered the quant ratio and understated
+offload. The first two runs of each arm came in 8–21% below the mean of everything
+after them (`15.07 → 19.08`, `38.66 → 46.89`, `256.2 → 280.1`): a single 128/64 run
+on a busy desk is a coin flip, which is why the median is quoted with its range.
 
 Two figures are **not** in the table because they could not be tied to a single
 run, and are recorded here so the omission is deliberate:
