@@ -52,13 +52,19 @@ class TestSingleVersion(unittest.TestCase):
         self.assertLess(int(parts[0]), 1, "release policy is pre-1.0 until the API is frozen")
 
     def test_mcp_handshakes_announce_the_same_version(self):
-        for rel in ("hub/mcp_server.py", "reflex/mcp_bridge.py"):
+        for rel, module_name in (("hub/mcp_server.py", "hub.mcp_server"),
+                                 ("reflex/mcp_bridge.py", "reflex.mcp_bridge")):
             source = (ROOT / rel).read_text()
             self.assertIn("LITTLEBIT_VERSION", source, f"{rel} must import the version")
             self.assertIsNone(
                 re.search(r'"(?:serverInfo|clientInfo)".*"version":\s*"\d', source),
                 f"{rel} still hardcodes a version string",
             )
+            # Import it too: a stray literal in the try/except fallback only shows
+            # up when the module is actually loaded, not when the file is grepped.
+            module = importlib.import_module(module_name)
+            self.assertEqual(module.LITTLEBIT_VERSION, littlebit_version.__version__,
+                             f"{module_name} announces a different version than it ships")
 
     def test_doctor_reports_the_version(self):
         out = subprocess.run([sys.executable, str(ROOT / "scripts" / "doctor.py")],

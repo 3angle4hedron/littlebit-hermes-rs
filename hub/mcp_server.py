@@ -19,7 +19,8 @@ for _p in (str(PROJECT_ROOT), str(PROJECT_ROOT / "hub"), str(PROJECT_ROOT / "lit
 try:
     from littlebit_version import __version__ as LITTLEBIT_VERSION
 except ImportError:  # installed plugin without the repo root on path
-    LITTLEBIT_VERSION = "0.1.0"
+    # Not a release number: inside the repository the import above always wins.
+    LITTLEBIT_VERSION = "0.0.0"
 
 MCP_TOOLS: list[dict[str, Any]] = [
     {

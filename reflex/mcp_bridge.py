@@ -27,7 +27,8 @@ from typing import Any
 try:
     from littlebit_version import __version__ as LITTLEBIT_VERSION
 except ImportError:  # plugin installed outside the repository
-    LITTLEBIT_VERSION = "0.1.0"
+    # Not a release number: inside the repository the import above always wins.
+    LITTLEBIT_VERSION = "0.0.0"
 
 from .competence import CompetenceLedger, PACKS_DIR, install_business_pack
 from .hotload import HERMES_HOME
