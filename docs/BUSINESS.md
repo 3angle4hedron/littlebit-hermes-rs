@@ -1,23 +1,90 @@
-# Business Use Cases, Privacy & Unit Economics
+# Deployment, cost and what nobody has measured
 
-## The Commercial Value Proposition
-**"Build it once, make it a skill, do it forever for free."**
+This page exists because a business reader asks a different question from a
+developer: *what does it cost, what can I rely on, and what is unproven.* The
+answers below are the ones that have a measurement behind them. Where there is no
+measurement, it says so instead of estimating.
 
-Teams adopting AI agents hit three walls:
-1. **Recurring API Tax:** Paying frontier per-token prices on the same support triage, CRM extraction, code inspection, or client website generation workflows thousands of times per month.
-2. **Data Residency & Compliance:** Client contracts, medical/legal notes, financials, and proprietary source code cannot be shipped to third-party cloud endpoints.
-3. **Unsafe Hallucination on Small Models:** Generic local 3B–8B models confidently fabricate answers or run destructive commands when confronted with out-of-distribution tasks.
+There is no price list, no per-seat figure and no ROI number here, because none
+has been measured. Anyone quoting one from this repository is guessing.
 
-## How `A LittleBit Of Hermes` Solves All Three
-* **Zero Marginal Inference Cost:** Once a workflow is crystallized into a skill and distilled on an existing workstation GPU (8 GB RTX 3060 Ti or equivalent), every subsequent execution runs at **$0/token** locally or on employee Android phones (Snapdragon 8 Elite).
-* **Abstain-First Liability Shield:** Local reflexes are strictly gated by the Competence Ledger. Any novel edge case, legal threat, payment/compliance backend, or low-confidence output **abstains cleanly** and escalates to a human or primary model — and when solved, feeds back into local mastery.
-* **Verifiable Artifact Provenance:** Every local GGUF and compiled native binary is cryptographically inspected via REA (`inspect-model-artifact` / `inspect-elf-notes`) with SHA-256 digests and saved Evidence IDs.
+## What it is, in commercial terms
 
-## High-ROI Starter Deployments (`packs/`)
-| Vertical | Pack ID | Repeatable Workflow | Strict Abstention Boundary |
-|---|---|---|---|
-| **Web / Digital Agency** | `website-builder` | Client site scaffolding + targeted HTML/CSS patches | Payment escrow, HIPAA/PCI backends |
-| **SaaS Support Desk** | `support-triage` | Queue routing, SLA priority JSON, invoice lookups | Legal threats, chargebacks, custom refunds |
-| **On-Prem DevOps** | `devops-ops` | Crash/OOM/TLS log diagnosis & health checks | Destructive disk/DB mutations (`rm -rf`, `DROP`) |
-| **B2B Sales / Consulting** | `sales-crm` | Private call transcript → BANT CRM JSON | Binding contract pricing commitments |
-| **Engineering Teams** | `hermes-coder` | Repo inspection, file reads, runtime diagnostics | Unreviewed production deploys |
+A local model that does a repeated task for no per-token fee, and refuses when the
+task is outside what it was trained for. The asset is the skill file and the
+small checkpoint, both yours to inspect; the cost is a training run on hardware
+you already own, plus the one-off effort to build the skill.
+
+The failure mode it removes: a small local model that invents an action. The
+failure it does **not** remove: a trained skill being wrong. A mastered skill was
+trained and passed its own eval cases. It is not a guarantee of correctness.
+
+## Measured
+
+| What | Value | Where it came from |
+|---|---|---|
+| Model size on disk | ~125 MiB (Qwen3-0.6B, LittleBit low-bit format) | the `littlebit-qwen3-0.6b` export |
+| Training run, full 0.55 bpw | 42.2 s, 3.59 GiB VRAM, PPL 485,165,195 → 2,046.5 | `littlebit3/trainer.py` run, ledger row |
+| Training run, dense-skeleton 140 steps | 96.7 s, 2.84 GiB VRAM, PPL 1,778,763 → 44.88 | same |
+| Decode, RTX 3060 Ti | 199.9 tok/s (14,490 tok/s prefill) | `llama-server`, Vulkan |
+| Decode, Galaxy S25 Ultra | 133.7 tok/s (944.8 tok/s prefill) | on-device, 32-token prompt |
+| 35B MoE hybrid on 8 GB VRAM | 3.70 tok/s while holding 6.11 GiB VRAM | `--cpu-moe`, experts in RAM |
+| Abstain behaviour | three work-shaped prompts refused with a named reason | `python3 scripts/abstain_evidence.py` |
+
+Every figure above resolves to a message id in `scripts/bench/README.md`, and
+`extract_benchmarks.py` re-derives them. If a number cannot be re-derived, it is
+not published.
+
+## Not measured — treat these as unknown
+
+| Question | Status |
+|---|---|
+| Electricity cost per 1,000 requests | **not measured** |
+| Accuracy on a real business task | **not measured** beyond the skill's own eval cases |
+| Cost of a human building a skill | **not measured** |
+| Any ROI or payback period | **not measured**; no customer has run this in production |
+| Throughput under concurrent load | **not measured** on the 0.6B path |
+| Windows / macOS behaviour | **not supported**, not untested-but-probable |
+
+The "$0/token" line is exact and narrow: a request served by the local model
+incurs no API charge. It does not mean the system is free to run.
+
+## A pilot, in the order it happens
+
+1. `make setup` — checks the interpreter, prints a preflight (`scripts/doctor.py`)
+   naming anything missing and the command that fixes it.
+2. `make model` — fetch Qwen3-0.6B Q4_K_M (~378 MiB) and verify its SHA-256.
+3. `make runtime` — build `llama-server` from `runtime/` (needs cmake; ~10 minutes;
+   falls back to a CPU-only build without Vulkan's `glslc`).
+4. `make start` — console on `:11437`, API on `:11435`.
+5. Install a pack or crystallize a skill from a completed cloud workflow; train it
+   with `littlebit_train`; the ledger moves the skill to `mastered` only when
+   trained and eval-verified.
+6. Try to make it act on something untrained. It should abstain and name the
+   reason. `scripts/abstain_evidence.py` is the reproduction.
+
+Steps 2–3 are the friction today: a Windows or macOS user cannot run this without
+a shell and a compiler. See the Install section of the README for the honest
+platform statement.
+
+## Before a company ships this
+
+Three things a lawyer or an ops lead will ask, with the answer already in the repo:
+
+- **License.** Apache-2.0 for original code; `docs/LICENSE-MAP.md` lists which
+  vendored files came from where and which two were modified. One real carve-out:
+  four scripts under `runtime/tools/` require a SamsungLabs checkout under
+  **CC BY-NC 4.0** and produce non-commercial results. Nothing on the product path
+  calls them — verify that claim in the same file.
+- **Weights.** The base model's license travels with any checkpoint you train.
+  Qwen3-0.6B is Apache-2.0; check any other base before shipping.
+- **Security.** No third-party security review has been done. The plugin exposes
+  tools through the Hermes Agent; the gates limit what the *local model* can call,
+  not what the agent around it can.
+
+## Honest positioning
+
+Pre-1.0, single maintainer, Linux and Termux only, no telemetry, no hosted
+service. A team that wants to evaluate it should run the six steps above on one
+machine and measure the task they care about themselves — the tooling to check a
+claim is in `scripts/bench/` and takes a minute to run.

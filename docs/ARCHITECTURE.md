@@ -1,24 +1,125 @@
-# Architecture — A LittleBit Of Hermes
+# Architecture
 
-## 1. Universal Dual-Dialect LittleBit Runtime (`runtime/`)
-The open-source LittleBit ecosystem split into two incompatible GGUF metadata conventions:
-- `GritHat/littlebit-runtime`: `littlebit.version = 1`, `lb_v2`, fused `lb_u`
-- `GeniusDevam/littlebit-gguf`: `littlebit.format_version = 1|2`, `lb_g`, split `lb_u` + `lb_u_r`
+A LittleBit Of Hermes is a loop with three parts: capture a workflow once, distill
+it into a small local model, and refuse to act on anything that was never trained.
+Everything else in this repository supports one of those three.
 
-Our patched `llama.cpp` b12257 engine loads **both** dialects transparently alongside standard `Q1_0`, `IQ1/IQ2`, `Q4_K_M`, `Qwen4` (`qwen4exp` + `qwen4` pre-tokenizer), `Qwen3.5`, `Gemma 4`, and `DeepSeek V4.1` GGUFs — and supports **per-tensor mixed dense + LittleBit layers** inside a single GGUF file.
+```
+  cloud model + your agent            skill                      local model
+  ───────────────────────→  crystallizer  →  competence ledger  →  router gate
+        (build it once)       (skill +        (untrained →          (execute or
+                             allowlist)       learning →            ABSTAIN)
+                                              mastered)
+```
 
-## 2. LittleBit-3.5 Compression & Training Engine (`littlebit3/`)
-1. **Dual-Side Activation & Sensitivity Weighted Joint-ITQ (`DAW-ITQ`):**
-   Whiten weight matrices on both sides ($W_{rs} = \operatorname{diag}(r) W \operatorname{diag}(s)$) before truncated SVD + Joint-ITQ orthogonal rotation, then absorb $r^{-1}$ into existing FP32 `u1` and $s^{-1}$ into existing FP32 `v2`. Zero additional inference bytes or FLOPs.
-2. **Dense-Skeleton + Sub-1-Bit Middle FFNs (`--skeleton-hybrid`):**
-   Empirical per-block error sweeps show a steep U-shaped error curve (blocks `0..1` and the final ~15% of blocks carry up to 18× higher quantization error than middle layers). Keeping attention (`q/k/v/o`) and boundary blocks dense `Q4_K` while compressing middle FFNs (~65% of parameters) to sub-1-bit `DAW-ITQ` eliminates catastrophic collapse.
-3. **2-Phase `Scale-First → Flip-Anneal` QAT + Sink-Free Normalized Hidden MSE:**
-   - Phase A freezes binary signs `U, V` and aligns FP32 scales + unfrozen `RMSNorm` layers at 6× LR.
-   - Phase B unfreezes `U, V` with progressively sharpened `SmoothSign` STE (`beta: 1.5 → 12.0`).
-   - Teacher top-32 logits and strided hidden states (excluding token 0 attention sinks) are cached on CPU RAM before student initialization so training fits inside 8 GB VRAM with zero teacher/student overlap.
+The essential property is the last box. A local 0.6B model answers confidently
+whether or not it knows anything, so the system never lets it decide. The router
+decides, and the model only gets to act inside a skill that has been trained and
+evaluated.
 
-## 3. Abstain-First Reflex Engine & Workflow Crystallizer (`reflex/`)
-- `reflex/competence.py` — Persistent `CompetenceLedger` tracking skill status (`untrained` → `learning` → `mastered`).
-- `reflex/router.py` — 3-gate evaluator enforcing muscle-memory mastery, tool allowlist / read-only destructive blocking, anti-degeneration checks, and calibrated logprob confidence floors.
-- `reflex/hotload.py` — Retroactive scanner for `~/.agents/skills/*/SKILL.md` + historical Hermes `state.db` turns, plus passive `post_llm_call` cloud-teacher capture (secret-scrubbed).
-- `reflex/crystallizer.py` — Converts a completed end-to-end cloud workflow into a parameterized `SKILL.md` and multi-client `<plan>` micro-thinking training variations so skills generalize across new clients.
+---
+
+## The request path
+
+`reflex/router.py` holds the decision. `evaluate_reflex(prompt)` runs three gates
+and returns a `ReflexDecision` with `decision = "execute" | "abstain"`.
+
+| Gate | Question | Fails with `reason=` |
+|---|---|---|
+| 1A — skill match | Does the prompt match a registered skill? | `no_matching_skill` |
+| 1B — muscle memory | Is that skill *mastered* (trained and eval-verified)? | `muscle_memory_untrained` |
+| 2A — schema & allowlist | Is each emitted `<tool_call>` valid JSON naming a tool in the skill's allowlist, and not a blocked destructive action? | `invalid_tool_schema`, `disallowed_tool`, `blocked_destructive_action` |
+| 2B — code check | Does code the skill would run pass the verifier when one applies? | `lsp_verification_failed` |
+| 3 — confidence | Do the logprobs from `llama-server` clear `confidence_floor`, and is the output not a repetition loop? | `low_confidence`, `degenerate_output` |
+| — | The model refused on its own, or the server is down | `model_self_abstained`, `server_offline` |
+
+`evaluate_chat(prompt)` is the same gates for Local Chat, with one distinction
+that is deliberate: questions, explanations and greetings fall through to the
+model, while anything shaped like a request to *do* work is gated. The gates cover
+actions, not knowledge — a local 0.6B model will answer a general question, and
+may answer it wrongly. That limit is stated in the README and is not hidden by
+the router.
+
+Failure is not an error path. An abstain carries `matched_skill`,
+`confidence_floor`, `latency_ms`, the per-gate booleans, and a
+`suggested_next_step` telling the caller what would clear the gate.
+
+## Competence ledger
+
+`reflex/competence.py` persists one record per skill with a state derived from its
+own counts — `untrained` → `learning` → `mastered` — plus the tool allowlist, the
+eval cases and the confidence floor. Nothing sets `mastered` by hand: it is
+computed from trained examples and eval pass rate, which is what makes Gate 1B
+meaningful rather than decorative.
+
+## Repository map
+
+| Path | What it does |
+|---|---|
+| `reflex/router.py` | the three gates, `evaluate_reflex` and `evaluate_chat` |
+| `reflex/competence.py` | the ledger: skill state, allowlists, eval cases |
+| `reflex/crystallizer.py` | cloud transcript → parameterized `SKILL.md` + training variants |
+| `reflex/hotload.py` | retroactive import of `~/.agents/skills` and scrubbed session turns; `post_llm_call` capture |
+| `reflex/evaluator.py` | eval cases per skill, pass rate |
+| `reflex/swarm.py` | multi-model layouts: N small servers, or one base model with LoRA adapters |
+| `reflex/architect.py`, `shadow.py`, `skill_shop.py`, `lsp_bridge.py`, `mcp_bridge.py` | model planning, shadow-mode comparison, skill import, LSP and MCP verification |
+| `littlebit3/trainer.py` | GPU QAT / LoRA training loop, dataset assembly, job runner |
+| `littlebit3/compressor.py` | DAW-ITQ and skeleton-hybrid compression of linear layers |
+| `hub/web_server.py` | Mission Control: the stdlib-only console and its JSON API |
+| `hub/runtime_mgr.py` | start/stop/diagnose `llama-server`, read health, own the port |
+| `hub/catalog.py`, `hardware.py` | model catalogue, VRAM fit estimation |
+| `packs/` | nine ship-fast skill packs (support triage, devops, security recon, …) |
+| `hermes-plugin/` | the Hermes Agent plugin: tools, hooks, model provider |
+| `runtime/` | the patched `llama.cpp` engine (fork, see below) |
+| `scripts/bench/` | benchmark provenance: extract figures from a session log, reject loops, check the ledger |
+| `scripts/doctor.py`, `abstain_evidence.py`, `fold_wordcount.py` | preflight, red-team probe, README fold measurement |
+
+## Training path
+
+The compressor and trainer turn a HF checkpoint into a small GGUF.
+
+- `compressor.py` factorises linear layers with activation-weighted Joint-ITQ and
+  can keep attention and boundary blocks dense while compressing the middle FFNs
+  (`--skeleton-hybrid`).
+- `trainer.py` runs the QAT loop against cached teacher logits/hidden states,
+  then exports GGUF.
+- What that produced, measured: the matrix benchmarks in the README section 1 are
+  `2048×2048` linear-layer error against the full-precision output, and the two
+  PPL rows are full Qwen3-0.6B runs. Each is traceable to a recorded run — see
+  `scripts/bench/README.md`.
+
+## Runtime
+
+`runtime/` is a fork of `GritHat/littlebit-runtime` (Apache-2.0), which adds
+LittleBit layers to `llama.cpp` at tag `b12257`. Two GGUF metadata dialects exist
+in the wild and the fork loads both; `docs/LICENSE-MAP.md` records which files are
+byte-identical to upstream and which two were modified.
+
+The engine is only needed for the LittleBit low-bit format. The default model path
+(`make model`) downloads a standard `Q4_K_M` GGUF.
+
+## Provenance tooling
+
+Benchmark claims in this repository are checked rather than asserted:
+
+- `scripts/bench/extract_benchmarks.py` re-derives every published figure from the
+  Hermes session log that recorded it, and classifies each sample. A model stuck
+  on one token decodes fastest, so a sample whose completion is a repeating unit
+  is marked `DEGENERATE` and cannot be published.
+- `--check-ledger` fails when a message id cited in the ledger no longer exists in
+  the database.
+- `scripts/fold_wordcount.py` measures the README fold two ways and fails when the
+  two definitions disagree, so a relocated rule cannot change the count without
+  changing the page.
+
+## What is deliberately not here
+
+- **No bundled weights.** `make model` fetches a public GGUF and verifies its
+  SHA-256; nothing binary is committed.
+- **No gated knowledge.** The gates govern actions. There is no claim that the
+  local model knows facts.
+- **No guarantee that a mastered skill is correct** — only that it was trained,
+  eval-verified against its own cases, and stayed inside its tool allowlist.
+- **No Windows or macOS support.** `start.sh` is bash, `make` is GNU make, and the
+  runtime is built for Linux x86_64 and Termux on Android. See the Install section
+  of the README.
