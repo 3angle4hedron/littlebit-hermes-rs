@@ -157,7 +157,9 @@ class TestExtraction(unittest.TestCase):
         loop, clean = rows[0], rows[1]
         self.assertEqual(loop["status"], "DEGENERATE")
         self.assertEqual(loop["decode_tok_s"], 279.55)
-        self.assertEqual(clean["status"], "no-output")
+        # The 128/64 row sits under `=== BENCH ===`: prefill/decode on filler with
+        # no completion by design, so it is a bench-timing row, not a failed capture.
+        self.assertEqual(clean["status"], "bench")
         self.assertEqual(clean["decode_tok_s"], 248.42)
         self.assertIn("Q4_K", clean["banner"])
 
@@ -220,10 +222,9 @@ class TestExtraction(unittest.TestCase):
 
     def test_missing_output_is_not_publishable(self):
         # Real shape: the harness printed throughput but the completion was never
-        # captured, so rule 4 ("read the completion") cannot be satisfied.
+        # captured, and nothing in the text says a timing run was intended.
         payload = {
             "output": (
-                "=== 3. VULKAN BENCH ===\n"
                 "[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]\n"
                 "qwen3 0.6B Q4_K - Medium, 10 threads\n"
             )
@@ -233,6 +234,40 @@ class TestExtraction(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["status"], "no-output")
         self.assertEqual(bench.publishable(rows), [])
+
+    def test_bench_header_makes_a_timing_row_publishable(self):
+        # A headered BENCH row prints its pair on one line and no completion by
+        # design — the same bytes, a different kind of measurement.
+        payload = {
+            "output": (
+                "=== 3. VULKAN RTX 3060 Ti BENCH (-ngl 99) ===\n"
+                "[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]\n"
+                "qwen3 0.6B Q1_0, 10 threads\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = bench.extract(db)
+        self.assertEqual(rows[0]["status"], "bench")
+        self.assertEqual(len(bench.publishable(rows)), 1)
+        self.assertIn("[     bench]", bench.render(rows)[0])
+
+    def test_live_generation_row_after_a_bench_section_stays_ok(self):
+        # The section header alone must not reclassify a real capture further down:
+        # a completion is still a completion.
+        payload = {
+            "output": (
+                "=== 3. VULKAN BENCH (-ngl 99) ===\n"
+                "[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]\n"
+                "=== 4. LIVE GENERATION (VULKAN -ngl 99) ===\n"
+                " the capital of the United States, and the United States is the capital of the "
+                "United States. The capital of Spain is Madrid and the capital of Italy is "
+                "Rome, and the capital of Japan is Tokyo."
+                "[prompt 5 tokens, 4.62 tok/s | generated 32 tokens, 227.45 tok/s]\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        statuses = [r["status"] for r in bench.extract(db)]
+        self.assertEqual(statuses, ["bench", "ok"])
 
     def test_banner_above_the_bracket_is_not_a_completion(self):
         # Real capture, gemeni msg 2013 line 0-1: the section banner sits on the

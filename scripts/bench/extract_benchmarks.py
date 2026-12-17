@@ -71,8 +71,9 @@ SALIENT = re.compile(r"salient_out_err[=:]\s*([\d.]+).*?salient_cos[=:]\s*([\d.]
 # The model banner llama.cpp prints right after a run: "qwen3 0.6B Q4_K - Medium, 10 threads"
 BANNER = re.compile(r"^([A-Za-z][\w.\- ]{2,40}),?\s+(\d+)\s+threads\s*$", re.MULTILINE)
 
-# Only a record where the model actually spoke can be published as a number.
-PUBLISHABLE = "ok"
+# A record may be published only when the model spoke, or when it is a headered
+# BENCH timing row whose missing completion is the harness's design.
+PUBLISHABLE_STATUSES = frozenset({"ok", "bench"})
 
 # This script's own report, quoted back into a database. An analyst session that
 # pastes an extraction result into a db is a notebook, not a capture: harvesting
@@ -85,7 +86,9 @@ REPORT_ECHO = re.compile(
     r"|^===.*(?:rows containing|@\s*[\d.]+)\s*==="        # a search dump over a db
     r"|^MSG\s+\d+\s+session="                             # a message dump header
     r'|\{"output":\s*"'                                   # another tool record quoted verbatim
-    r"|^\s*\[(?:ok|DEGENERATE|no-output)\]\s+msg\s+\d+",  # a copied annotated row
+    r"|^\s*(?:\d+:)?\s*\[(?:ok|DEGENERATE|no-output|bench)\]\s+msg\s+\d+"  # an annotated row, numbered or not
+    r"|^#{5,}"                                            # a printed dump divider
+    r"|\bmsg\s*\d{2,}\b",                                 # any reference to a message id: llama-server never prints one
     re.MULTILINE,
 )
 
@@ -242,6 +245,23 @@ def _is_section_header(line: str) -> bool:
     return line.lstrip().startswith("=")
 
 
+def _section_before(text: str, pos: int) -> str:
+    """The nearest `=== HEADER ===` line above ``pos``, or "".
+
+    The bench harness brackets every measurement:
+        === 3. VULKAN RTX 3060 Ti BENCH (-ngl 99) ===
+        [prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]
+        qwen3 0.6B Q1_0, 10 threads
+    A row under a `BENCH` header is a timing run on filler prompt; it prints no
+    completion by design, which is a different thing from a capture that failed.
+    """
+    head = text[:pos]
+    for line in reversed(head.splitlines()):
+        if _is_section_header(line):
+            return line.strip()
+    return ""
+
+
 def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
@@ -263,6 +283,11 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
             degenerate, unit = is_degenerate(completion)
             tail = flat[m.end():m.end() + 400]
             b = BANNER.search(tail)
+            section = _section_before(flat, m.start())
+            if completion:
+                normal = "DEGENERATE" if degenerate else "ok"
+            else:
+                normal = "bench" if "bench" in section.lower() else "no-output"
             rows.append({
                 "kind": "throughput",
                 "session": sid[:26],
@@ -274,8 +299,7 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
                 "decode_tok_s": _num(m.group(4)),
                 "banner": (b.group(1).strip() + f", {b.group(2)} threads") if b else "",
                 "output_preview": completion[-90:],
-                "status": _status(echo, "DEGENERATE" if degenerate else
-                                  ("ok" if completion else "no-output")),
+                "status": _status(echo, normal),
                 "repeat_unit": unit,
                 "line": flat[m.start():m.end()],
             })
@@ -328,12 +352,15 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
 def publishable(rows: list[dict]) -> list[dict]:
     """The rows that may be printed as a benchmark number.
 
-    Everything else is rejected for a reason worth naming: `DEGENERATE` produced a
-    loop instead of prose, `no-output` recorded throughput but the completion was
-    never captured (so rule 4 cannot be satisfied), and `self-report` is our own
-    report quoted back at us rather than a run of the model.
+    `ok` is a capture where the completion was read and judged. `bench` is a row
+    under a `BENCH` section header: prefill and decode on a filler prompt, with no
+    completion by design — the pairing is complete on one line, so the number is
+    publishable, but rule 4's "read the completion" clause does not apply to it.
+    Rejected: `DEGENERATE` (produced a loop), `no-output` (throughput with the
+    completion never captured and no bench header to explain it), `self-report`
+    (our own report quoted back at us).
     """
-    return [r for r in rows if r["status"] == PUBLISHABLE]
+    return [r for r in rows if r["status"] in PUBLISHABLE_STATUSES]
 
 
 def render(rows: list[dict]) -> list[str]:
@@ -415,10 +442,12 @@ def main() -> int:
         print("\n".join(render(rows)))
 
     good = publishable(rows)
+    bench = [r for r in rows if r["status"] == "bench"]
     bad = [r for r in rows if r["status"] == "DEGENERATE"]
     no_out = [r for r in rows if r["status"] == "no-output"]
     echoed = [r for r in rows if r["status"] == "self-report"]
-    print(f"\n{len(good)} publishable, {len(bad)} rejected as degenerate repetition, "
+    print(f"\n{len(good)} publishable ({len(bench)} bench-timing), "
+          f"{len(bad)} rejected as degenerate repetition, "
           f"{len(no_out)} rejected for missing output, {len(echoed)} rejected as self-report.",
           file=sys.stderr)
     return 0

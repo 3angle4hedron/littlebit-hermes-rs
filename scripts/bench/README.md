@@ -83,13 +83,17 @@ a sample sits that close to the line, re-run it rather than publish it.
    an anecdote. The table publishes single captured runs and says so.
 3. Never join a start from one run to an end from another. That mistake produced
    the `32.4×` figure above.
-4. Never quote a tok/s figure without reading the completion it produced.
+4. Never quote a tok/s figure without reading the completion it produced. The one
+   exception is a `bench` row: a measurement printed under a `=== … BENCH … ===`
+   header, where the prefill/decode pair sits on one line and the completion is
+   discarded by design. Publish that pair as printed, state the prompt size
+   beside it, and never pair one half of it with a figure from another record.
 5. `scripts/bench/extract_benchmarks.py` must still find the number after the
    change. If it can't, the number has no provenance.
 6. A database that quotes this script's own output is a notebook, not a capture.
    An analyst session that pastes a report back into `state.db` would otherwise
    grow the corpus on every run and close the provenance chain on itself, so the
    extractor marks those records `self-report` and never counts them.
-7. `no-output` means throughput was printed but the completion was never captured.
-   It is not publishable either — rule 4 cannot be satisfied from a sample whose
-   output nobody read.
+7. `bench` and `no-output` are different things. `bench` is a headered timing row
+   whose pair is complete. `no-output` is throughput with no completion and no
+   bench header to explain it — a capture that failed, and never publishable.
