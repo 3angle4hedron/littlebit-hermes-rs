@@ -192,6 +192,18 @@ def _list_downloads() -> list[dict[str, Any]]:
     return live + items[:10]
 
 
+def _with_configured_ports(html: str) -> str:
+    """Replace the default port labels in the console HTML with the configured ports."""
+    api = os.environ.get("LITTLEBIT_API_PORT") or "11435"
+    android = os.environ.get("LITTLEBIT_ANDROID_PORT") or "11436"
+    return (
+        html.replace(":11435", "\x00LITTLEBIT_API_PORT\x00")
+        .replace(":11436", "\x00LITTLEBIT_ANDROID_PORT\x00")
+        .replace("\x00LITTLEBIT_API_PORT\x00", f":{api}")
+        .replace("\x00LITTLEBIT_ANDROID_PORT\x00", f":{android}")
+    )
+
+
 HUB_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
@@ -1191,6 +1203,8 @@ setInterval(() => { pollLive(); refreshArchJobs(); }, 3000);
 </body>
 </html>
 """
+
+HUB_HTML = _with_configured_ports(HUB_HTML)
 
 
 class HubHandler(BaseHTTPRequestHandler):
