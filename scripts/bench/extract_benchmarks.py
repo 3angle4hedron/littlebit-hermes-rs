@@ -704,12 +704,16 @@ def to_markdown(rows: list[dict]) -> str:
 
 LEDGER_PATH = Path(__file__).resolve().parent / "README.md"
 
-# The ledger cites message ids two ways: as a table column (`| 2013 |`, or
-# `2118 (rates), 2116 (VRAM)`) and inside prose (`msg 1919: ...`). Both are
-# citations, so both are checked.
+# The ledger cites message ids two ways: as a table column (`| 2013 |`,
+# `2013#output, 2012#call`) and inside prose (`msg 1919: ...`). Both are
+# citations, so both are checked. The `#carrier` suffix says which column of
+# the cited record holds the evidence (`output` = tool content, `call` =
+# the issuing tool_call's arguments); the id is the part before it.
 MSG_CITED = re.compile(r"\bmsg\s+(\d{2,})\b")
+_CARRIER = r"(?:#(?:output|call))?"
 IDLIST_CELL = re.compile(
-    r"^(?:msg\s+)?\d[\d,]*(?:\s*\([^)]*\))?(?:\s*,\s*(?:msg\s+)?\d[\d,]*(?:\s*\([^)]*\))?)*$"
+    r"^(?:msg\s+)?\d[\d,]*" + _CARRIER + r"(?:\s*\([^)]*\))?"
+    r"(?:\s*,\s*(?:msg\s+)?\d[\d,]*" + _CARRIER + r"(?:\s*\([^)]*\))?)*$"
 )
 
 
