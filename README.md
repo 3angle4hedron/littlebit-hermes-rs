@@ -244,7 +244,7 @@ any download. A live chat server needs two more pieces:
 
 ```bash
 make model      # Qwen3-0.6B Q4_K_M, 378 MiB, SHA-256 verified against HF LFS metadata
-make runtime    # builds llama-server + llama-quantize from runtime/ (~10 min, needs cmake)
+make runtime    # builds llama-server + llama-quantize from runtime/ (~3 min cold, needs cmake)
 make start      # now serves an OpenAI-compatible API on :11435 too
 ```
 
@@ -256,6 +256,10 @@ into `runtime/third_party/` automatically, never system-wide.
 
 Compile concurrency is capped by installed RAM, not just core count, because the
 ggml translation units are heavy: on a 16 GB box use `make runtime JOBS=4`.
+
+Measured cold from empty build directories on the 24-core Ryzen 9 3900X box
+(`JOBS=10`): 2 m 47 s and 3 m 35 s, of which 136–140 s was the compile itself and
+the rest fetched and configured `llama.cpp`. A 16 GB box runs fewer jobs.
 
 Both are optional and both fail loudly rather than silently: a truncated model
 fails its checksum, a missing binary is reported by `start.sh --check` before
@@ -314,7 +318,7 @@ python3 hub/runtime_mgr.py verify some-model.gguf
 |---|---|---|---|
 | Python >= 3.10 | everything | 0 | nothing runs |
 | `make model` | live chat | 378 MiB | console still boots, API stays down |
-| `make runtime` | live chat | ~10 min build | console still boots, API stays down |
+| `make runtime` | live chat | ~3 min cold build | console still boots, API stays down |
 | `requirements-train.txt` | training / compression only | ~3 GiB | training refuses, inference unaffected |
 
 ### Environment overrides

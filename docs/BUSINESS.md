@@ -54,7 +54,7 @@ incurs no API charge. It does not mean the system is free to run.
 1. `make setup` — checks the interpreter, prints a preflight (`scripts/doctor.py`)
    naming anything missing and the command that fixes it.
 2. `make model` — fetch Qwen3-0.6B Q4_K_M (~378 MiB) and verify its SHA-256.
-3. `make runtime` — build `llama-server` from `runtime/` (needs cmake; ~10 minutes;
+3. `make runtime` — build `llama-server` from `runtime/` (needs cmake; ~3 minutes;
    falls back to a CPU-only build without Vulkan's `glslc`).
 4. `make start` — console on `:11437`, API on `:11435`.
 5. Install a pack or crystallize a skill from a completed cloud workflow; train it

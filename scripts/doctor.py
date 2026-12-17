@@ -151,7 +151,7 @@ def main() -> int:
             line(WARN, "llama-server", f"{binary} exists but would not run: {exc}")
     else:
         line(BAD, "llama-server", "not built",
-             "make runtime   (cmake + C++17 compiler, ~10 min)")
+             "make runtime   (cmake + C++17 compiler, ~3 min cold)")
         blockers.append("runtime")
 
     heading("Models")
