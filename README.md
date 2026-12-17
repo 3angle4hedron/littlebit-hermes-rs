@@ -95,7 +95,7 @@ Verify in two minutes: stock Python, no GPU, no network:
 | Hardware | Model | Size | Prefill | Decode |
 |---|---|---:|---:|---:|
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3 0.6B Q1_0` (LittleBit format 1, 10 threads) — no `.gguf` named in the log, so no filename | — | **14,490 tok/s** | **199.9 tok/s** |
-| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton` (`32`-step, Mixed `Q1_0+Q4_K`) | 230 MiB | not publishable | not publishable |
+| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3 0.6B Q4_K - Medium` (10 threads) — no `.gguf` path in the log, so no filename | — | **11,909 tok/s** | **248.4 tok/s** |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton-140` (140-step) | 230 MiB | not captured | not captured |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-hermes-lb3-q4_k.gguf` (LittleBit-3, quantized `2.52 BPW`, `123.2 MiB` on disk) | 123 MiB | **14,427 tok/s** | **199.6 tok/s** |
 | **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | [`Qwen4-35B-A3B-Uncensored-AD-Q4_K_M`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.25 GiB` VRAM) |
