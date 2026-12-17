@@ -8,10 +8,10 @@ paragraph's length while the page a visitor reads is unchanged. Exactly that
 happened — the fold was reported as 353 words when the 67-word limits paragraph
 had simply been cut out of the measured region by a relocated `---`.
 
-So this script reports both available definitions:
+So this script reports both available definitions, always, side by side:
 
-  --before hr   everything above the first `---`
-  --before h2   everything above the first `## ` heading
+  before_hr   everything above the first `---`
+  before_h2   everything above the first `## ` heading
 
 When they agree, the boundary sits at the end of the fold's content and the
 number is stable. When they differ, the rule is inside the content and any count
@@ -76,13 +76,22 @@ def measure(path: Path) -> dict:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Fold word count, two definitions.")
-    ap.add_argument("--readme", default=str(DEFAULT_README))
+    ap = argparse.ArgumentParser(
+        description="Fold word count, two definitions.",
+        epilog="The path may be given positionally or with --readme; both mean the same file.",
+    )
+    ap.add_argument("path", nargs="?", default=None,
+                    help="README to measure (default: this repository's README.md)")
+    ap.add_argument("--readme", default=None, help="same as the positional path")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--max", type=int, default=None, help="fail when before_hr exceeds this")
     args = ap.parse_args()
 
-    path = Path(args.readme).expanduser()
+    # A positional path used to be rejected, which made `tool somefile || tool`
+    # fall back to the default and print a perfectly plausible number for the
+    # wrong file. Accepting it removes the footgun instead of documenting it.
+    target = args.path or args.readme or str(DEFAULT_README)
+    path = Path(target).expanduser()
     if not path.is_file():
         print(f"no such file: {path}", file=sys.stderr)
         return 2
@@ -101,7 +110,7 @@ def main() -> int:
             print(f"  DEFINITIONS DISAGREE (delta {r['delta']:+d}) — {abs(r['delta'])} words sit below")
             print("    '---' but above the first section heading. The fold count is boundary-dependent:")
             print("    moving the rule changes the number without changing the page. Move '---' to sit")
-            print("    at the end of the fold's content, or measure with --before h2.")
+            print("    at the end of the fold's content, or move the first '## ' heading up to it.")
 
     ok = r["agree"]
     if args.max is not None and r["before_hr"] > args.max:

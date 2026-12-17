@@ -13,6 +13,7 @@ inside the content and the number can be changed by moving one line.
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -54,6 +55,42 @@ class TestFoldMeasurementIsStable(unittest.TestCase):
 
     def test_counter_does_not_read_as_zero(self):
         self.assertGreater(self.r["before_hr"], 100, "measurement found no content above the fold")
+
+
+class TestTheToolMeasuresTheFileItNames(unittest.TestCase):
+    """The number is only useful if the output names the file it came from.
+
+    A positional path used to be rejected by argparse, so `tool somefile || tool`
+    fell through to the default and printed a plausible count for the wrong file.
+    The invocation now works, and the printed path is pinned to the file measured.
+    """
+
+    def _run(self, *argv):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "fold_wordcount.py"), *argv],
+            capture_output=True, text=True, timeout=60,
+        )
+
+    def test_positional_path_is_measured_and_named(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "OTHER.md"
+            # "T" is the title's single word, then 40 "alpha"
+            p.write_text("# T\n\n" + ("alpha " * 40) + "\n\n---\n\n## S\n\nbody\n")
+            out = self._run(str(p))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn(str(p), out.stdout, "output must name the file it measured")
+        self.assertIn("41 words", out.stdout)
+
+    def test_readme_flag_still_works(self):
+        out = self._run("--readme", str(README))
+        self.assertIn(str(README), out.stdout)
+
+    def test_missing_path_fails_loudly_instead_of_falling_back(self):
+        out = self._run("/nonexistent/definitely-not-a-readme.md")
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("no such file", out.stderr)
+        self.assertNotIn("words", out.stdout, "a missing path must not print a count")
 
 
 class TestTheToolDetectsTheOriginalBug(unittest.TestCase):
