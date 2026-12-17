@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import sys
+import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -62,9 +63,9 @@ def _load_provider(env: dict[str, str]):
         with mock.patch.dict(os.environ, _clean_env(env), clear=True):
             module = _load("littlebit_provider_under_test", PROVIDER_INIT)
             profile = captured["profile"]
-            # LOCAL_MODELS_DIR is frozen at import time and would scan the repo's
-            # gitignored models/ directory; point it at nothing for the test.
-            module.LOCAL_MODELS_DIR = Path("/nonexistent-littlebit-models")
+            # _models_dir() would scan the repo's gitignored models/ directory;
+            # point it at nothing for the test.
+            module._models_dir = lambda: Path("/nonexistent-littlebit-models")
             urls: list[str] = []
             module._probe_models_endpoint = lambda url, timeout=1.5: (urls.append(url), [])[1]
             profile.fetch_models()
@@ -107,6 +108,60 @@ class TestProviderFollowsPortEnv(unittest.TestCase):
         module, _, _, _, _ = _load_provider({})
         with mock.patch.dict(os.environ, {"LITTLEBIT_API_PORT": "12535"}):
             self.assertEqual(module.local_api_base(), "http://127.0.0.1:12535/v1")
+
+    def test_runtime_base_url_follows_the_env_after_import(self):
+        # Hermes discovers provider plugins before load_hermes_dotenv(), so a port
+        # written in ~/.hermes/.env arrives after this module imported and the
+        # registered base_url says 11435. runtime_base_url() is the profile hook
+        # resolve_api_key_provider_credentials consults per request.
+        _, profile, _, _, _ = _load_provider({})
+        with mock.patch.dict(os.environ, {"LITTLEBIT_API_PORT": "12535"}):
+            self.assertEqual(
+                profile.runtime_base_url(
+                    api_key="k", default="http://127.0.0.1:11435/v1", env_url=""),
+                "http://127.0.0.1:12535/v1")
+
+    def test_runtime_base_url_keeps_the_explicit_override(self):
+        _, profile, _, _, _ = _load_provider({})
+        with mock.patch.dict(os.environ, {"LITTLEBIT_API_PORT": "12535"}):
+            self.assertEqual(
+                profile.runtime_base_url(
+                    api_key="k", default="", env_url="http://10.0.0.5:9999/v1/"),
+                "http://10.0.0.5:9999/v1")
+
+    def test_models_dir_is_read_when_fetch_models_runs(self):
+        module, profile, _, _, _ = _load_provider({})
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "fresh-model.gguf").write_bytes(b"")
+            module._models_dir = lambda: Path(tmp)
+            self.assertIn("fresh-model", profile.fetch_models())
+
+    def test_no_frozen_models_dir_constant(self):
+        module, _, _, _, _ = _load_provider({})
+        self.assertFalse(hasattr(module, "LOCAL_MODELS_DIR"))
+
+    def test_env_file_wins_over_the_process_env(self):
+        # Hermes' own read (get_env_value_prefer_dotenv) prefers the bound home's
+        # .env to a stale inherited value; the plugin uses the same order. Stand
+        # a fake hermes_cli.config in for the standalone test env.
+        module, _, _, _, _ = _load_provider({})
+        saved = {k: sys.modules.get(k) for k in ("hermes_cli", "hermes_cli.config")}
+        fake_pkg = types.ModuleType("hermes_cli")
+        fake_cfg = types.ModuleType("hermes_cli.config")
+        fake_cfg.get_env_value_prefer_dotenv = (
+            lambda key: {"LITTLEBIT_API_PORT": "13636"}.get(key))
+        fake_pkg.config = fake_cfg
+        sys.modules["hermes_cli"] = fake_pkg
+        sys.modules["hermes_cli.config"] = fake_cfg
+        try:
+            with mock.patch.dict(os.environ, {"LITTLEBIT_API_PORT": "9999"}):
+                self.assertEqual(module.local_api_base(), "http://127.0.0.1:13636/v1")
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    sys.modules.pop(k, None)
+                else:
+                    sys.modules[k] = v
 
 
 class TestRuntimeToolPortDefaults(unittest.TestCase):

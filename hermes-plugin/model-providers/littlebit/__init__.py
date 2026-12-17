@@ -32,26 +32,43 @@ DEFAULT_BASE_URL = f"http://127.0.0.1:{DEFAULT_API_PORT}/v1"
 S25_BRIDGE_URL = f"http://127.0.0.1:{DEFAULT_ANDROID_PORT}/v1"
 
 
+def _env_value(name: str) -> str:
+    """Hermes-style env read: the bound home's .env first, os.environ as fallback.
+
+    Hermes imports provider plugins during discovery, which runs *before* it calls
+    ``load_hermes_dotenv()`` at CLI/gateway start (and a multiplex gateway keeps each
+    home's .env apart). Reading os.environ alone misses a port written in
+    ``~/.hermes/.env`` at import time; Hermes' own convention is .env over inherited.
+    """
+    try:
+        from hermes_cli.config import get_env_value_prefer_dotenv
+
+        val = get_env_value_prefer_dotenv(name)
+    except Exception:
+        val = None
+    return str(val or os.environ.get(name) or "")
+
+
 def local_api_base() -> str:
-    explicit = (os.environ.get("LITTLEBIT_BASE_URL") or "").strip()
+    explicit = _env_value("LITTLEBIT_BASE_URL").strip()
     if explicit:
         return explicit.rstrip("/")
-    port = os.environ.get("LITTLEBIT_API_PORT") or str(DEFAULT_API_PORT)
+    port = _env_value("LITTLEBIT_API_PORT").strip() or str(DEFAULT_API_PORT)
     return f"http://127.0.0.1:{port}/v1"
 
 
 def android_api_base() -> str:
-    explicit = (os.environ.get("LITTLEBIT_ANDROID_BASE_URL") or "").strip()
+    explicit = _env_value("LITTLEBIT_ANDROID_BASE_URL").strip()
     if explicit:
         return explicit.rstrip("/")
-    port = os.environ.get("LITTLEBIT_ANDROID_PORT") or str(DEFAULT_ANDROID_PORT)
+    port = _env_value("LITTLEBIT_ANDROID_PORT").strip() or str(DEFAULT_ANDROID_PORT)
     return f"http://127.0.0.1:{port}/v1"
 
 
 def _models_dir() -> Path:
     """Local weights directory, resolved without a hardcoded home path."""
     for env in ("LITTLEBIT_MODELS_DIR", "LITTLEBIT_ROOT", "LITTLEBIT_PROJECT_ROOT"):
-        val = os.environ.get(env)
+        val = _env_value(env).strip()
         if not val:
             continue
         p = Path(val)
@@ -63,9 +80,6 @@ def _models_dir() -> Path:
         if (parent / "models").is_dir():
             return parent / "models"
     return Path.home() / ".littlebit" / "models"
-
-
-LOCAL_MODELS_DIR = _models_dir()
 
 
 def _probe_models_endpoint(base_url: str, timeout: float = 1.5) -> list[str]:
@@ -84,6 +98,16 @@ class LittleBitProviderProfile(ProviderProfile):
     def resolve_api_key_secret(self, **kwargs: Any) -> tuple[str, str]:
         return ("littlebit-local", "littlebit:local")
 
+    def runtime_base_url(self, *, api_key: str, default: str, env_url: str) -> str | None:
+        """Resolve $LITTLEBIT_BASE_URL / $LITTLEBIT_API_PORT per request, not per import.
+
+        Hermes mirrors this profile's ``base_url`` into PROVIDER_REGISTRY during discovery —
+        before ``load_hermes_dotenv()`` runs — so ``default`` can be the import-time
+        11435 while the bound home's .env names another port. ``env_url`` already wins
+        when $LITTLEBIT_BASE_URL is set; otherwise re-derive from the live environment.
+        """
+        return env_url.rstrip("/") if env_url else local_api_base()
+
     def fetch_models(self, *, api_key: str | None = None, base_url: str | None = None,
                      timeout: float = 4.0) -> list[str] | None:
         found: list[str] = []
@@ -91,8 +115,9 @@ class LittleBitProviderProfile(ProviderProfile):
             for mid in _probe_models_endpoint(url, timeout=min(timeout, 2.0)):
                 if mid not in found:
                     found.append(mid)
-        if LOCAL_MODELS_DIR.is_dir():
-            for p in sorted(LOCAL_MODELS_DIR.rglob("*.gguf")):
+        models_dir = _models_dir()
+        if models_dir.is_dir():
+            for p in sorted(models_dir.rglob("*.gguf")):
                 if p.stem not in found:
                     found.append(p.stem)
         return found or list(self.fallback_models)
