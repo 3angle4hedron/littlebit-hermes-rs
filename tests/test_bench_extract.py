@@ -8,7 +8,9 @@ logs.
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import sqlite3
 import sys
@@ -451,5 +453,94 @@ class TestExtraction(unittest.TestCase):
         self.assertIn("| self-report |", bench.to_markdown(rows))
 
 
+class TestLedgerProvenance(unittest.TestCase):
+    """The ledger cites message ids; nothing else re-checked that they exist.
+
+    A public reader has `scripts/bench/README.md` and not the Hermes database, so
+    the check has to behave correctly in both worlds: fail on a citation the
+    database no longer holds, and say loudly that it could not check when there
+    is no database at all.
+    """
+
+    LEDGER = (
+        "| Published figure | Message | Raw tool output |\n"
+        "|---|---:|---|\n"
+        "| salient err `0.2484` | 2011 | `salient_out_err=0.24836` |\n"
+        "| `14,490` prefill | 1633 | `14489.95 tok/s` |\n"
+        "| 35B rates | 2118 (rates), 2116 (VRAM) | `predicted_per_second` |\n"
+        "\n"
+        "Withdrawn: `66,312` is msg 1919, not part of the table.\n"
+        "\n"
+        "| Sample | Decode | Output | Verdict |\n"
+        "|---|---:|---|---|\n"
+        "| msg 2225 | 322.52 | 32 newlines | DEGENERATE |\n"
+    )
+
+    def _db(self, ids):
+        tmp = Path(tempfile.mkdtemp())
+        db = tmp / "state.db"
+        con = sqlite3.connect(db)
+        con.execute("create table messages (id integer primary key, content text)")
+        con.executemany("insert into messages (id, content) values (?, '')",
+                        [(i,) for i in ids])
+        con.commit()
+        con.close()
+        return tmp, db
+
+    def test_ids_come_from_the_message_column_and_from_prose(self):
+        self.assertEqual(bench.ledger_message_ids(self.LEDGER),
+                         [2011, 1633, 2118, 2116, 2225, 1919])
+
+    def test_absent_database_skips_loudly_and_exits_zero(self):
+        tmp = Path(tempfile.mkdtemp())
+        ledger = tmp / "LEDGER.md"
+        ledger.write_text(self.LEDGER)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = bench.check_ledger(tmp / "no-such.db", ledger)
+        self.assertEqual(code, 0)
+        self.assertIn("SKIPPED", err.getvalue())
+        self.assertIn("6 cited", out.getvalue() + err.getvalue().replace("\n", " "))
+        self.assertIn("2011", out.getvalue())
+
+    def test_missing_id_fails_and_is_named(self):
+        tmp, db = self._db([2011, 1633, 2118, 2116, 2225])   # 1919 is absent
+        ledger = tmp / "LEDGER.md"
+        ledger.write_text(self.LEDGER)
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = bench.check_ledger(db, ledger)
+        self.assertEqual(code, 1)
+        self.assertIn("MISSING", err.getvalue())
+        self.assertIn("1919", err.getvalue())
+
+    def test_complete_database_passes(self):
+        tmp, db = self._db([2011, 1633, 2118, 2116, 2225, 1919])
+        ledger = tmp / "LEDGER.md"
+        ledger.write_text(self.LEDGER)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = bench.check_ledger(db, ledger)
+        self.assertEqual(code, 0)
+        self.assertIn("every cited id is present", out.getvalue())
+
+    def test_a_ledger_that_cites_nothing_is_a_failure(self):
+        tmp = Path(tempfile.mkdtemp())
+        ledger = tmp / "LEDGER.md"
+        ledger.write_text("# Benchmarks\n\nEvery number came from a run. Trust us.\n")
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = bench.check_ledger(tmp / "state.db", ledger)
+        self.assertEqual(code, 1)
+        self.assertIn("decorative", err.getvalue())
+
+    def test_the_shipped_ledger_cites_the_published_rows(self):
+        ids = bench.ledger_message_ids(bench.LEDGER_PATH.read_text(encoding="utf-8"))
+        for expected in (2011, 2013, 1633, 1687, 2088, 2116, 2118, 1919, 2225):
+            self.assertIn(expected, ids)
+        self.assertGreaterEqual(len(ids), 9)
+
+
 if __name__ == "__main__":
+
     unittest.main()

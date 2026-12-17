@@ -530,9 +530,94 @@ def to_markdown(rows: list[dict]) -> str:
     return "\n".join(out)
 
 
+LEDGER_PATH = Path(__file__).resolve().parent / "README.md"
+
+# The ledger cites message ids two ways: as a table column (`| 2013 |`, or
+# `2118 (rates), 2116 (VRAM)`) and inside prose (`msg 1919: ...`). Both are
+# citations, so both are checked.
+MSG_CITED = re.compile(r"\bmsg\s+(\d{2,})\b")
+IDLIST_CELL = re.compile(
+    r"^(?:msg\s+)?\d[\d,]*(?:\s*\([^)]*\))?(?:\s*,\s*(?:msg\s+)?\d[\d,]*(?:\s*\([^)]*\))?)*$"
+)
+
+
+def ledger_message_ids(text: str) -> list[int]:
+    """Every message id the ledger cites, in first-seen order, deduplicated."""
+    ids: list[int] = []
+    seen: set[int] = set()
+
+    def add(raw: str) -> None:
+        for part in re.findall(r"\d[\d,]*", raw):
+            n = int(part.replace(",", ""))
+            if n not in seen:
+                seen.add(n)
+                ids.append(n)
+
+    for line in text.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        for cell in cells[:2]:
+            if IDLIST_CELL.match(cell):
+                add(cell)
+    for m in MSG_CITED.finditer(text):
+        add(m.group(1))
+    return ids
+
+
+def check_ledger(db: Path, ledger: Path = LEDGER_PATH) -> int:
+    """Fail if the ledger cites a message id the database no longer has.
+
+    A public reader has the ledger and not the database, so an absent database
+    is a loud skip rather than a silent pass: the check says what it could not
+    verify and why. Exit 0 in that case, 1 on a missing id, 2 if the ledger is
+    unreadable.
+    """
+    if not ledger.is_file():
+        print(f"no ledger at {ledger}", file=sys.stderr)
+        return 2
+    ids = ledger_message_ids(ledger.read_text(encoding="utf-8"))
+    if not ids:
+        print(f"{ledger} cites no message ids — the ledger link is decorative", file=sys.stderr)
+        return 1
+    print(f"{ledger.name}: {len(ids)} cited message ids — "
+          + ", ".join(map(str, ids)))
+
+    if not db.is_file():
+        print(f"SKIPPED — {db} is not present, so these {len(ids)} ids were NOT re-checked.\n"
+              f"           Run this again next to the Hermes profile that captured the runs:\n"
+              f"           python3 scripts/bench/extract_benchmarks.py --check-ledger --db <profile>/state.db",
+              file=sys.stderr)
+        return 0
+
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            present = {row[0] for row in con.execute(
+                f"select id from messages where id in ({','.join('?' * len(ids))})", ids)}
+        finally:
+            con.close()
+    except sqlite3.Error as exc:
+        print(f"cannot read {db}: {exc}", file=sys.stderr)
+        return 2
+
+    missing = [i for i in ids if i not in present]
+    if missing:
+        print(f"MISSING from {db.name}: {', '.join(map(str, missing))}\n"
+              f"           The ledger cites {len(missing)} id(s) this database does not contain.",
+              file=sys.stderr)
+        return 1
+    print(f"every cited id is present in {db.name} "
+          f"({len(present)} matched)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Extract benchmark measurements from a Hermes state.db")
     ap.add_argument("--db", default=str(DEFAULT_DB), help=f"state.db path (default {DEFAULT_DB})")
+    ap.add_argument("--check-ledger", action="store_true",
+                    help="verify every message id cited in scripts/bench/README.md still exists")
+    ap.add_argument("--ledger", default=str(LEDGER_PATH), help=f"ledger path (default {LEDGER_PATH})")
     ap.add_argument("--session", default=None, help="only sessions whose id starts with this")
     ap.add_argument("--json", default=None, help="write the raw records here")
     ap.add_argument("--md", action="store_true", help="print a markdown table")
@@ -540,6 +625,8 @@ def main() -> int:
     args = ap.parse_args()
 
     db = Path(args.db).expanduser()
+    if args.check_ledger:
+        return check_ledger(db, Path(args.ledger).expanduser())
     if not db.is_file():
         print(f"no such database: {db}", file=sys.stderr)
         return 2

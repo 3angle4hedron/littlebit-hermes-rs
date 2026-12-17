@@ -43,6 +43,14 @@ jobs:
         # reported count without shrinking the page; this step makes that fail.
         run: python3 scripts/fold_wordcount.py --max 370
 
+      - name: Ledger citations resolve (or say they cannot be checked here)
+        # The bench ledger cites message ids that live in a Hermes state.db, which
+        # is not in this repo. On CI there is no database, so the check must SKIP
+        # loudly and exit 0 — the guard against a silent pass is that the skip
+        # names the count it did not verify. On Hunter's box the same command
+        # exits 1 on any id the database no longer holds.
+        run: python3 scripts/bench/extract_benchmarks.py --check-ledger
+
       - name: Business skill packs are valid JSON
         run: |
           python3 - <<'PY'

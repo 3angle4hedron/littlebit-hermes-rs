@@ -8,7 +8,14 @@ python3 scripts/bench/extract_benchmarks.py --help
 python3 scripts/bench/extract_benchmarks.py --db ~/.hermes/profiles/eni/state.db
 python3 scripts/bench/extract_benchmarks.py --db <state.db> --md      # markdown table
 python3 scripts/bench/extract_benchmarks.py --db <state.db> --json measurements.json
+python3 scripts/bench/extract_benchmarks.py --db <state.db> --check-ledger
 ```
+
+`--check-ledger` reads every message id cited in this file — the table column and
+the `msg 1919` style prose — and fails if the database no longer contains one. It
+opens the database read-only. Without a database it prints `SKIPPED` and the
+number of ids it could not check, then exits 0: a public clone can run it and see
+what was and was not verified, rather than a silent pass.
 
 The script opens the database **read-only** (`mode=ro`) so a live Hermes process
 is never disturbed, and it needs nothing but the standard library.
