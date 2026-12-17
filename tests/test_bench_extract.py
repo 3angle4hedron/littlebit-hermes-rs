@@ -639,6 +639,43 @@ class TestLedgerProvenance(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("every cited id is present", out.getvalue())
 
+    def test_a_figure_swapped_between_rows_fails_the_published_check(self):
+        # Both spans verify in msg 2011; nothing compared column 1 to column 3,
+        # so a row could publish any number beside a real span in that message.
+        tmp, db = self._db([2011])
+        ledger = tmp / "LEDGER.md"
+        ledger.write_text(
+            "| Published figure | Message | Raw tool output |\n"
+            "|---|---:|---|\n"
+            "| Salient err `0.6097` | 2011 | `salient_out_err=0.24836` |\n")
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = bench.check_ledger(db, ledger)
+        self.assertEqual(code, 1)
+        self.assertIn("UNSUPPORTED", err.getvalue())
+
+        # The published figure that actually rounds this row's own span passes.
+        ledger.write_text(
+            "| Published figure | Message | Raw tool output |\n"
+            "|---|---:|---|\n"
+            "| Salient err `0.2484` | 2011 | `salient_out_err=0.24836` |\n")
+        err2 = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err2):
+            code2 = bench.check_ledger(db, ledger)
+        self.assertEqual(code2, 0, err2.getvalue())
+        self.assertNotIn("UNSUPPORTED", err2.getvalue())
+
+    def test_skip_message_names_the_spans_as_well_as_the_ids(self):
+        tmp = Path(tempfile.mkdtemp())
+        ledger = tmp / "LEDGER.md"
+        ledger.write_text(self.LEDGER)
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            bench.check_ledger(tmp / "no-such.db", ledger)
+        msg = err.getvalue().replace("\n", " ")
+        self.assertIn("these 6 ids were NOT re-checked", msg)
+        self.assertIn("evidence spans", msg)
+
     def test_a_ledger_that_cites_nothing_is_a_failure(self):
         tmp = Path(tempfile.mkdtemp())
         ledger = tmp / "LEDGER.md"

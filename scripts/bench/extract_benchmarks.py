@@ -823,8 +823,16 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
     if db is None or not db.is_file():
         detail = f" ({why})" if why else ""
         where = str(db) if db is not None else "no database selected"
-        print(f"SKIPPED — {where}{detail}, so these {len(cites)} ids were NOT re-checked.\n"
-              f"           Run this again next to the Hermes profile that captured the runs:\n"
+        n_spans = None
+        try:
+            import ledger_spans as _ls
+            n_spans = sum(len(r["spans"]) for r in _ls.rows(ledger.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+        span_note = f" and {n_spans} evidence spans" if n_spans else ""
+        print(f"SKIPPED — {where}{detail}, so these {len(cites)} ids were NOT re-checked"
+              + (f", and {n_spans} evidence spans with them." if n_spans else ".\n")
+              + "\n           Run this again next to the Hermes profile that captured the runs:\n"
               f"           python3 scripts/bench/extract_benchmarks.py --check-ledger --db <profile>/state.db",
               file=sys.stderr)
         return 0
@@ -897,6 +905,19 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
         print("evidence spans: none found — the ledger's Raw tool output column is not being read",
               file=sys.stderr)
         failed = True
+    # Tier 2b: a span can verify while the figure beside it came from somewhere
+    # else. Every number in column 1 must be a rounding (or a unit conversion) of
+    # a number in that row's own spans; a flag argument or a run count is declared
+    # not-a-figure by ledger_spans and skipped there.
+    unsupported = ledger_spans.unsupported_published(ledger.read_text(encoding="utf-8"))
+    for published, cell, bad_numbers in unsupported:
+        print(f"UNSUPPORTED {cell} publishes {bad_numbers} with no supporting span in its row",
+              file=sys.stderr)
+    if unsupported:
+        print(f"published-vs-evidence: {len(unsupported)} row(s) fail", file=sys.stderr)
+        failed = True
+    else:
+        print("published-vs-evidence: every published figure derives from its row's spans")
     return 1 if failed else 0
 
 
