@@ -40,8 +40,13 @@ is never disturbed, and it needs nothing but the standard library.
 Session `local-8f05444949…` in `~/.hermes/profiles/gemeni/state.db` is the
 benchmark session. Message ids are `messages.id` in that database.
 
+A `Message` cell is a comma-separated list of `<id>#<carrier>` entries. `#output`
+is the `content` of a `role='tool'` message; `#call` is the `function.arguments`
+of the `tool_call` in the issuing assistant record, joined by `tool_call_id`. A
+bare id with no suffix means `#output`.
+
 | Published figure | Message | Raw tool output |
-|---|---:|---|
+|---|---|---|
 | Target `0.55 bpw` / achieved `0.5489 bpw` (`2048×2048`) | 1645 | `"target_eff_bit": 0.55,` `"actual_eff_bit": 0.5489,` |
 | Salient err `0.6097` / cos `0.793` (LB1) | 2011 | `salient_out_err=0.60968` `salient_cos=0.79269` |
 | Salient err `0.3779` / cos `0.942` (LB2) | 2011 | `salient_out_err=0.37794` `salient_cos=0.94235` |
@@ -50,11 +55,11 @@ benchmark session. Message ids are `messages.id` in that database.
 | PPL `485,165,195 → 2,046.5`, 42.2 s, 3.59 GiB | 2011 | `start: loss=57.3806 ce_ppl=485165195.41` → `loss=14.5842 ce_ppl=2046.52`, `vram : 3680.9 MiB` `elapsed: 42.2s` |
 | PPL `1,778,763 → 44.88`, 140 steps, 96.7 s, 2.84 GiB | 2013 | `start_ppl=1778763.37 -> end_ppl=44.88` `elapsed=96.72s` `vram=2911.7 MiB` |
 | `14,490` prefill / `199.9` decode, 125 MiB | 1633 | `[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]` + live run `227.45` (5-token prompt, 32 generated, repetition loop — not published) |
-| `11,909` prefill / `248.4` decode, 32-step skeleton | 2013 | `[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]`, banner `qwen3 0.6B Q4_K - Medium, 10 threads`; launch command (msg 2012) names `qwen3-0.6b-lb35-skeleton-q4_k.gguf -ngl 99 -t 10` |
+| `11,909` prefill / `248.4` decode, 32-step skeleton | 2013#output, 2012#call | `[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]`, banner `qwen3 0.6B Q4_K - Medium, 10 threads`; launch command names `qwen3-0.6b-lb35-skeleton-q4_k.gguf` `-ngl 99 -t 10` |
 | `944.8` prefill / `133.7` decode, S25 Ultra | 1687 | `[prompt 128 tokens, 944.82 tok/s | generated 64 tokens, 133.69 tok/s]`, on-device `160.79` (5-token prompt, 32 generated, repetition loop — not published) |
 | `14,427` prefill / `199.6` decode, LittleBit-3 `q4_k` (`2.52 BPW`) | 2088 | `qwen3-0.6b-hermes-lb3-f16.gguf' to` `qwen3-0.6b-hermes-lb3-q4_k.gguf' as Q4_K` → `[prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]` |
-| `1.71` prefill / `3.70` decode, 35B Qwen4 hybrid, `6.11 GiB` VRAM | 2118 (rates), 2116 (VRAM) | `"timings":{"prompt_n":45,"prompt_per_second":1.7086842891757545,"predicted_n":64,"predicted_per_second":3.7016831200605664}`; launch record `=== HEALTH & VRAM ===` → `6254 MiB, 1581 MiB, 8192 MiB` |
-| Three-arm ladder: F16/CPU `22.17`, Q4_K_M/CPU `59.76`, Q4_K_M/Vulkan `292.87` decode (5-token prompt, 24 generated) | 2230 (output), 2228 (launch command) | `[prompt 5 tokens, 87.92 tok/s \| generated 24 tokens, 22.17 tok/s]`, `[prompt 5 tokens, 228.77 tok/s \| generated 24 tokens, 59.76 tok/s]`, `[prompt 5 tokens, 397.15 tok/s \| generated 24 tokens, 292.87 tok/s]`; the `.gguf` paths and `-ngl 0 / 0 / 99` are in the assistant tool_call that issued the run, matched to each `===` section |
+| `1.71` prefill / `3.70` decode, 35B Qwen4 hybrid, `6.11 GiB` VRAM | 2118#output, 2116#output | `"prompt_per_second":1.7086842891757545` `"predicted_per_second":3.7016831200605664`; launch record `=== HEALTH & VRAM ===` → `6254 MiB, 1581 MiB, 8192 MiB` |
+| Three-arm ladder: F16/CPU `22.17`, Q4_K_M/CPU `59.76`, Q4_K_M/Vulkan `292.87` decode (5-token prompt, 24 generated) | 2230#output, 2228#call | `[prompt 5 tokens, 87.92 tok/s \| generated 24 tokens, 22.17 tok/s]`, `[prompt 5 tokens, 228.77 tok/s \| generated 24 tokens, 59.76 tok/s]`, `[prompt 5 tokens, 397.15 tok/s \| generated 24 tokens, 292.87 tok/s]`; launch arms `qwen3-0.6b-hermes-fluent-f16.gguf` `-ngl 0`, `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` `-ngl 0` / `-ngl 99`, `-t 10` |
 
 Two figures are **not** in the table because they could not be tied to a single
 run, and are recorded here so the omission is deliberate:
