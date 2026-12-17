@@ -73,6 +73,10 @@ class TestAndroidApk(unittest.TestCase):
             self.assertIn("classes.dex", names)
             self.assertIn("AndroidManifest.xml", names)
             self.assertIn("resources.arsc", names)
+            self.assertIn("assets/chat.html", names)
+            chat = z.read("assets/chat.html").decode("utf-8")
+            self.assertIn("/v1/chat/completions", chat)
+            self.assertIn("enable_thinking", chat)
             lib = "lib/arm64-v8a/libllamaserver.so"
             self.assertIn(lib, names)
             elf = z.read(lib)

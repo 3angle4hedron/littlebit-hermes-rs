@@ -44,6 +44,7 @@ echo "== aapt2 compile + link"
   -o "$BUILD/unsigned.apk" \
   -I "$PLATFORM_JAR" \
   --manifest "$APP/AndroidManifest.xml" \
+  -A "$APP/assets" \
   -R "$BUILD/compiled/res.zip" \
   --java "$BUILD/gen" \
   --auto-add-overlay
@@ -63,10 +64,16 @@ cp "$BINARY" "$BUILD/native/lib/$ABI/libllamaserver.so"
 
 echo "== zipalign + sign"
 "$ZIPALIGN" -f 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
-KEYSTORE="$BUILD/debug.keystore"
-"$KEYTOOL" -genkeypair -keystore "$KEYSTORE" -storepass android -alias androiddebugkey \
-  -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 \
-  -validity 10000 >/dev/null 2>&1
+# One stable debug key (~/.android/debug.keystore, what Android Studio uses) so
+# "adb install -r" keeps working across rebuilds; a keystore inside build/ would
+# be wiped and every rebuild would demand an uninstall first.
+KEYSTORE="${ANDROID_DEBUG_KEYSTORE:-$HOME/.android/debug.keystore}"
+mkdir -p "$(dirname "$KEYSTORE")"
+if [ ! -f "$KEYSTORE" ]; then
+  "$KEYTOOL" -genkeypair -keystore "$KEYSTORE" -storepass android -alias androiddebugkey \
+    -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 \
+    -validity 10000 >/dev/null 2>&1
+fi
 "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
   --out "$OUT" "$BUILD/aligned.apk"
 "$APKSIGNER" verify --print-certs "$OUT" >/dev/null

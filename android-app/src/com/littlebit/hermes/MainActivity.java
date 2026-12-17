@@ -102,9 +102,28 @@ public class MainActivity extends Activity {
                 || !MODEL_SHA.equals(sha256(modelFile))) {
             downloadModel(dir);
         }
+        if (isHealthy()) {
+            ui.post(this::showWebView);
+            return;
+        }
         startServer();
         waitHealthy();
         ui.post(this::showWebView);
+    }
+
+    /** True if something already answers /health on our port (e.g., from a previous launch). */
+    private boolean isHealthy() {
+        HttpURLConnection hc = null;
+        try {
+            hc = (HttpURLConnection) new URL("http://" + HOST + ":" + PORT + "/health").openConnection();
+            hc.setConnectTimeout(800);
+            hc.setReadTimeout(800);
+            return hc.getResponseCode() == 200;
+        } catch (IOException e) {
+            return false;
+        } finally {
+            if (hc != null) hc.disconnect();
+        }
     }
 
     /** Download with manual redirect following, SHA-256 checked before the rename. */
@@ -221,7 +240,24 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         webView.setWebViewClient(new WebViewClient());
         setContentView(webView);
-        webView.loadUrl("http://" + HOST + ":" + PORT + "/");
+        String base = "http://" + HOST + ":" + PORT + "/";
+        try {
+            webView.loadDataWithBaseURL(base, readAsset("chat.html"), "text/html", "UTF-8", null);
+        } catch (IOException e) {
+            webView.loadDataWithBaseURL(base,
+                    "<h3 style='font-family:sans-serif;padding:16px'>UI asset missing: "
+                            + e.getMessage() + "</h3>", "text/html", "UTF-8", null);
+        }
+    }
+
+    private String readAsset(String name) throws IOException {
+        try (InputStream in = getAssets().open(name);
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        }
     }
 
     @Override

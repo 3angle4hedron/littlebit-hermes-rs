@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LittleBit Hermes</title>
+<style>
+  :root { color-scheme: dark; --bg:#12171d; --panel:#18202a; --line:#26313f;
+          --ink:#e7edf3; --muted:#8fa3b8; --amber:#f2c14e; --amber-ink:#1a1300; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; height:100%; background:var(--bg); color:var(--ink);
+               font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  #app { display:flex; flex-direction:column; height:100vh; height:100dvh; }
+  header { padding:14px 18px 12px; border-bottom:1px solid var(--line); background:var(--panel);
+           display:flex; align-items:center; gap:10px; flex:none; }
+  .mark { width:30px; height:30px; flex:none; }
+  header h1 { font-size:16px; margin:0; font-weight:650; letter-spacing:.2px; }
+  header .sub { font-size:11.5px; color:var(--muted); margin-top:2px; }
+  #log { flex:1; overflow-y:auto; padding:16px 14px 8px; display:flex; flex-direction:column; gap:12px;
+         -webkit-overflow-scrolling: touch; }
+  .msg { max-width:86%; padding:10px 13px; border-radius:16px; line-height:1.48; font-size:14.5px;
+         white-space:pre-wrap; word-wrap:break-word; overflow-wrap:anywhere; }
+  .user { align-self:flex-end; background:var(--amber); color:var(--amber-ink);
+          border-bottom-right-radius:5px; }
+  .bot  { align-self:flex-start; background:var(--panel); border:1px solid var(--line);
+          border-bottom-left-radius:5px; }
+  .bot .who { font-size:10.5px; letter-spacing:.6px; text-transform:uppercase; color:var(--muted);
+              margin-bottom:4px; }
+  .bot.thinking { color:var(--muted); }
+  .reasoning { font-size:12px; color:var(--muted); border-left:2px solid var(--line);
+               padding:2px 0 2px 8px; margin-bottom:6px; white-space:pre-wrap; }
+  .hint { align-self:center; color:var(--muted); font-size:12.5px; text-align:center;
+          padding:20px 12px; line-height:1.5; max-width:300px; }
+  #composer { flex:none; display:flex; gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+              border-top:1px solid var(--line); background:var(--panel); }
+  #box { flex:1; resize:none; min-height:44px; max-height:130px; padding:12px 14px; border-radius:12px;
+         border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:15px;
+         line-height:1.35; outline:none; font-family:inherit; }
+  #box:focus { border-color:var(--amber); }
+  #send { flex:none; width:52px; border-radius:12px; border:0; background:var(--amber);
+          color:var(--amber-ink); font-size:15px; font-weight:700; }
+  #send:disabled { opacity:.45; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <svg class="mark" viewBox="0 0 128 128" aria-hidden="true">
+      <rect width="128" height="128" rx="27" fill="#1b2a3a"/>
+      <path d="M34 96 V52 Q34 34 52 34 H76 Q94 34 94 52 V96" fill="none" stroke="#f2c14e"
+            stroke-width="10" stroke-linecap="round"/>
+      <circle cx="64" cy="70" r="10" fill="#f2c14e"/>
+      <rect x="34" y="100" width="60" height="6" rx="3" fill="#8fa3b8" opacity=".7"/>
+    </svg>
+    <div>
+      <h1>LittleBit Hermes</h1>
+      <div class="sub" id="sub">on this phone &middot; Qwen3-0.6B</div>
+    </div>
+  </header>
+  <div id="log">
+    <div class="hint" id="hint">The model runs on this device. No account, no cloud.<br>Ask something to begin.</div>
+  </div>
+  <div id="composer">
+    <textarea id="box" rows="1" placeholder="Ask anything" autocomplete="off"
+              autocapitalize="sentences" spellcheck="true"></textarea>
+    <button id="send" type="button">Send</button>
+  </div>
+</div>
+<script>
+(() => {
+  const log = document.getElementById('log');
+  const box = document.getElementById('box');
+  const send = document.getElementById('send');
+  const hint = document.getElementById('hint');
+  const messages = [{ role: 'system',
+    content: 'You are Hermes, a concise, friendly local assistant running on this phone. Reply in plain text.' }];
+  let busy = false;
+
+  function bubble(cls, text) {
+    const el = document.createElement('div');
+    el.className = 'msg ' + cls;
+    el.textContent = text || '';
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  }
+  function setBusy(on) { busy = on; send.disabled = on; box.disabled = on; }
+  function grow() { box.style.height = 'auto'; box.style.height = Math.min(130, box.scrollHeight) + 'px'; }
+
+  async function ask(text) {
+    if (busy || !text.trim()) return;
+    if (hint) hint.remove();
+    bubble('user', text);
+    messages.push({ role: 'user', content: text });
+    const out = bubble('bot thinking', '');
+    const who = document.createElement('div');
+    who.className = 'who'; who.textContent = 'Hermes';
+    out.appendChild(who);
+    const reasoning = document.createElement('div');
+    reasoning.className = 'reasoning'; reasoning.style.display = 'none';
+    const body = document.createElement('div');
+    out.append(reasoning, body);
+    setBusy(true);
+    let answer = '', thought = '';
+    try {
+      const res = await fetch('/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages,
+          stream: true,
+          temperature: 0.7,
+          max_tokens: 1024,
+          chat_template_kwargs: { enable_thinking: false }
+        })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' \u2014 ' + (await res.text()).slice(0, 200));
+      if (!res.body || !res.body.getReader) {
+        const j = await res.json();
+        const m = j.choices && j.choices[0] && j.choices[0].message || {};
+        thought = m.reasoning_content || '';
+        answer = m.content || '';
+      } else {
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const r = await reader.read();
+          if (r.done) break;
+          buf += dec.decode(r.value, { stream: true });
+          let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, i).trim();
+            buf = buf.slice(i + 1);
+            if (!line.startsWith('data:')) continue;
+            const payload = line.slice(5).trim();
+            if (payload === '[DONE]') continue;
+            let obj; try { obj = JSON.parse(payload); } catch (_) { continue; }
+            const d = obj.choices && obj.choices[0] && (obj.choices[0].delta || obj.choices[0].message);
+            if (!d) continue;
+            if (d.reasoning_content) { thought += d.reasoning_content; }
+            if (d.content) { answer += d.content; }
+            if (thought) {
+              reasoning.style.display = 'block';
+              reasoning.textContent = thought;
+            }
+            if (answer) body.textContent = answer;
+            log.scrollTop = log.scrollHeight;
+          }
+        }
+      }
+      if (!answer) body.textContent = thought ? thought : '(the model returned nothing)';
+      body.textContent = answer || body.textContent;
+      messages.push({ role: 'assistant', content: answer || thought });
+      out.classList.remove('thinking');
+    } catch (e) {
+      out.classList.remove('thinking');
+      body.textContent = 'Error: ' + e.message;
+    } finally {
+      setBusy(false);
+      grow();
+      log.scrollTop = log.scrollHeight;
+    }
+  }
+
+  send.addEventListener('click', () => { const t = box.value; box.value = ''; grow(); ask(t); });
+  box.addEventListener('input', grow);
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send.click(); }
+  });
+  window.addEventListener('resize', () => { log.scrollTop = log.scrollHeight; });
+})();
+</script>
+</body>
+</html>
