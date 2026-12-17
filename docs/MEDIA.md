@@ -56,6 +56,19 @@ local HF snapshot, 16-bit PCM 22.05 kHz mono resampled to 16 kHz in numpy; the
 |---|---|---|---|---|---|---|
 | `20261217-083526-7e322a` | 2.44 s | 1.40 s | 0.76 s | 0.038 | 1846 MiB | `We'll see you next time.` |
 
+SD 1.5 at its manifest defaults — `python3 -m media run --entry image-sd15 --prompt "a red fox in fresh snow at dawn, sharp wildlife photo" --params '{"seed":42}' --wait`, 512×512, 20 steps, guidance 7.5, fp16 (weights: the fp16 subset, snapshot `451f4fe16113`, downloaded in 4 m 27 s):
+
+| Job | Wall | load | generate | peak VRAM | PNG | sha256 (16 hex) |
+|---|---|---|---|---|---|---|
+| `20261217-084122-5e9e30` | 12.68 s | 1.92 s | 3.31 s | 3257 MiB | 414,862 B | `6bb5d25fd726f268` |
+| `20261217-084143-489c8b` | 9.72 s | 1.21 s | 2.44 s | 3257 MiB | 414,862 B | `6bb5d25fd726f268` |
+
+Same seed, same bytes again — the two PNGs hash identically. The 12.68 s first wall is
+the child interpreter + `import torch`; generation itself is 3.31 s (2.44 s warm).
+The picture is a recognisable fox in snow, not the draft-quality blob 1-step sd-turbo
+gives at 512×512 — so the sd15 row is the one to pick for image quality, sd-turbo
+for speed.
+
 VRAM here is `nvidia-smi --query-compute-apps pid,used_memory` delta over the job
 process's own baseline (faster-whisper allocates through CTranslate2, so
 `torch.cuda.max_memory_allocated()` reads 0 and is not the measure). With
@@ -80,7 +93,7 @@ not from a run:
 | Row | Kind | Weights | Fits 8 GB? |
 |---|---|---|---|
 | `image-sd-turbo` | image | 2.580 GB (unet 1.73 + text encoder 0.68 + vae 0.17) | yes — measured 3097 MiB |
-| `image-sd15` | image | 2.740 GB fp16 subset (incl. 0.61 GB safety_checker) | unmeasured; the repo's `.ckpt` files are 4–7 GB each, don't pull them |
+| `image-sd15` | image | 2.740 GB fp16 subset (incl. 0.61 GB safety_checker) | yes — measured 3257 MiB at 20 steps, 512×512; the repo's `.ckpt` files are 4–7 GB each, don't pull them |
 | `image-flux-schnell` | image | transformer alone 23.78 GB; repo 57.85 GB | no, unquantised; gated repo |
 | `speech-whisper-turbo` | speech | 1.618 GB | yes — measured 1846 MiB (CTranslate2, not torch); weights already in the local cache (1.62 GB model.bin + a 0.55 GB `.incomplete` leftover) |
 | `speech-kokoro` | speech | 0.36 GB repo (0.33 GB `kokoro-v1_0.pth`) | unmeasured |
@@ -129,7 +142,9 @@ queued or running can be cancelled; a done job is left alone.
 * A job holds the GPU for its whole run; there is no VRAM arbitration against
   `llama-server` — `assess()` reports `vram_mib` against free VRAM so the UI can
   warn, it does not block the submit.
-* sd-turbo at 1 step / 512×512 is a draft-quality image; raise `steps` to 2–4 and
-  `width`/`height` to 768 to judge quality.
+* sd-turbo at 1 step / 512×512 is a draft-quality image; sd15 at 20 steps is
+  recognisable at the same size (3257 MiB, 3.31 s cold / 2.44 s warm). Raise
+  `width`/`height` to 768 to judge quality further; neither row was tried above
+  512×512 on this card.
 * The console zip for Windows ships no media runtime: it has no python with torch,
   and `LITTLEBIT_MEDIA_PYTHON` is unset there until the user points it at one.

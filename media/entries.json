@@ -30,12 +30,12 @@
     "title": "Stable Diffusion 1.5 — text to image, 20 steps",
     "repo": "stable-diffusion-v1-5/stable-diffusion-v1-5",
     "weights_bytes": 2740000000,
-    "vram_mib": null,
-    "vram_source": "unmeasured — first run with the adapter pins it",
+    "vram_mib": 3257,
+    "vram_source": "measured on the RTX 3060 Ti, jobs 20261217-084122-5e9e30 and 20261217-084143-489c8b: 512×512, 20 steps, guidance 7.5, fp16, seed 42; torch.cuda.max_memory_allocated() = 3257 MiB; load 1.92 s / 1.21 s, generate 3.31 s / 2.44 s; same seed → same PNG (sha256 6bb5d25fd726f268)",
     "license": "CreativeML OpenRAIL-M",
     "adapter": "media.adapters.image_diffusers",
     "defaults": {"steps": 20, "guidance": 7.5, "width": 512, "height": 512},
-    "notes": "fp16 safetensors subset 2.74 GB incl. safety_checker (unet 1.72 GB + safety_checker 0.61 GB + text_encoder 0.25 GB + vae 0.17 GB). The repo's ckpt files are 4.27–7.7 GB each — the fp16 subset is what to fetch."
+    "notes": "fp16 safetensors subset 2.74 GB incl. safety_checker (unet 1.72 GB + safety_checker 0.61 GB + text_encoder 0.25 GB + vae 0.17 GB) — fetched into the local HF cache (snapshot 451f4fe16113, 15 files, 4 m 27 s); the repo's ckpt files are 4.27–7.7 GB each, don't pull those. A 512×512 fox at 20 steps is recognisable, not draft-quality."
   },
   {
     "id": "image-flux-schnell",
