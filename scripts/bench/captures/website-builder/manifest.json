@@ -1,0 +1,31 @@
+{
+  "purpose": "Persisted held-out generations from the agency-dev web-builder arm so the verdict is re-derivable (the run's pages were 0 bytes).",
+  "model": "models/swarm-agency-dev-web-builder/swarm-agency-dev-web-builder-q4_k_m.gguf",
+  "model_sha256_16": "f46573b552d5816d",
+  "server": "dist/linux-x86_64/llama-server --port 11451 -c 4096 -ngl 99",
+  "prompt": "packs/website-builder.json examples[0] system message (1186 chars) + brief_text(scripts/heldout_website_briefs.json)",
+  "sampling": {
+    "temperature": 0.4,
+    "max_tokens": 2600,
+    "seed": 42,
+    "top_k": 20,
+    "top_p": 0.95
+  },
+  "results": {
+    "harborlight-books": {
+      "finish": "stop",
+      "raw_chars": 629,
+      "html_chars": 0,
+      "accept": "0/16 FAIL",
+      "failure": "patch tool_call against a file that does not exist; no page emitted"
+    },
+    "kestrel-climbing": {
+      "finish": "stop",
+      "raw_chars": 735,
+      "html_chars": 0,
+      "accept": "0/16 FAIL",
+      "failure": "six repeated malformed ABSTAIN <tool_call> blocks; no page emitted"
+    }
+  },
+  "reproduce": "python3 scripts/accept_website_arm.py scripts/bench/captures/website-builder/*.html"
+}
