@@ -245,6 +245,48 @@ def _is_section_header(line: str) -> bool:
     return line.lstrip().startswith("=")
 
 
+# Which file a measurement actually ran on. The description line llama.cpp prints
+# ("qwen3 0.6B Q4_K - Medium, 10 threads") is identical across different exports,
+# so it is display text only; identity has to come from a line that names a path.
+QUANTIZE = re.compile(r"quantizing '([^']*)' to '([^']*)'")
+LOADED = re.compile(r"loaded meta data[^\n]*\bfrom\s+(\S+\.gguf)")
+PUSHED = re.compile(r"^(\S+\.gguf):\s*1 file pushed[^\n]*\((\d+) bytes", re.MULTILINE)
+# `llama-server -m models/…/x.gguf …` in the command that started the run. Weaker
+# than the loader line (it is the launch, not the load), but it is what an A/B
+# harness leaves behind, and it beats inferring a filename from a table.
+LAUNCH = re.compile(r"(?:^|\s)-m\s+(\S+\.gguf)(?=\s|$)")
+
+
+def _artifact_before(text: str, pos: int) -> tuple[str | None, str | None]:
+    """The model file behind the measurement at ``pos``, and how it was identified.
+
+    Order matters and each step exists because a real record needed it:
+
+    - ``quantizing '<src>' to '<dst>'`` — the bench runs the quantize *output*, so
+      the ``to`` target is the answer. The ``loaded … from`` line in the same
+      message names the f16 *source*, which is the wrong file (msg 2088).
+    - ``<path>: 1 file pushed … (N bytes)`` — a device deploy names no path in the
+      push banner, only a basename; this line has the path (msg 1687).
+    - ``loaded meta data … from <path>`` — a plain local run, last resort.
+    - nothing: return ``(None, None)``. An artifact must never be inferred from a
+      filename in a table or from the description line (msg 1633 names no file).
+    """
+    head = text[:pos]
+    found = list(QUANTIZE.finditer(head))
+    if found:
+        return found[-1].group(2), "quantize"
+    found = list(PUSHED.finditer(head))
+    if found:
+        return found[-1].group(1), "push"
+    found = list(LOADED.finditer(head))
+    if found:
+        return found[-1].group(1), "loader"
+    found = list(LAUNCH.finditer(head))
+    if found:
+        return found[-1].group(1), "launch"
+    return None, None
+
+
 def _section_before(text: str, pos: int) -> str:
     """The nearest `=== HEADER ===` line above ``pos``, or "".
 
@@ -284,6 +326,9 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
             tail = flat[m.end():m.end() + 400]
             b = BANNER.search(tail)
             section = _section_before(flat, m.start())
+            artifact_path, artifact_source = _artifact_before(flat, m.start())
+            if echo:  # a quoted record has no artifact of its own to claim
+                artifact_path, artifact_source = None, None
             if completion:
                 normal = "DEGENERATE" if degenerate else "ok"
             else:
@@ -300,6 +345,8 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
                 "banner": (b.group(1).strip() + f", {b.group(2)} threads") if b else "",
                 "output_preview": completion[-90:],
                 "status": _status(echo, normal),
+                "artifact_path": artifact_path,
+                "artifact_source": artifact_source,
                 "repeat_unit": unit,
                 "line": flat[m.start():m.end()],
             })
@@ -378,6 +425,8 @@ def render(rows: list[dict]) -> list[str]:
                        f"{r['prefill_tok_s']:>10,.2f} prefill | {r['decode_tok_s']:>8.2f} decode tok/s")
             if r["banner"]:
                 out.append(f"{'':13}model: {r['banner']}")
+            if r.get("artifact_path"):
+                out.append(f"{'':13}artifact: {r['artifact_path']} (via {r['artifact_source']})")
             if r["status"] == "DEGENERATE":
                 out.append(f"{'':13}output: {r['output_preview']!r}")
                 out.append(f"{'':13}repeat unit: {r['repeat_unit']!r} — do not publish this sample")
@@ -396,7 +445,7 @@ def to_markdown(rows: list[dict]) -> str:
     for r in rows:
         if r["kind"] == "throughput":
             meas = f"{r['prefill_tok_s']:,.2f} prefill / **{r['decode_tok_s']:.2f}** decode tok/s ({r['prompt_tokens']}→{r['generated_tokens']} tok)"
-            out.append(f"| throughput | {r['msg_id']} | `{r['session']}` | {meas} | {r['banner'] or '—'} | {r['status']} |")
+            out.append(f"| throughput | {r['msg_id']} | `{r['session']}` | {meas} | {(r['banner'] or '—')}{' · `' + r['artifact_path'] + '`' if r.get('artifact_path') else ''} | {r['status']} |")
         elif r["kind"] == "perplexity":
             meas = f"PPL **{r['start_ppl']:,.2f} → {r['end_ppl']:,.2f}**" + (f" in {r['elapsed_s']}s" if r.get("elapsed_s") else "")
             out.append(f"| perplexity | {r['msg_id']} | `{r['session']}` | {meas} | — | {r['status']} |")

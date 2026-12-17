@@ -313,6 +313,63 @@ class TestExtraction(unittest.TestCase):
         ]
         self.assertEqual([r["msg_id"] for r in bench.publishable(rows)], [1])
 
+    def test_artifact_path_prefers_the_quantize_target(self):
+        # msg 2088 shape: the quantizer writes dst, then llama.cpp loads the *src*
+        # f16 for meta data. The bench runs dst, so dst is the answer.
+        payload = {
+            "output": (
+                "llama_quantize: quantizing '/m/qwen3-0.6b-hermes-lb3/qwen3-0.6b-hermes-lb3-f16.gguf'"
+                " to '/m/qwen3-0.6b-hermes-lb3/qwen3-0.6b-hermes-lb3-q4_k.gguf', 2.52 BPW\n"
+                "llama_model_loader: loaded meta data with 33 key-value pairs and 1094 tensors"
+                " from /m/qwen3-0.6b-hermes-lb3/qwen3-0.6b-hermes-lb3-f16.gguf\n"
+                "=== LIVE VULKAN BENCH ON OUR HERMES-TRAINED LITTLEBIT-3 GGUF ===\n"
+                "[prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]\n"
+                "qwen3 0.6B Q4_K - Medium, 10 threads\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        row = bench.extract(db)[0]
+        self.assertEqual(row["artifact_path"],
+                         "/m/qwen3-0.6b-hermes-lb3/qwen3-0.6b-hermes-lb3-q4_k.gguf")
+        self.assertEqual(row["artifact_source"], "quantize")
+        self.assertNotIn("f16", row["artifact_path"])
+
+    def test_artifact_path_from_a_device_push(self):
+        # msg 1687 shape: the push banner carries only a basename; the push result
+        # carries the path on the same line as the byte count.
+        payload = {
+            "output": (
+                "[s25-ultra] Pushing littlebit-qwen3-0.6b-q4_k.gguf (125 MiB)...\n"
+                "/m/models/littlebit-qwen3-0.6b/littlebit-qwen3-0.6b-q4_k.gguf:"
+                " 1 file pushed, 0 skipped. 43.0 MB/s (131172416 bytes in 2.910s)\n"
+                "=== 2. LIVE DEPLOY & BENCHMARK ON GALAXY S25 ULTRA (SM-S938W) ===\n"
+                "[prompt 128 tokens, 944.82 tok/s | generated 64 tokens, 133.69 tok/s]\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        row = bench.extract(db)[0]
+        self.assertEqual(row["artifact_path"],
+                         "/m/models/littlebit-qwen3-0.6b/littlebit-qwen3-0.6b-q4_k.gguf")
+        self.assertEqual(row["artifact_source"], "push")
+
+    def test_artifact_is_none_when_the_log_names_no_file(self):
+        # msg 1633 shape: description string and a `ls` entry for the quantize
+        # binary, no .gguf anywhere. The artifact must stay unknown.
+        payload = {
+            "output": (
+                "-rwxrwxr-x 1 hunter hunter 35M Dec 16 07:00 llama-quantize\n"
+                "=== 1. LITTLEBIT INFO ===\n"
+                "description      qwen3 0.6B Q1_0\n"
+                "littlebit format 1\n"
+                "=== 3. VULKAN RTX 3060 Ti BENCH (-ngl 99) ===\n"
+                "[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]\n"
+            )
+        }
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        row = bench.extract(db)[0]
+        self.assertIsNone(row["artifact_path"])
+        self.assertIsNone(row["artifact_source"])
+
     def test_render_label_cannot_disagree_with_the_tally(self):
         # The printed label used to be hardcoded `ok` for perplexity and salient
         # rows, so a self-report row read as publishable while the counter rejected
