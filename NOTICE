@@ -1,0 +1,12 @@
+A LittleBit Of Hermes
+Copyright 2026 Hunter & Contributors
+
+This project builds upon and gratefully acknowledges:
+- Samsung Research / SamsungLabs: LittleBit (NeurIPS 2025), LittleBit-2 (ICML 2026, arXiv:2603.00042),
+  and NanoQuant (ICML 2026, Apache-2.0). Note that SamsungLabs/LittleBit research code carries CC-BY-NC-4.0
+  terms; all original code in this repository is licensed under Apache-2.0.
+- ggml-org/llama.cpp (MIT License) for GGML/GGUF inference & Vulkan/ARM64 kernels.
+- GritHat/littlebit-runtime (Apache-2.0) and GeniusDevam/littlebit-gguf for LittleBit GGUF loader dialects.
+- Martin Giachetti (mgiachetti/little-bit) for documenting Qwen3 attention-sink normalized hidden-state QAT.
+- protoncracker for publishing empirical Gemma-4-31B per-block error profiles.
+- Hermes Agent (Nous Research) for the plugin, skill, and model-provider architecture.

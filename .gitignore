@@ -1,0 +1,35 @@
+# Never commit model weights, compiled CMake trees, private user traces, or runtime logs
+models/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+
+# Build directories & compiled native artifacts (reproducible via Makefile)
+runtime/build*/
+runtime/third_party/
+runtime/llama-src/
+dist/
+upstream/
+
+# Private user data, Hermes state captures, logs & transient caches
+*.jsonl
+littlebit3/jobs/
+hub/logs/
+hub/catalog_cache.json
+hub/runtime_state.json
+hub/*_tree.json
+hub/*_files*.json
+reflex/competence_ledger.json
+reflex/hotload_state.json
+evidence/
+attic/
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.DS_Store
+*.tmp

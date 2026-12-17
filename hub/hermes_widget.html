@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; }
+  .lb-root { color: var(--foreground); font-size: 13px; line-height: 1.45; }
+  .lb-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+  .lb-title { font-size: 15px; font-weight: 700; }
+  .lb-sub { color: var(--muted-foreground); font-size: 12px; }
+  .lb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .lb-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; }
+  .lb-k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted-foreground); margin-bottom: 4px; font-weight: 600; }
+  .lb-v { font-weight: 700; font-size: 14px; }
+  .lb-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--muted-foreground); }
+  .lb-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .lb-btn { cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--foreground); border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 500; }
+  .lb-btn:hover { border-color: var(--accent); }
+  .lb-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted-foreground); font-weight: 600; font-size: 11px; }
+  .lb-tag { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; border: 1px solid var(--border); }
+  .lb-tag.accent { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="lb-root">
+  <div class="lb-header">
+    <div>
+      <div class="lb-title">LittleBit-3.5 × Hermes Mission Control</div>
+      <div class="lb-sub">Novel DAW-ITQ · Scale-First → Flip-Anneal · Dense-Skeleton Hybrid · Live Observatory @ http://127.0.0.1:11437</div>
+    </div>
+    <div class="lb-row" style="margin:0">
+      <button class="lb-btn primary" data-hermes-send="Download AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (AD-IQ2_XXS, 21.55 GiB), verify with REA, and start serving it hybrid on my RTX 3060 Ti + 31GB RAM">Pull AtomicChat Qwen4-35B Uncensored</button>
+      <button class="lb-btn" data-hermes-send="Show live status of LittleBit Mission Control (:11437), Linux server (:11435), training jobs, and Galaxy S25 Ultra (:11436)">Live Status</button>
+    </div>
+  </div>
+
+  <div class="lb-grid">
+    <div class="lb-card">
+      <div class="lb-k">Novelty #1 — Dual DAW-ITQ</div>
+      <div class="lb-v">-34.3% Salient Error vs LB2</div>
+      <div class="lb-mono">Cosine 0.980 @ 0.55 bpw (0 extra bytes/FLOPs)</div>
+    </div>
+    <div class="lb-card">
+      <div class="lb-k">Novelty #2 — Scale-First + Sink-Free MSE</div>
+      <div class="lb-v">32.4× Lower PPL in 42s</div>
+      <div class="lb-mono">Full 0.55 bpw: 66,312 → 2,046 (3.59 GiB VRAM)</div>
+    </div>
+    <div class="lb-card">
+      <div class="lb-k">Novelty #3 — Dense-Skeleton Hybrid</div>
+      <div class="lb-v">PPL 44.88 in 96.7s · 279.6 tok/s</div>
+      <div class="lb-mono">2.84 GiB VRAM · 229.7 MiB mixed Q1_0+Q4_K GGUF</div>
+    </div>
+  </div>
+
+  <div class="lb-card">
+    <div class="lb-k">One-Click Actions (Dec 2026 Uncensored Powerhouses &amp; GPU Training)</div>
+    <table>
+      <thead>
+        <tr><th>Target</th><th>Size</th><th>Linux RTX 3060 Ti</th><th>Galaxy S25 Ultra</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF</b><div class="lb-mono">Dec 2026 35B MoE (3B active) · AD-IQ2_XXS (2 shards)</div></td>
+          <td class="lb-mono">21.55 GiB</td>
+          <td>Hybrid GPU + 31GB RAM</td>
+          <td>Linux Host</td>
+          <td><button class="lb-btn primary" data-hermes-send="Download AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF AD-IQ2_XXS, verify with REA, and start the Linux Vulkan hybrid server">Download &amp; Serve</button></td>
+        </tr>
+        <tr>
+          <td><b>DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic</b><div class="lb-mono">Nov 2026 · 1.47M dl · IQ4_XS</div></td>
+          <td class="lb-mono">4.99 GiB</td>
+          <td>100% Full VRAM</td>
+          <td>Fast i8mm Resident</td>
+          <td><button class="lb-btn primary" data-hermes-send="Download mradermacher/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF IQ4_XS, verify with REA, and benchmark on Linux and S25 Ultra">Pull for Both</button></td>
+        </tr>
+        <tr>
+          <td><b>Huihui-Qwen3-Coder-30B-A3B-abliterated</b><div class="lb-mono">30B Coding MoE (3B active) · i1-IQ1_S / IQ2_XXS</div></td>
+          <td class="lb-mono">5.98 / 7.62 GiB</td>
+          <td>100% Full VRAM</td>
+          <td>Fits S25 (5.98 GiB)</td>
+          <td><button class="lb-btn" data-hermes-send="Download mradermacher/Huihui-Qwen3-Coder-30B-A3B-Instruct-abliterated-i1-GGUF i1-IQ1_S and serve it">Pull 30B Coder</button></td>
+        </tr>
+        <tr>
+          <td><b>Train Local Smart Model (LittleBit-3.5 GPU)</b><div class="lb-mono">Harvest Hermes traces → DAW-ITQ + Skeleton QAT → GGUF</div></td>
+          <td class="lb-mono">~2.9 GiB VRAM</td>
+          <td>RTX 3060 Ti CUDA</td>
+          <td>Export to S25</td>
+          <td><button class="lb-btn" data-hermes-send="Train Qwen/Qwen3-1.7B with LittleBit-3.5 Skeleton Hybrid on my Hermes traces in the background and show live progress">Train 1.7B Now</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

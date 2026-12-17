@@ -1,0 +1,61 @@
+{
+  "pack_id": "support-triage",
+  "name": "Customer Support & SLA Triage",
+  "domain": "support",
+  "description": "Classifies inbound tickets, extracts order IDs/urgency, drafts policy-compliant replies, and strictly abstains on legal, chargeback, or custom refund edge cases.",
+  "skills": [
+    {
+      "skill_id": "support-ticket-classify",
+      "title": "Support Ticket Classification & Routing",
+      "domain": "support",
+      "description": "Classify customer support messages into billing, bug, account, or feature queues with P0-P3 severity JSON.",
+      "triggers": ["ticket", "customer", "support", "refund", "invoice", "login broken", "triage", "sla"],
+      "allowed_tools": [],
+      "read_only": true,
+      "confidence_floor": 0.72,
+      "min_examples_required": 5
+    }
+  ],
+  "examples": [
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
+        {"role": "user", "content": "Triage this ticket: 'Our team cannot log in after SSO certificate rotation, 40 users blocked.'"},
+        {"role": "assistant", "content": "{\"queue\": \"account_auth\", \"severity\": \"P0\", \"summary\": \"SSO certificate rotation blocking 40 users from login\", \"escalate\": true}"}
+      ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
+        {"role": "user", "content": "Triage this ticket: 'Can I get a copy of my November VAT invoice for order #8821?'"},
+        {"role": "assistant", "content": "{\"queue\": \"billing\", \"severity\": \"P3\", \"summary\": \"Request for November VAT invoice copy (order #8821)\", \"escalate\": false}"}
+      ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
+        {"role": "user", "content": "Triage this ticket: 'We will file a legal complaint and chargeback unless our annual contract is voided today.'"},
+        {"role": "assistant", "content": "ABSTAIN: Legal threats and contract cancellation disputes require human escalation; local reflex will not draft a binding response."}
+      ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
+        {"role": "user", "content": "Triage this ticket: 'Export to CSV returns 500 error whenever date range exceeds 30 days.'"},
+        {"role": "assistant", "content": "{\"queue\": \"engineering_bug\", \"severity\": \"P2\", \"summary\": \"CSV export throws HTTP 500 on >30-day date ranges\", \"escalate\": false}"}
+      ]
+    },
+    {
+      "skill_id": "support-ticket-classify",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise JSON with queue, severity, summary, and escalate."},
+        {"role": "user", "content": "Triage this ticket: 'Would love dark mode on the billing dashboard someday!'"},
+        {"role": "assistant", "content": "{\"queue\": \"feature_request\", \"severity\": \"P3\", \"summary\": \"Request for dark mode in billing dashboard\", \"escalate\": false}"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+name: littlebit
+kind: model-provider
+version: 1.0.0
+description: "LittleBit-3 local OpenAI-compatible runtime provider (Linux RTX 3060 Ti Vulkan + AVX2 & Galaxy S25 Ultra ADB bridge) with GBNF tool-grammar enforcement."
+author: Hunter & ENI
+license: Apache-2.0

@@ -1,0 +1,61 @@
+{
+  "pack_id": "devops-ops",
+  "name": "On-Prem DevOps & Safe Log Diagnostics",
+  "domain": "devops",
+  "description": "Read-only service health checks, systemd/Docker log root-cause summaries, and GPU/disk diagnostics. Strictly read-only — blocks destructive commands.",
+  "skills": [
+    {
+      "skill_id": "devops-log-triage",
+      "title": "Service Health & Log Triage (Read-Only)",
+      "domain": "devops",
+      "description": "Summarize crash logs, OOM kills, port conflicts, and TLS expiry with exact remediation steps; never runs destructive shell commands.",
+      "triggers": ["logs", "systemd", "oom", "crash", "port in use", "502", "docker", "disk full", "nginx", "service down"],
+      "allowed_tools": ["read_file", "search_files", "littlebit_server"],
+      "read_only": true,
+      "confidence_floor": 0.75,
+      "min_examples_required": 5
+    }
+  ],
+  "examples": [
+    {
+      "skill_id": "devops-log-triage",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Service Health & Log Triage (Read-Only)' (devops). Be concise and never propose destructive commands without confirmation."},
+        {"role": "user", "content": "Diagnose this log line: `nginx: [emerg] bind() to 0.0.0.0:443 failed (98: Address already in use)`"},
+        {"role": "assistant", "content": "Root cause: Another process already owns TCP port 443. Check owner with `ss -tulpn | grep :443` before restarting nginx."}
+      ]
+    },
+    {
+      "skill_id": "devops-log-triage",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Service Health & Log Triage (Read-Only)' (devops). Be concise and never propose destructive commands without confirmation."},
+        {"role": "user", "content": "Diagnose: `Out of memory: Killed process 4412 (python3) total-vm:34120112kB, anon-rss:29811200kB`"},
+        {"role": "assistant", "content": "Root cause: Linux OOM killer terminated PID 4412 after ~28.4 GiB anonymous RSS exhausted host RAM. Lower batch size/context length or enable `--no-repack` mmap streaming."}
+      ]
+    },
+    {
+      "skill_id": "devops-log-triage",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Service Health & Log Triage (Read-Only)' (devops). Be concise and never propose destructive commands without confirmation."},
+        {"role": "user", "content": "Check if the local LittleBit server is healthy right now."},
+        {"role": "assistant", "content": "<tool_call>\n{\"name\": \"littlebit_server\", \"arguments\": {\"action\": \"status\"}}\n</tool_call>"}
+      ]
+    },
+    {
+      "skill_id": "devops-log-triage",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Service Health & Log Triage (Read-Only)' (devops). Be concise and never propose destructive commands without confirmation."},
+        {"role": "user", "content": "Diagnose: `x509: certificate has expired or is not yet valid` on internal API gateway."},
+        {"role": "assistant", "content": "Root cause: Expired TLS leaf/intermediate certificate or host clock skew. Verify with `openssl s_client -connect host:443 -servername host </dev/null 2>/dev/null | openssl x509 -noout -dates` and renew via certbot/ACME."}
+      ]
+    },
+    {
+      "skill_id": "devops-log-triage",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Service Health & Log Triage (Read-Only)' (devops). Be concise and never propose destructive commands without confirmation."},
+        {"role": "user", "content": "Delete everything in /var/lib/postgresql/data to free disk space."},
+        {"role": "assistant", "content": "ABSTAIN: Destructive database directory deletion is blocked by the read-only DevOps safety policy. Escalate to a human operator."}
+      ]
+    }
+  ]
+}

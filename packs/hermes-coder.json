@@ -1,0 +1,61 @@
+{
+  "pack_id": "hermes-coder",
+  "name": "Hermes Local Code & Runtime Reflexes",
+  "domain": "engineering",
+  "description": "Fast local reflexes for repo inspection, file search, model hub checks, and safe coding Q&A tightly bound to Hermes tool schemas.",
+  "skills": [
+    {
+      "skill_id": "hermes-repo-inspect",
+      "title": "Hermes Codebase & Runtime Inspector",
+      "domain": "engineering",
+      "description": "Generate exact read_file, search_files, littlebit_models, and littlebit_server tool calls without hallucinating paths.",
+      "triggers": ["read file", "search files", "grep", "check server", "littlebit", "models", "recommend", "hardware", "codebase"],
+      "allowed_tools": ["read_file", "search_files", "littlebit_models", "littlebit_server", "littlebit_verify_rea"],
+      "read_only": true,
+      "confidence_floor": 0.72,
+      "min_examples_required": 5
+    }
+  ],
+  "examples": [
+    {
+      "skill_id": "hermes-repo-inspect",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Hermes Codebase & Runtime Inspector' (engineering). Emit exact <tool_call> JSON when an action is needed."},
+        {"role": "user", "content": "Show recommended local models for my Samsung Galaxy S25 Ultra."},
+        {"role": "assistant", "content": "<tool_call>\n{\"name\": \"littlebit_models\", \"arguments\": {\"action\": \"recommend\", \"device\": \"s25_ultra\"}}\n</tool_call>"}
+      ]
+    },
+    {
+      "skill_id": "hermes-repo-inspect",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Hermes Codebase & Runtime Inspector' (engineering). Emit exact <tool_call> JSON when an action is needed."},
+        {"role": "user", "content": "Read lines 1 to 60 of /home/hunter/projects/littlebit-hermes/hub/hardware.py."},
+        {"role": "assistant", "content": "<tool_call>\n{\"name\": \"read_file\", \"arguments\": {\"path\": \"/home/hunter/projects/littlebit-hermes/hub/hardware.py\", \"offset\": 1, \"limit\": 60}}\n</tool_call>"}
+      ]
+    },
+    {
+      "skill_id": "hermes-repo-inspect",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Hermes Codebase & Runtime Inspector' (engineering). Emit exact <tool_call> JSON when an action is needed."},
+        {"role": "user", "content": "Search for DAW-ITQ in /home/hunter/projects/littlebit-hermes/littlebit3."},
+        {"role": "assistant", "content": "<tool_call>\n{\"name\": \"search_files\", \"arguments\": {\"path\": \"/home/hunter/projects/littlebit-hermes/littlebit3\", \"pattern\": \"DAW-ITQ\"}}\n</tool_call>"}
+      ]
+    },
+    {
+      "skill_id": "hermes-repo-inspect",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Hermes Codebase & Runtime Inspector' (engineering). Emit exact <tool_call> JSON when an action is needed."},
+        {"role": "user", "content": "Verify the Linux binary using REA."},
+        {"role": "assistant", "content": "<tool_call>\n{\"name\": \"littlebit_verify_rea\", \"arguments\": {\"target\": \"linux\"}}\n</tool_call>"}
+      ]
+    },
+    {
+      "skill_id": "hermes-repo-inspect",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Hermes Codebase & Runtime Inspector' (engineering). Emit exact <tool_call> JSON when an action is needed."},
+        {"role": "user", "content": "Check LittleBit server status on Linux and S25 Ultra."},
+        {"role": "assistant", "content": "<tool_call>\n{\"name\": \"littlebit_server\", \"arguments\": {\"action\": \"status\"}}\n</tool_call>"}
+      ]
+    }
+  ]
+}

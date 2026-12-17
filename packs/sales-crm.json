@@ -1,0 +1,61 @@
+{
+  "pack_id": "sales-crm",
+  "name": "Revenue & CRM Meeting Extractor",
+  "domain": "sales",
+  "description": "Turns raw discovery calls and emails into clean CRM JSON (buyer, budget, timeline, next step, owner) 100% locally so client deal data never leaves your machine.",
+  "skills": [
+    {
+      "skill_id": "crm-deal-extract",
+      "title": "Private Call-to-CRM Structurer",
+      "domain": "sales",
+      "description": "Extract structured BANT deal notes and next actions from call transcripts into strict JSON.",
+      "triggers": ["call notes", "meeting notes", "crm", "lead", "prospect", "budget", "deal", "action items"],
+      "allowed_tools": [],
+      "read_only": true,
+      "confidence_floor": 0.72,
+      "min_examples_required": 5
+    }
+  ],
+  "examples": [
+    {
+      "skill_id": "crm-deal-extract",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Private Call-to-CRM Structurer' (sales). Output clean JSON with company, contact, budget, timeline, next_step, and owner."},
+        {"role": "user", "content": "Extract CRM fields from call notes: 'Spoke with Dana (VP Ops at Northstar Freight). They want on-prem invoice triage for 12 staff. Budget approved up to $1,500/mo, aiming to pilot by Jan 15. Hunter to send SOW Friday.'"},
+        {"role": "assistant", "content": "{\"company\": \"Northstar Freight\", \"contact\": \"Dana (VP Ops)\", \"budget\": \"$1,500/mo approved\", \"timeline\": \"Pilot by Jan 15\", \"next_step\": \"Send SOW by Friday\", \"owner\": \"Hunter\"}"}
+      ]
+    },
+    {
+      "skill_id": "crm-deal-extract",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Private Call-to-CRM Structurer' (sales). Output clean JSON with company, contact, budget, timeline, next_step, and owner."},
+        {"role": "user", "content": "Extract CRM fields from meeting notes: 'Intro chat with Marcus at Pine Ridge Clinic. Interested in offline patient intake summaries. Needs HIPAA review first; no budget set yet. Follow up in 2 weeks.'"},
+        {"role": "assistant", "content": "{\"company\": \"Pine Ridge Clinic\", \"contact\": \"Marcus\", \"budget\": \"Not yet set\", \"timeline\": \"Pending HIPAA review\", \"next_step\": \"Follow up in 2 weeks\", \"owner\": \"Sales\"}"}
+      ]
+    },
+    {
+      "skill_id": "crm-deal-extract",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Private Call-to-CRM Structurer' (sales). Output clean JSON with company, contact, budget, timeline, next_step, and owner."},
+        {"role": "user", "content": "Extract CRM fields from lead email: 'Hi, we run 4 dental offices in Austin and need automated call follow-ups. Can we see a demo next Tuesday? - Priya, BrightSmile Dental'"},
+        {"role": "assistant", "content": "{\"company\": \"BrightSmile Dental\", \"contact\": \"Priya\", \"budget\": \"Unknown\", \"timeline\": \"Demo next Tuesday\", \"next_step\": \"Book Tuesday product demo\", \"owner\": \"Sales\"}"}
+      ]
+    },
+    {
+      "skill_id": "crm-deal-extract",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Private Call-to-CRM Structurer' (sales). Output clean JSON with company, contact, budget, timeline, next_step, and owner."},
+        {"role": "user", "content": "Extract CRM fields from deal call: 'Acme Legal confirmed $4,200 setup fee + $600/mo retainer for air-gapped contract search. Legal signed NDA; kick off Monday with Alex.'"},
+        {"role": "assistant", "content": "{\"company\": \"Acme Legal\", \"contact\": \"Alex\", \"budget\": \"$4,200 setup + $600/mo\", \"timeline\": \"Kickoff Monday\", \"next_step\": \"Run Monday onboarding kickoff\", \"owner\": \"Delivery\"}"}
+      ]
+    },
+    {
+      "skill_id": "crm-deal-extract",
+      "messages": [
+        {"role": "system", "content": "You are executing the verified local Hermes skill 'Private Call-to-CRM Structurer' (sales). Output clean JSON with company, contact, budget, timeline, next_step, and owner."},
+        {"role": "user", "content": "Extract CRM fields from prospect note: 'Just browsing, no project planned this year.'"},
+        {"role": "assistant", "content": "{\"company\": \"Unknown\", \"contact\": \"Unknown\", \"budget\": \"None\", \"timeline\": \"No active project\", \"next_step\": \"Mark unqualified / nurture list\", \"owner\": \"Sales\"}"}
+      ]
+    }
+  ]
+}

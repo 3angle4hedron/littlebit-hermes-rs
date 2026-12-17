@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; }
+  .dl-root { color: var(--foreground); font-size: 13px; line-height: 1.45; }
+  .dl-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .dl-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .dl-title { font-weight: 700; font-size: 14px; }
+  .dl-meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted-foreground); }
+  .dl-bar-bg { width: 100%; height: 12px; border-radius: 999px; border: 1px solid var(--border); overflow: hidden; margin: 6px 0 10px; }
+  .dl-bar-fg { height: 100%; background: var(--accent); transition: width .5s ease; }
+  .dl-shard { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+  .dl-shard-bar-bg { width: 100%; height: 6px; border-radius: 999px; border: 1px solid var(--border); overflow: hidden; margin-top: 4px; }
+  .dl-shard-bar-fg { height: 100%; background: var(--accent); opacity: .75; transition: width .5s ease; }
+  .dl-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+  .dl-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--accent); color: var(--accent); }
+  .dl-btn { cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--foreground); border-radius: 7px; padding: 4px 10px; font-size: 12px; }
+  .dl-btn:hover { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="dl-root">
+  <div class="dl-card" id="box">
+    <div class="dl-top">
+      <div class="dl-title">Live Model Download Progress</div>
+      <div class="dl-meta" id="syncLbl">connecting to :11437...</div>
+    </div>
+    <div id="content" class="dl-meta">Checking active downloads...</div>
+  </div>
+</div>
+<script>
+function fmtEta(s) {
+  if (s == null || !isFinite(s) || s <= 0) return 'calculating...';
+  const m = Math.floor(s / 60), r = Math.floor(s % 60);
+  return m > 0 ? `${m}m ${r}s` : `${r}s`;
+}
+async function poll() {
+  try {
+    const r = await fetch('http://127.0.0.1:11437/api/downloads', {cache: 'no-store'});
+    const data = await r.json();
+    const dls = (data.downloads || []).filter(d => d.status === 'downloading');
+    document.getElementById('syncLbl').textContent = 'live · ' + new Date().toLocaleTimeString();
+    if (!dls.length) {
+      document.getElementById('content').innerHTML =
+        `<div class="dl-row"><span>No active downloads — completed models are ready to serve!</span>` +
+        `<button class="dl-btn" data-hermes-send="List my downloaded local LittleBit models and start serving Qwen4-35B-A3B-Uncensored if finished">Check &amp; Serve</button></div>`;
+      return;
+    }
+    document.getElementById('content').innerHTML = dls.map(d => {
+      const pct = Number(d.pct || 0);
+      const shards = (d.shards || []).map(sh => `
+        <div class="dl-shard">
+          <div class="dl-row">
+            <span>${sh.file}</span>
+            <span><b>${Number(sh.pct || 0).toFixed(1)}%</b> · ${(sh.bytes_done/1073741824).toFixed(2)} / ${(sh.bytes_total/1073741824).toFixed(2)} GiB · ${sh.speed_mb_s || 0} MB/s</span>
+          </div>
+          <div class="dl-shard-bar-bg"><div class="dl-shard-bar-fg" style="width:${Math.min(100, sh.pct || 0)}%"></div></div>
+        </div>
+      `).join('');
+      return `
+        <div class="dl-row">
+          <div><span class="dl-pill">DOWNLOADING ${pct.toFixed(1)}%</span> <b>${d.source}</b></div>
+          <div><b>${d.gib_done} / ${d.gib_total} GiB</b> · ${d.speed_mb_s || 0} MB/s · ETA ${fmtEta(d.eta_s)}</div>
+        </div>
+        <div class="dl-bar-bg"><div class="dl-bar-fg" style="width:${Math.min(100, pct)}%"></div></div>
+        ${shards}
+      `;
+    }).join('');
+  } catch (e) {
+    document.getElementById('syncLbl').textContent = 'waiting for :11437';
+  }
+}
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

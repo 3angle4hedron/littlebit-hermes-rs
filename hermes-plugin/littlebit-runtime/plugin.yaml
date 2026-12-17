@@ -1,0 +1,50 @@
+name: littlebit-runtime
+version: 1.2.0
+manifest_version: 2
+api_version: 1
+description: "Abstain-First LittleBit-3.5 × Hermes Local Reflex Runtime: sub-1-bit & massive local LLM engine, Business Skill Packs, GPU QAT/Distillation trainer, auto-updating HF Hub, Galaxy S25 Ultra edge deploy, and REA verification."
+author: Hunter & ENI
+license: Apache-2.0
+tags: [local-llm, littlebit, littlebit-2, littlebit-3, reflex, abstain-first, business, training, distillation, qat, lora, quantization, android, s25-ultra, vulkan, rea]
+provides_tools:
+  - littlebit_models
+  - littlebit_download
+  - littlebit_server
+  - littlebit_compress
+  - littlebit_android
+  - littlebit_verify_rea
+  - littlebit_train
+  - littlebit_reflex
+provides_hooks:
+  - post_llm_call
+config_schema:
+  project_root:
+    type: str
+    default: "/home/hunter/projects/littlebit-hermes"
+    label: "LittleBit project root"
+    description: "Directory holding compiled Linux/Android binaries, models, and hub scripts"
+  linux_port:
+    type: int
+    default: 11435
+    label: "Linux OpenAI server port"
+    description: "Localhost port for the patched LittleBit llama-server"
+  android_port:
+    type: int
+    default: 11436
+    label: "Galaxy S25 Ultra ADB bridge port"
+    description: "Forwarded localhost port for on-device S25 Ultra llama-server"
+  hub_ui_port:
+    type: int
+    default: 11437
+    label: "Model Hub Web UI port"
+    description: "Port for the interactive LittleBit Model Download Hub"
+  catalog_ttl_hours:
+    type: int
+    default: 6
+    label: "Catalog auto-refresh TTL (hours)"
+    description: "How often the HuggingFace model hub refreshes automatically"
+  strict_tool_grammar:
+    type: bool
+    default: true
+    label: "Strict GBNF tool grammar"
+    description: "Enforce schema-valid JSON tool calls when running sub-1-bit models"
