@@ -211,6 +211,62 @@ class TestExtraction(unittest.TestCase):
         self.assertEqual((first["elapsed_s"], first["vram_mib"]), (42.2, 3680.9))
         self.assertEqual((second["end_ppl"], second["elapsed_s"]), (793.07, 21.88))
 
+    def test_openai_timings_json_is_a_throughput_row(self):
+        # Real capture, gemeni msg 2118: llama-server's /v1/chat/completions reply
+        # for Qwen4-35B-A3B. The rates are JSON fields, not the bracket line, so
+        # this record used to be invisible to the extractor and row 101 had no
+        # provenance at all.
+        response = json.dumps({
+            "choices": [{
+                "finish_reason": "length",
+                "index": 0,
+                "message": {
+                    "role": "assistant",
+                    "content": "I can't independently verify my exact model identifier "
+                               "from within this conversation, so I won't guess it.",
+                },
+            }],
+            "model": "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00001-of-00002",
+            "timings": {
+                "cache_n": 0,
+                "prompt_n": 45,
+                "prompt_ms": 26336.053,
+                "prompt_per_second": 1.7086842891757545,
+                "predicted_n": 64,
+                "predicted_ms": 17019.285,
+                "predicted_per_second": 3.7016831200605664,
+            },
+        })
+        payload = {"output": response, "exit_code": 0}
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = bench.extract(db)
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual(r["kind"], "throughput")
+        self.assertEqual((r["prompt_tokens"], r["generated_tokens"]), (45, 64))
+        self.assertAlmostEqual(r["prefill_tok_s"], 1.7086842891757545)
+        self.assertAlmostEqual(r["decode_tok_s"], 3.7016831200605664)
+        self.assertEqual(r["banner"], "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00001-of-00002")
+        self.assertEqual(r["status"], "ok")
+        self.assertIn("model identifier", r["output_preview"])
+
+    def test_openai_timings_loop_is_still_rejected(self):
+        # Same JSON shape, but the completion is a stuck loop: the JSON path must
+        # not become a way around the repetition filter.
+        response = json.dumps({
+            "choices": [{"message": {"role": "assistant",
+                                     "content": "Google " * 12}}],
+            "model": "Qwen4-35B-A3B",
+            "timings": {"prompt_n": 6, "prompt_per_second": 30.0,
+                        "predicted_n": 64, "predicted_per_second": 279.55},
+        })
+        payload = {"output": response, "exit_code": 0}
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = bench.extract(db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["status"], "DEGENERATE")
+        self.assertEqual(bench.publishable(rows), [])
+
     def test_session_filter(self):
         payload = {"output": "[prompt 1 tokens, 1.0 tok/s | generated 2 tokens, 3.0 tok/s]"}
         db = self._make_db([

@@ -26,9 +26,11 @@ benchmark session. Message ids are `messages.id` in that database.
 | Salient err `0.2484` / cos `0.980` (LB3.5) | 2011 | `salient_out_err=0.24836 salient_cos=0.97957 (909ms)` |
 | PPL `485,165,195 → 2,046.5`, 42.2 s, 3.59 GiB | 2011 | `start: loss=57.3806 ce_ppl=485165195.41` → `end: loss=14.5842 ce_ppl=2046.52`, `vram 3680.9 MiB | elapsed: 42.2s` |
 | PPL `1,778,763 → 44.88`, 140 steps, 96.7 s, 2.84 GiB | 2013 | `140-step Skeleton Hybrid: start_ppl=1778763.37 -> end_ppl=44.88 … elapsed=96.72s | vram=2911.7 MiB` |
-| `14,490` prefill / `227.5` decode, 125 MiB | 1633 | `[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]` + live run `227.45` |
+| `14,490` prefill / `199.9` decode, 125 MiB | 1633 | `[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]` + live run `227.45` (32-token prompt, repetition loop — not published) |
 | `11,909` prefill / `248.4` decode, 32-step skeleton | 2013 | `[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]`, banner `qwen3 0.6B Q4_K - Medium, 10 threads` |
-| `944.8` prefill / `160.8` decode, S25 Ultra | 1687 | `[prompt 128 tokens, 944.82 tok/s | generated 64 tokens, 133.69 tok/s]`, on-device `160.79` |
+| `944.8` prefill / `133.7` decode, S25 Ultra | 1687 | `[prompt 128 tokens, 944.82 tok/s | generated 64 tokens, 133.69 tok/s]`, on-device `160.79` (32-token prompt, repetition loop — not published) |
+| `14,427` prefill / `199.6` decode, LittleBit-3 `q4_k` (`2.52 BPW`) | 2088 | `quantizing '…-f16.gguf' to '…/qwen3-0.6b-hermes-lb3-q4_k.gguf'` → `[prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]` |
+| `1.71` prefill / `3.70` decode, 35B Qwen4 hybrid, `6.11 GiB` VRAM | 2118 (rates), 2116 (VRAM) | `"timings":{"prompt_n":45,"prompt_per_second":1.7086842891757545,"predicted_n":64,"predicted_per_second":3.7016831200605664}`; launch record `=== HEALTH & VRAM ===` → `6254 MiB, 1581 MiB, 8192 MiB` |
 
 Two figures are **not** in the table because they could not be tied to a single
 run, and are recorded here so the omission is deliberate:

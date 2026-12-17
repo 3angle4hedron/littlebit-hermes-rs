@@ -42,7 +42,7 @@ Verify in two minutes: stock Python, no GPU, no network:
 |---|---|---|
 | **Cost** | Cloud APIs charge forever on repeated tasks | **Build once with cloud → crystallize skill → run forever at $0/token** |
 | **Hallucinated actions** | Small models guess blindly on unfamiliar tasks | **Abstain-First Gate refuses unlearned tasks & tells you honestly** |
-| **Massive models on 8 GB VRAM** | Stock Q4 caps at ~8B–12B | **Dual-dialect LittleBit `Q1_0` + hybrid MoE ([`Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) live in 6.2 GB VRAM!)** |
+| **Massive models on 8 GB VRAM** | Stock Q4 caps at ~8B–12B | **Dual-dialect LittleBit `Q1_0` + hybrid MoE ([`Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) live in 6.11 GiB VRAM!)** |
 | **Cross-client generalization** | Raw chat logs only memorize one example | **Parameterized Workflow Crystallizer (`<plan>` micro-thinking + multi-client variations)** |
 | **Continuous learning** | Static frozen weights | **Passive `post_llm_call` cloud capture + retroactive `~/.agents/skills` hot-loader** |
 | **Supply-chain trust** | Unverified downloaded blobs | **Cryptographic REA (`inspect-model-artifact`) SHA-256 verification** |
@@ -98,7 +98,7 @@ Verify in two minutes: stock Python, no GPU, no network:
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3 0.6B Q4_K - Medium` (10 threads) — no `.gguf` path in the log, so no filename | — | **11,909 tok/s** | **248.4 tok/s** |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton-140` (140-step) | 230 MiB | not captured | not captured |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-hermes-lb3-q4_k.gguf` (LittleBit-3, quantized `2.52 BPW`, `123.2 MiB` on disk) | 123 MiB | **14,427 tok/s** | **199.6 tok/s** |
-| **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | [`Qwen4-35B-A3B-Uncensored-AD-Q4_K_M`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.25 GiB` VRAM) |
+| **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | [`Qwen4-35B-A3B-Uncensored-AD-Q4_K_M`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.11 GiB` VRAM) |
 | **Samsung Galaxy S25 Ultra (`SM-S938W`, 6T `i8mm`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (pushed file, `125.1 MiB`; log description `qwen3 0.6B Q1_0`, 6 threads) | 125 MiB | **944.8 tok/s** | **133.7 tok/s** |
 
 Every row above is a single captured run with its raw output in a Hermes session
@@ -145,8 +145,11 @@ numbers:
 | `…-00001-of-00002.gguf` | 24,496,398,624 | `0348b2cef11d8364a3c24da4ff85bcedda56e1d2bf32a8c6920f3045b107eb82` |
 | `…-00002-of-00002.gguf` | 14,080,315,584 | `4efe6316660dd33f098820555c7f94b5c4d8c895421185b228314be08c8fd651` |
 
-The 6.25 GiB VRAM figure is what `llama-server --cpu-moe --moe-cache-mib 2048 --fit on`
-holds on the card; the experts stay in system RAM.
+The 6.11 GiB VRAM figure is what `llama-server --cpu-moe --moe-cache-mib 2048 --fit on`
+holds on the card; the experts stay in system RAM. The launch record prints
+`6254 MiB, 1581 MiB, 8192 MiB`, and `6254 / 1024 = 6.11 GiB` — the row previously
+read 6.25 GiB, which is the `/1000` value wearing a GiB label, inconsistent with
+the `/1024` figures beside it.
 
 
 Benchmarks are single-run on the named hardware, not vendor numbers. Every published figure traces to a run: [`scripts/bench/README.md`](scripts/bench/README.md) maps each one to its message id, records the two figures we withdrew and why, and `python3 scripts/bench/extract_benchmarks.py` re-extracts the lot. Apache-2.0, with one carve-out in five lines below.

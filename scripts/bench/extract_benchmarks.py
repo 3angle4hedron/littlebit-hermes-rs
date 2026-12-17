@@ -43,6 +43,16 @@ THROUGHPUT = re.compile(
     re.IGNORECASE,
 )
 
+# llama-server's OpenAI-compatible reply carries the same pair as a JSON object
+# instead of the bracket line (msg 2118, Qwen4-35B-A3B):
+#   "timings":{"prompt_n":45,"prompt_ms":26336.053,"prompt_per_second":1.7087,
+#              "predicted_n":64,"predicted_ms":17019.285,"predicted_per_second":3.7017}
+TIMINGS = re.compile(r'"timings"\s*:\s*\{([^{}]*)\}')
+TIMING_FIELD = re.compile(
+    r'"(prompt_n|predicted_n|prompt_per_second|predicted_per_second)"\s*:\s*([\d.]+)'
+)
+JSON_MODEL = re.compile(r'"model"\s*:\s*"([^"]+)"')
+
 # start_ppl=1778763.37 -> end_ppl=44.88 | hid_mse: 1.6199 -> 0.4088 | elapsed=96.72s | vram=2911.7 MiB
 # Timing fields are searched across the whole line rather than chained straight
 # after end_ppl: a run that reports hid_mse puts it in between, which silently
@@ -313,6 +323,30 @@ def _bench_shape(flat: str, bracket_end: int, prompt_tokens: int, generated_toke
     return bool(BANNER.fullmatch(nxt))
 
 
+def _openai_json(flat: str) -> dict | None:
+    """The /v1/chat/completions object when a tool printed one as its output."""
+    start = flat.find("{")
+    if start == -1:
+        return None
+    try:
+        data, _ = json.JSONDecoder().raw_decode(flat[start:])
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _openai_completion(data: dict | None) -> str:
+    """The generated text in a chat completion, so the loop filter can read it."""
+    if not data:
+        return ""
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        return ""
+    msg = choices[0].get("message")
+    content = msg.get("content") if isinstance(msg, dict) else None
+    return content if isinstance(content, str) else ""
+
+
 def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
@@ -323,11 +357,43 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
         if session_prefix and not sid.startswith(session_prefix):
             continue
         flat = _unwrap(r["content"] or "")
-        if "tok/s" not in flat and "ppl" not in flat.lower():
+        timings = list(TIMINGS.finditer(flat))
+        if "tok/s" not in flat and "ppl" not in flat.lower() and not timings:
             continue
         # A message that quotes this script's own report is evidence of a run, not
         # the run: every record it yields is downgraded so it can never be published.
         echo = bool(REPORT_ECHO.search(flat))
+
+        # JSON path: /v1/chat/completions returns the same two rates as fields.
+        for m in timings:
+            f = {k: float(v) for k, v in TIMING_FIELD.findall(m.group(1))}
+            if "prompt_per_second" not in f or "predicted_per_second" not in f:
+                continue
+            data = _openai_json(flat)
+            completion = _openai_completion(data)
+            degenerate, unit = is_degenerate(completion)
+            model = JSON_MODEL.search(flat)
+            if completion:
+                normal = "DEGENERATE" if degenerate else "ok"
+            else:
+                normal = "no-output"
+            rows.append({
+                "kind": "throughput",
+                "session": sid[:26],
+                "msg_id": r["id"],
+                "timestamp": r["timestamp"],
+                "prompt_tokens": int(f.get("prompt_n", 0)),
+                "prefill_tok_s": f["prompt_per_second"],
+                "generated_tokens": int(f.get("predicted_n", 0)),
+                "decode_tok_s": f["predicted_per_second"],
+                "banner": model.group(1) if model else "",
+                "output_preview": completion[-90:],
+                "status": _status(echo, normal),
+                "artifact_path": None,
+                "artifact_source": None,
+                "repeat_unit": unit,
+                "line": m.group(0)[:240],
+            })
 
         for m in THROUGHPUT.finditer(flat):
             completion = _completion_before(flat, m.start())
