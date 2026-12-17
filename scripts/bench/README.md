@@ -28,9 +28,11 @@ never actually consulted.
 
 `--check-ledger` reads every message id cited in this file — the table column and
 the `msg 1919` style prose — and fails if the database no longer contains one. It
-opens the database read-only. Without a database it prints `SKIPPED` and the
-number of ids it could not check, then exits 0: a public clone can run it and see
-what was and was not verified, rather than a silent pass.
+opens the database read-only. Without a database the id and verbatim-span checks
+print `SKIPPED` with the counts they could not check, and the published-vs-evidence
+comparison still runs: a row whose leading figure is not a rounding of a span in
+its own row fails even on a public clone. Exit is 0 when every runnable check
+passed, 1 when one failed.
 
 The script opens the database **read-only** (`mode=ro`) so a live Hermes process
 is never disturbed, and it needs nothing but the standard library.
@@ -41,7 +43,7 @@ Both checks are read-only, standard-library only, and run from the repo root.
 
 | Check | Command | What it needs | What it proves |
 |---|---|---|---|
-| Cited ids | `python3 scripts/bench/extract_benchmarks.py --check-ledger --db ~/.hermes/profiles/gemeni/state.db` | a Hermes `state.db`, or `$HERMES_STATE_DB` | every cited message id exists; with a database selected it also runs the span sweep below. With no database it prints `SKIPPED` plus the number of ids it could not check, then exits 0. |
+| Cited ids | `python3 scripts/bench/extract_benchmarks.py --check-ledger --db ~/.hermes/profiles/gemeni/state.db` | a Hermes `state.db`, or `$HERMES_STATE_DB` | every cited message id exists; with a database selected it also runs the span sweep below. The published-vs-evidence check needs no database. Without one, the id and span checks print `SKIPPED` plus the counts, and the command exits 1 only if a published figure does not derive from its own row. |
 | Evidence spans | `python3 scripts/bench/ledger_spans.py --db ~/.hermes/profiles/gemeni/state.db` | the same `state.db` | every backticked span in a ledger row is a verbatim substring of exactly one carrier named in that row's Message cell. With no database it prints `SKIPPED` plus the number of spans it could not check, then exits 0. |
 
 `--check-ledger` is the one command that checks both tiers when a database is

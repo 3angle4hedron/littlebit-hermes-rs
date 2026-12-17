@@ -665,6 +665,22 @@ class TestLedgerProvenance(unittest.TestCase):
         self.assertEqual(code2, 0, err2.getvalue())
         self.assertNotIn("UNSUPPORTED", err2.getvalue())
 
+    def test_published_check_runs_without_a_database(self):
+        # The ids and verbatim spans need state.db, but the label-vs-evidence
+        # comparison does not: a public clone must still catch a swapped figure.
+        tmp = Path(tempfile.mkdtemp())
+        ledger = tmp / "LEDGER.md"
+        ledger.write_text(
+            "| Published figure | Message | Raw tool output |\n"
+            "|---|---:|---|\n"
+            "| Salient err `0.6097` | 2011 | `salient_out_err=0.24836` |\n")
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = bench.check_ledger(tmp / "no-such.db", ledger)
+        self.assertEqual(code, 1)
+        self.assertIn("UNSUPPORTED", err.getvalue())
+        self.assertIn("SKIPPED", err.getvalue())
+
     def test_skip_message_names_the_spans_as_well_as_the_ids(self):
         tmp = Path(tempfile.mkdtemp())
         ledger = tmp / "LEDGER.md"

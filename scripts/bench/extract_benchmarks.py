@@ -33,6 +33,10 @@ import sqlite3
 import sys
 from pathlib import Path
 
+_BENCH_DIR = Path(__file__).resolve().parent
+if str(_BENCH_DIR) not in sys.path:
+    sys.path.insert(0, str(_BENCH_DIR))
+
 def _profiles_dir() -> Path:
     """Directory holding per-profile state.db files.
 
@@ -805,10 +809,11 @@ def _ids_present(db: Path, ids: list[int]) -> set[int]:
 def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> int:
     """Fail if the ledger cites a message id the database no longer has.
 
-    A public reader has the ledger and not the database, so an absent database
-    is a loud skip rather than a silent pass: the check says what it could not
-    verify and why. Exit 0 in that case, 1 on a missing id, 2 if the ledger is
-    unreadable.
+    A public reader has the ledger and not the database, so the id and verbatim
+    span checks are a loud skip rather than a silent pass: the skip says what it
+    could not verify and why. Exit 0 in that case, 1 on a missing id or a
+    published figure that does not derive from its own row's spans, 2 if the
+    ledger is unreadable.
 
     Bare ids are checked against ``db``. Profile-qualified ids
     (``4hedron-scary:80665``) are checked against that profile's own state.db;
@@ -825,22 +830,37 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
     shown = ", ".join(f"{p}:{i}" if p else str(i) for p, i in cites)
     print(f"{ledger.name}: {len(cites)} cited message ids — {shown}")
 
+    failed = False
+    try:
+        import ledger_spans  # local import: ledger_spans imports this module
+    except ImportError:
+        print("ledger_spans.py is not next to this script — evidence spans NOT checked",
+              file=sys.stderr)
+        return 1
+
+    # Tier 2b needs no database: a row's published figures must derive from the
+    # spans in that same row. Run it before the skip so a public clone still
+    # catches a swapped label instead of only reporting that ids were unchecked.
+    unsupported = ledger_spans.unsupported_published(ledger.read_text(encoding="utf-8"))
+    for published, cell, bad_numbers in unsupported:
+        print(f"UNSUPPORTED {cell} publishes {bad_numbers} with no supporting span in its row",
+              file=sys.stderr)
+    if unsupported:
+        print(f"published-vs-evidence: {len(unsupported)} row(s) fail", file=sys.stderr)
+        failed = True
+    else:
+        print("published-vs-evidence: every published figure derives from its row's spans")
+
     if db is None or not db.is_file():
         detail = f" ({why})" if why else ""
         where = str(db) if db is not None else "no database selected"
-        n_spans = None
-        try:
-            import ledger_spans as _ls
-            n_spans = sum(len(r["spans"]) for r in _ls.rows(ledger.read_text(encoding="utf-8")))
-        except Exception:
-            pass
-        span_note = f" and {n_spans} evidence spans" if n_spans else ""
+        n_spans = sum(len(r["spans"]) for r in ledger_spans.rows(ledger.read_text(encoding="utf-8")))
         print(f"SKIPPED — {where}{detail}, so these {len(cites)} ids were NOT re-checked"
               + (f", and {n_spans} evidence spans with them." if n_spans else ".\n")
               + "\n           Run this again next to the Hermes profile that captured the runs:\n"
               f"           python3 scripts/bench/extract_benchmarks.py --check-ledger --db <profile>/state.db",
               file=sys.stderr)
-        return 0
+        return 1 if failed else 0
 
     bare = [i for p, i in cites if p is None]
     try:
@@ -849,7 +869,6 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
         print(f"cannot read {db}: {exc}", file=sys.stderr)
         return 2
 
-    failed = False
     missing = [i for i in bare if i not in present]
     if missing:
         print(f"MISSING from {db.name}: {', '.join(map(str, missing))}\n"
@@ -889,12 +908,6 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
     # the carriers named in its row. This is the half that checking ids cannot do:
     # an id can exist while the text beside it is a paraphrase.
     try:
-        import ledger_spans  # local import: ledger_spans imports this module
-    except ImportError:
-        print("ledger_spans.py is not next to this script — evidence spans NOT checked",
-              file=sys.stderr)
-        return 1
-    try:
         results = ledger_spans.sweep(ledger, db)
     except Exception as exc:  # a broken ledger must read red, not crash
         print(f"span sweep failed: {exc}", file=sys.stderr)
@@ -910,19 +923,6 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
         print("evidence spans: none found — the ledger's Raw tool output column is not being read",
               file=sys.stderr)
         failed = True
-    # Tier 2b: a span can verify while the figure beside it came from somewhere
-    # else. Every number in column 1 must be a rounding (or a unit conversion) of
-    # a number in that row's own spans; a flag argument or a run count is declared
-    # not-a-figure by ledger_spans and skipped there.
-    unsupported = ledger_spans.unsupported_published(ledger.read_text(encoding="utf-8"))
-    for published, cell, bad_numbers in unsupported:
-        print(f"UNSUPPORTED {cell} publishes {bad_numbers} with no supporting span in its row",
-              file=sys.stderr)
-    if unsupported:
-        print(f"published-vs-evidence: {len(unsupported)} row(s) fail", file=sys.stderr)
-        failed = True
-    else:
-        print("published-vs-evidence: every published figure derives from its row's spans")
     return 1 if failed else 0
 
 
