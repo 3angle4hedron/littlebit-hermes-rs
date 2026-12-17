@@ -21,8 +21,11 @@ evaluated.
 
 ## The request path
 
-`reflex/router.py` holds the decision. `evaluate_reflex(prompt)` runs three gates
-and returns a `ReflexDecision` with `decision = "execute" | "abstain"`.
+`reflex/router.py` holds the decision. `evaluate_reflex(prompt)` runs three gates —
+five checks, 1A through 3 below — and returns a `ReflexDecision` with
+`decision = "execute" | "abstain"`. The five booleans ride on
+`ReflexDecision.gates`: `skill_matched`, `muscle_memory_mastered`,
+`schema_and_safety`, `lsp_verified`, `confidence_ok`.
 
 | Gate | Question | Fails with `reason=` |
 |---|---|---|

@@ -10,6 +10,12 @@ Enforces three strict gates before a local model is allowed to answer or emit a 
 If ANY gate fails, the router returns `decision="abstain"` with an honest plain-English explanation
 telling the user the muscle memory isn't there yet, refusing to guess, and recommending escalation
 + recording the solution so the local model learns it on the next training pass.
+
+`ReflexDecision.gates` exposes the three gates as five booleans so the UI can show
+which check failed rather than just that one did: `skill_matched` and
+`muscle_memory_mastered` belong to Gate 1, `schema_and_safety` and `lsp_verified`
+to Gate 2, `confidence_ok` to Gate 3. The console's "five gate checks" and this
+module's "three gates" are the same five booleans, grouped.
 """
 from __future__ import annotations
 
@@ -175,7 +181,7 @@ def evaluate_reflex(
     mock_completion: dict[str, Any] | None = None,
     max_tokens: int = 256,
 ) -> ReflexDecision:
-    """Run all 3 Abstain-First gates for a prompt.
+    """Run all three Abstain-First gates — five checks, see `ReflexDecision.gates` — for a prompt.
 
     Never executes or fabricates an answer when muscle memory is absent or confidence is low.
     """

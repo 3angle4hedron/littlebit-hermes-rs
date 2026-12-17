@@ -55,5 +55,20 @@ class TestCiEntryPointsAgree(unittest.TestCase):
                          "make ci and ci.yml compile different directories")
 
 
+class TestGateNamesMatchTheDocs(unittest.TestCase):
+    """ARCHITECTURE.md names the five booleans on ReflexDecision.gates; a rename in
+    router.py would leave the doc pointing at keys that no longer exist."""
+
+    def test_five_gate_names_in_router_are_the_ones_documented(self):
+        router = (ROOT / "reflex" / "router.py").read_text(encoding="utf-8")
+        m = re.search(r"gates = \{([^}]*)\}", router)
+        self.assertIsNotNone(m, "no gates dict literal in reflex/router.py")
+        keys = set(re.findall(r'"(\w+)":', m.group(1)))
+        self.assertEqual(len(keys), 5, f"expected five gate booleans, found {sorted(keys)}")
+        arch = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
+        missing = [k for k in keys if f"`{k}`" not in arch]
+        self.assertEqual(missing, [], "gate names in router.py not named in ARCHITECTURE.md")
+
+
 if __name__ == "__main__":
     unittest.main()
