@@ -7,7 +7,6 @@ from __future__ import annotations
 import json
 import os
 import signal
-import shutil
 import subprocess
 import time
 import urllib.request
@@ -15,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from hardware import assess_model_fit, detect_linux_host, detect_s25_ultra
-from catalog import MODELS_DIR, PROJECT_ROOT, scan_local_models, verify_gguf_with_rea
+from catalog import PROJECT_ROOT, scan_local_models, verify_gguf_with_rea
 
 LINUX_BIN_DIR = PROJECT_ROOT / "dist" / "linux-x86_64"
 ANDROID_CPU_DIR = PROJECT_ROOT / "dist" / "android-s25-ultra"

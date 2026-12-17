@@ -17,7 +17,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -27,7 +26,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from hardware import DeviceProfile, assess_model_fit, detect_linux_host, detect_s25_ultra
+from hardware import assess_model_fit, detect_linux_host, detect_s25_ultra
 
 # Repository root: $LITTLEBIT_ROOT wins, otherwise this file's parent's parent.
 # No absolute paths, so a fresh clone runs wherever it is unpacked.

@@ -11,7 +11,6 @@ Stdlib only, so it runs before anything is installed.
 from __future__ import annotations
 
 import glob
-import json
 import os
 import platform
 import shutil

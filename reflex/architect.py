@@ -31,7 +31,7 @@ for _p in (str(PROJECT_ROOT), str(PROJECT_ROOT / "hub"), str(PROJECT_ROOT / "lit
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from reflex.competence import CompetenceLedger, DATASETS_DIR, PACKS_DIR, install_business_pack, list_business_packs
+from reflex.competence import CompetenceLedger, DATASETS_DIR, install_business_pack, list_business_packs
 from reflex.evaluator import evaluate_multiple_skills
 from reflex.lsp_bridge import detect_lsp_servers
 from reflex.mcp_bridge import discover_hermes_mcp_servers, introspect_mcp_to_pack

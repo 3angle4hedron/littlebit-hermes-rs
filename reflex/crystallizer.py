@@ -13,15 +13,13 @@ Tagline: Build it once, make it a skill, do it forever for free.
 from __future__ import annotations
 
 import json
-import os
 import re
 import sqlite3
-import time
 from pathlib import Path
 from typing import Any
 
-from .competence import CompetenceLedger, SkillRecord, DATASETS_DIR, PROJECT_ROOT
-from .hotload import HERMES_HOME, SHARED_SKILLS_DIR, STATE_DB, scrub_text
+from .competence import CompetenceLedger, SkillRecord, DATASETS_DIR
+from .hotload import SHARED_SKILLS_DIR, STATE_DB, scrub_text
 
 # Diverse synthetic client personas used to generalize a single learned workflow across new clients!
 DEFAULT_CLIENT_VARIATIONS: list[dict[str, str]] = [
