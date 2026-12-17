@@ -70,5 +70,34 @@ class TestGateNamesMatchTheDocs(unittest.TestCase):
         self.assertEqual(missing, [], "gate names in router.py not named in ARCHITECTURE.md")
 
 
+class TestReadmeCommandsAndLinksResolve(unittest.TestCase):
+    """A documented command or link that points at nothing is a claim that rots."""
+
+    def test_every_make_target_named_in_the_readme_exists(self):
+        make = (ROOT / "Makefile").read_text(encoding="utf-8")
+        targets = set(re.findall(r"^([a-zA-Z][\w-]*):", make, re.M))
+        used = set(re.findall(r"\bmake\s+([a-z][\w-]*)", README))
+        self.assertTrue(used, "no `make ...` command found in README.md")
+        self.assertEqual(used - targets, set(),
+                         "README names make targets that are not in the Makefile")
+
+    def test_every_relative_markdown_link_in_shipped_docs_exists(self):
+        docs = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "SECURITY.md"]
+        docs += sorted((ROOT / "docs").glob("*.md"))
+        docs += sorted((ROOT / "scripts" / "bench").glob("*.md"))
+        docs += sorted((ROOT / "hermes-plugin").rglob("*.md"))
+        broken = []
+        for md in docs:
+            text = md.read_text(encoding="utf-8", errors="ignore")
+            for target in re.findall(r"\]\(([^)]+)\)", text):
+                target = target.strip()
+                if target.startswith(("http", "#", "mailto:")):
+                    continue
+                path = (md.parent / target.split("#")[0]).resolve()
+                if not path.exists():
+                    broken.append(f"{md.relative_to(ROOT)}: {target}")
+        self.assertEqual(broken, [], "broken relative links: " + "; ".join(broken))
+
+
 if __name__ == "__main__":
     unittest.main()
