@@ -12,6 +12,7 @@ the temp dir.
 from __future__ import annotations
 
 import atexit
+import contextlib
 import json
 import os
 import re
@@ -21,10 +22,18 @@ import time
 import uuid
 from pathlib import Path
 
+try:  # POSIX: flock serialises check-then-write. Windows console: one process, no fcntl.
+    import fcntl
+except ImportError:  # pragma: no cover - the import branch is Windows-only
+    fcntl = None
+
 from . import catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+# A queued job reserves its VRAM for this long. Past that the runner never started
+# (dead console, reboot) and the reservation would block the card forever.
+QUEUED_STALE_S = 600
 # Running children are kept here until reaped: a Popen dropped on the floor warns
 # "subprocess N is still running" when it is garbage-collected mid-run.
 _CHILDREN: dict[str, subprocess.Popen] = {}
@@ -115,6 +124,69 @@ def new_job_id() -> str:
     return time.strftime("%Y%m%d-%H%M%S", time.gmtime()) + "-" + uuid.uuid4().hex[:6]
 
 
+def _pid_alive(pid) -> bool:
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def _holds_vram(job: dict, now: float | None = None) -> bool:
+    """Does this job still have a claim on the card?
+
+    running: while the runner pid answers. queued: for QUEUED_STALE_S — after that
+    no runner came, so the claim is stale. Everything else holds nothing.
+    """
+    status = job.get("status")
+    if status == "running":
+        pid = job.get("pid")
+        return True if not pid else _pid_alive(pid)
+    if status == "queued":
+        created = float(job.get("created_at") or 0)
+        return ((time.time() if now is None else now) - created) < QUEUED_STALE_S
+    return False
+
+
+def reserved_vram_mib(now: float | None = None) -> int:
+    """MiB pinned by jobs queued or running right now (manifest pin, else the record's copy)."""
+    total = 0
+    for job in list_jobs(limit=100000):
+        if not _holds_vram(job, now):
+            continue
+        need = job.get("vram_mib")
+        if need is None:
+            need = (catalog.get_entry(job.get("entry") or "") or {}).get("vram_mib")
+        total += int(need or 0)
+    return total
+
+
+@contextlib.contextmanager
+def _submit_lock():
+    """Serialise admission + job write so two simultaneous submits cannot both pass."""
+    d = jobs_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    if fcntl is None:
+        yield
+        return
+    with open(d / ".submit.lock", "a+") as fh:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+
 def submit_job(entry_id: str, prompt: str = "", params: dict | None = None,
                *, adapter: str | None = None, vram_free_mib: int | None = None,
                force: bool = False) -> dict:
@@ -139,48 +211,56 @@ def submit_job(entry_id: str, prompt: str = "", params: dict | None = None,
                 "error": "no interpreter: set LITTLEBIT_MEDIA_PYTHON to a python with the entry's packages"}
     need = entry.get("vram_mib")
     vram_forced = False
-    if need and vram_free_mib is not None and need > vram_free_mib:
-        if not force:
-            return {"ok": False,
-                    "error": "%s needs %d MiB VRAM, %d MiB free — free the card or pass force"
-                             % (entry_id, need, vram_free_mib),
-                    "vram_mib": need, "vram_free_mib": vram_free_mib}
-        vram_forced = True
-    merged = dict(entry.get("defaults") or {})
-    merged.update(params or {})
-    job_id = new_job_id()
-    log = jobs_dir() / (job_id + ".log")
-    log.parent.mkdir(parents=True, exist_ok=True)
-    job = {
-        "id": job_id,
-        "entry": entry["id"],
-        "kind": entry["kind"],
-        "title": entry["title"],
-        "adapter": adapter,
-        "repo": entry.get("repo"),
-        "prompt": prompt,
-        "params": merged,
-        "status": "queued",
-        "created_at": time.time(),
-        "started_at": None,
-        "ended_at": None,
-        "seconds": None,
-        "phase": None,
-        "pid": None,
-        "output": None,
-        "vram_peak_mib": None,
-        "vram_forced": vram_forced,
-        "error": None,
-        "log": log.name,
-    }
-    write_job(job)
-    _reap_children()
-    with open(log, "ab") as lf:
-        _CHILDREN[job_id] = subprocess.Popen(
-            [python, "-m", "media.runner", job_id],
-            cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=lf, stderr=lf,
-            start_new_session=True,
-        )
+    with _submit_lock():
+        # Jobs already queued or running hold their pin too: free VRAM is what is
+        # left after the probe, and the reservation is what earlier jobs took.
+        reserved = reserved_vram_mib() if (need and vram_free_mib is not None) else 0
+        if need and vram_free_mib is not None and need > vram_free_mib - reserved:
+            if not force:
+                msg = "%s needs %d MiB VRAM, %d MiB free" % (entry_id, need, vram_free_mib)
+                if reserved:
+                    msg += ", %d MiB already reserved by queued/running jobs" % reserved
+                return {"ok": False,
+                        "error": msg + " — free the card or pass force",
+                        "vram_mib": need, "vram_free_mib": vram_free_mib,
+                        "vram_reserved_mib": reserved}
+            vram_forced = True
+        merged = dict(entry.get("defaults") or {})
+        merged.update(params or {})
+        job_id = new_job_id()
+        log = jobs_dir() / (job_id + ".log")
+        log.parent.mkdir(parents=True, exist_ok=True)
+        job = {
+            "id": job_id,
+            "entry": entry["id"],
+            "kind": entry["kind"],
+            "title": entry["title"],
+            "adapter": adapter,
+            "repo": entry.get("repo"),
+            "prompt": prompt,
+            "params": merged,
+            "status": "queued",
+            "created_at": time.time(),
+            "started_at": None,
+            "ended_at": None,
+            "seconds": None,
+            "phase": None,
+            "pid": None,
+            "output": None,
+            "vram_peak_mib": None,
+            "vram_mib": need,
+            "vram_forced": vram_forced,
+            "error": None,
+            "log": log.name,
+        }
+        write_job(job)
+        _reap_children()
+        with open(log, "ab") as lf:
+            _CHILDREN[job_id] = subprocess.Popen(
+                [python, "-m", "media.runner", job_id],
+                cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=lf, stderr=lf,
+                start_new_session=True,
+            )
     return {"ok": True, "job": job}
 
 

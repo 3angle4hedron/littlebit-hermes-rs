@@ -186,12 +186,26 @@ python3 -m media show <job id>
 `--wait` (default 3600) and `--force`.
 
 **VRAM admission.** Before a job file is written, `submit_job` compares the row's
-pinned `vram_mib` with free VRAM — the console passes the live `nvidia-smi` reading,
-the CLI probes `nvidia-smi --query-gpu=memory.free`, and a host without the probe
-passes None, which skips the check. When the pin exceeds free memory the submit is
-refused with `needs 3257 MiB VRAM, 1000 MiB free — free the card or pass force`
-instead of queueing a job that would OOM. `force` (`--force`, or `"force": true` on
-`/api/media/generate`) queues it anyway and records `vram_forced: true` on the job.
+pinned `vram_mib` with free VRAM *minus the pins already queued or running*: a job is
+admitted when `vram_mib <= vram_free_mib - reserved`. The console passes the live
+`nvidia-smi` reading, the CLI probes `nvidia-smi --query-gpu=memory.free`, and a host
+without the probe passes None, which skips the check.
+
+The reservation is the sum of `vram_mib` over jobs whose status is `queued` or
+`running`. A running job counts while its runner pid answers (`os.kill(pid, 0)`); a
+queued job counts for **600 s** (`QUEUED_STALE_S`), after which a runner that never
+started (killed console, reboot) is treated as stale instead of blocking the card
+forever. Every job record carries its own `vram_mib` copy, so editing the manifest
+mid-queue does not change what an already-queued job holds.
+
+The check and the job write run under `fcntl.flock` on `<media dir>/jobs/.submit.lock`,
+so two POSTs in the same second cannot both read the same free number and both queue.
+On Windows `fcntl` is absent and the lock degrades to a no-op — the console there is
+one process. When the pin does not fit, the submit is refused with
+`needs 3257 MiB VRAM, 4000 MiB free, 3257 MiB already reserved by queued/running jobs
+— free the card or pass force`, and no job file is written. `force` (`--force`, or
+`"force": true` on `/api/media/generate`) queues it anyway and records
+`vram_forced: true` on the job.
 
 From the console: open `http://127.0.0.1:11437`, tab **Media Studio**, pick a row, type
 a prompt, Generate. The latest finished image is shown in the panel and served by
@@ -207,11 +221,12 @@ queued or running can be cancelled; a done job is left alone.
   real time: a 60 s track would take about a minute of GPU.
 * The speech adapter computes peak VRAM from `nvidia-smi` per-process figures, not
   the CUDA allocator; it is a whole-process number and includes the CUDA context.
-* A job holds the GPU for its whole run. `submit_job` refuses a row whose pinned
-  `vram_mib` exceeds free VRAM at submit time (see VRAM admission above), but
-  nothing reserves the card afterwards — llama-server starting mid-run, or a
-  second job from another shell, can still OOM it. `assess()` keeps reporting the
-  same blocker in the UI.
+* A job holds the GPU for its whole run. Admission is a submit-time decision taken
+  against free VRAM minus the pins of queued/running jobs (see VRAM admission
+  above): it makes media jobs admit against each other, but it is not a runtime
+  reservation. Nothing stops llama-server being started mid-run, and a CLI submit
+  from a host with no `nvidia-smi` probe skips the check entirely. The llama-server
+  start path does not take `.submit.lock` yet.
 * sd-turbo at 1 step / 512×512 is a draft-quality image; sd15 at 20 steps is
   recognisable at the same size (3257 MiB, 3.31 s cold / 2.44 s warm). Raise
   `width`/`height` to 768 to judge quality further; neither row was tried above
