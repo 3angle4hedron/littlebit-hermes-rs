@@ -110,16 +110,26 @@ def _resolve(profile: str | None, db: Path) -> Path | None:
 _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 # A published figure may carry a unit (`6.11 GiB`, `42.2 s`) and may sit outside
-# backticks. Numbers that are part of a name or a dimension (`35B`, `Qwen4`,
-# `2048×2048`) are identifiers, not figures, and are skipped.
+# backticks. Three things are not figures and are skipped:
+#   - a number that names something: `35B`, `Qwen4`, `2048×2048`
+#   - an argument to a flag: `-ngl 99`, `-t 10`, `--steps 32` (a launch parameter,
+#     not a measurement; the span that proves the launch is the call itself)
+#   - a count of captures: `7 runs`, `9 samples` (a count of the set, which lives
+#     in no message)
 _PUB_NUM = re.compile(r"(?<![A-Za-z0-9_.])(\d[\d,]*(?:\.\d+)?)(?![A-Za-z0-9_.×])")
+_FLAG_BEFORE = re.compile(r"(?:^|[\s`(])-[A-Za-z][A-Za-z-]*\s+$")
+_COUNT_AFTER = re.compile(r"^\s*(?:runs?|samples?|prompts?|shards?|threads?|seeds?|repeats?)\b")
 
 
 def _published_numbers(text: str) -> list[str]:
     out = []
     for m in _PUB_NUM.finditer(text):
-        start = m.start(1)
+        start, end = m.start(1), m.end(1)
         if start and text[start - 1] == "×":
+            continue
+        if _FLAG_BEFORE.search(text[:start]):
+            continue
+        if _COUNT_AFTER.match(text[end:end + 16]):
             continue
         out.append(m.group(1))
     return out

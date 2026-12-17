@@ -157,6 +157,15 @@ class TestLedgerSpans(unittest.TestCase):
         self.assertEqual(len(misses), 1)
         self.assertEqual(misses[0][2], ["0.2894", "0.969"])
 
+    def test_flag_arguments_and_capture_counts_are_not_published_figures(self):
+        cell = ("| Q4_K_M / Vulkan `-ngl 99`: median **276.28** decode, 9 runs, "
+                "range 246.37–299.85 |")
+        self.assertEqual(ledger_spans._published_numbers(cell),
+                         ["276.28", "246.37", "299.85"])
+        row = ("| median `276.28` decode, 9 runs, `-ngl 99` | 80693 | "
+               "`generated 64 tokens, 276.28 tok/s` |\n")
+        self.assertEqual(ledger_spans.unsupported_published(self.HEADER + row), [])
+
     def test_gib_conversion_is_a_derivation_and_a_wrong_one_is_not(self):
         row = ("| `6.11 GiB` VRAM | 2116 | `6254 MiB, 1581 MiB, 8192 MiB` |\n")
         self.assertEqual(ledger_spans.unsupported_published(self.HEADER + row), [])
