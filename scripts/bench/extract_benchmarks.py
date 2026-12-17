@@ -142,7 +142,10 @@ REPORT_ECHO = re.compile(
     r'|\{"output":\s*"'                                   # another tool record quoted verbatim
     r"|^\s*(?:\d+:)?\s*\[(?:ok|DEGENERATE|no-output|bench)\]\s+msg\s+\d+"  # an annotated row, numbered or not
     r"|^#{5,}"                                            # a printed dump divider
-    r"|\bmsg\s*\d{2,}\b",                                 # any reference to a message id: llama-server never prints one
+    r"|\bmsg\s*\d{2,}\b"                                  # any reference to a message id: llama-server never prints one
+    r"|^=== MSG \d+ \(len=\d+\) ==="                      # an inspection dump header
+    r"|^\-\-\- a/"                                        # a unified diff of the document
+    r'|\{\s*"success":\s*true,\s*"diff":',                # a patch tool result
     re.MULTILINE,
 )
 
@@ -305,6 +308,10 @@ def _is_section_header(line: str) -> bool:
 QUANTIZE = re.compile(r"quantizing '([^']*)' to '([^']*)'")
 LOADED = re.compile(r"loaded meta data[^\n]*\bfrom\s+(\S+\.gguf)")
 PUSHED = re.compile(r"^(\S+\.gguf):\s*1 file pushed[^\n]*\((\d+) bytes", re.MULTILINE)
+# The hub's `=== HEALTH & VRAM ===` probe answers with an unlabelled triple:
+#     6254 MiB, 1581 MiB, 8192 MiB
+# Used, an unlabelled middle reading, total. Only the first and last are quoted.
+HEALTH_VRAM = re.compile(r"^(\d[\d,]*)\s*MiB,\s*(\d[\d,]*)\s*MiB,\s*(\d[\d,]*)\s*MiB\s*$", re.MULTILINE)
 # `llama-server -m models/…/x.gguf …` in the command that started the run. Weaker
 # than the loader line (it is the launch, not the load), but it is what an A/B
 # harness leaves behind, and it beats inferring a filename from a table.
@@ -496,7 +503,8 @@ def _extract_from_connection(con: sqlite3.Connection, session_prefix: str | None
         cmd = commands.get(r["tool_call_id"], "") if has_calls else ""
         legs = _command_legs(cmd) if cmd else {}
         timings = list(TIMINGS.finditer(flat))
-        if "tok/s" not in flat and "ppl" not in flat.lower() and not timings:
+        health = list(HEALTH_VRAM.finditer(flat))
+        if "tok/s" not in flat and "ppl" not in flat.lower() and not timings and not health:
             continue
         # A message that quotes this script's own report is evidence of a run, not
         # the run: every record it yields is downgraded so it can never be published.
@@ -610,6 +618,19 @@ def _extract_from_connection(con: sqlite3.Connection, session_prefix: str | None
                 "status": _status(echo, "ok"),
                 "line": flat[m.start():m.end()],
             })
+
+        for m in health:
+            rows.append({
+                "kind": "vram",
+                "session": sid[:26],
+                "msg_id": r["id"],
+                "timestamp": r["timestamp"],
+                "vram_used_mib": _num(m.group(1)),
+                "vram_other_mib": _num(m.group(2)),
+                "vram_total_mib": _num(m.group(3)),
+                "status": _status(echo, "ok"),
+                "line": m.group(0).strip(),
+            })
     return rows
 
 
@@ -653,6 +674,10 @@ def render(rows: list[dict]) -> list[str]:
             out.append(f"[{tag:>10}] msg {r['msg_id']:<6} {r['session']} "
                        f"PPL {r['start_ppl']:,.2f} -> {r['end_ppl']:,.2f}"
                        + (f" in {r['elapsed_s']}s" if r.get("elapsed_s") else ""))
+        elif r["kind"] == "vram":
+            out.append(f"[{tag:>10}] msg {r['msg_id']:<6} {r['session']} "
+                       f"VRAM {r['vram_used_mib']:,.0f} / {r['vram_total_mib']:,.0f} MiB used "
+                       f"(unlabelled middle reading {r['vram_other_mib']:,.0f} MiB)")
         else:
             out.append(f"[{tag:>10}] msg {r['msg_id']:<6} {r['session']} "
                        f"salient_out_err {r['salient_out_err']} · cos {r['salient_cos']}")
@@ -668,6 +693,9 @@ def to_markdown(rows: list[dict]) -> str:
         elif r["kind"] == "perplexity":
             meas = f"PPL **{r['start_ppl']:,.2f} → {r['end_ppl']:,.2f}**" + (f" in {r['elapsed_s']}s" if r.get("elapsed_s") else "")
             out.append(f"| perplexity | {r['msg_id']} | `{r['session']}` | {meas} | — | {r['status']} |")
+        elif r["kind"] == "vram":
+            meas = f"VRAM **{r['vram_used_mib']:,.0f} / {r['vram_total_mib']:,.0f} MiB**"
+            out.append(f"| vram | {r['msg_id']} | `{r['session']}` | {meas} | — | {r['status']} |")
         else:
             meas = f"salient_out_err **{r['salient_out_err']}** · cos {r['salient_cos']}"
             out.append(f"| salient | {r['msg_id']} | `{r['session']}` | {meas} | — | {r['status']} |")
@@ -758,6 +786,47 @@ def check_ledger(db: Path | None, ledger: Path = LEDGER_PATH, why: str = "") -> 
     return 0
 
 
+# A message that is a read or a diff of the ledger cannot source a claim in the
+# ledger: the number would be proving itself. These markers appear in a table
+# dump or a `git diff` and in no measurement record.
+DOC_READ_MARKERS = ("| throughput |", "| perplexity |", "| vram |", "files_modified", "\n+++ b/")
+
+
+def verify_source(claim: str, msg_id: int, db: Path) -> tuple[bool, str]:
+    """Tier-2 provenance: does ``claim`` appear verbatim in a role='tool' message?
+
+    Returns ``(ok, reason)``. Rejects a missing message, a non-tool role, a claim
+    that is not a substring of the message, and a hit inside a message that is a
+    read or a diff of the document itself — that last case is the failure the
+    extractor exists to catch, because a number quoted back from the README is
+    not evidence for the README.
+    """
+    if db is None or not Path(db).is_file():
+        return False, "no database"
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            row = con.execute(
+                "SELECT role, tool_name, content FROM messages WHERE id=?", (msg_id,)
+            ).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error as exc:
+        return False, f"cannot read {Path(db).name}: {exc}"
+    if row is None:
+        return False, f"msg {msg_id} is not in {Path(db).name}"
+    role, tool_name, content = row
+    if role != "tool":
+        return False, f"msg {msg_id} has role={role}, not a tool output"
+    raw = content or ""
+    flat = _unwrap(raw)
+    if claim not in raw and claim not in flat:
+        return False, f"{claim!r} does not appear in msg {msg_id}"
+    if any(mk in raw for mk in DOC_READ_MARKERS) or any(mk in flat for mk in DOC_READ_MARKERS):
+        return False, f"msg {msg_id} is a read or diff of the document, not a measurement"
+    return True, f"ok: msg {msg_id} ({tool_name}) contains {claim!r}"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Extract benchmark measurements from a Hermes state.db")
     ap.add_argument("--db", default=None,
@@ -769,6 +838,8 @@ def main() -> int:
     ap.add_argument("--json", default=None, help="write the raw records here")
     ap.add_argument("--md", action="store_true", help="print a markdown table")
     ap.add_argument("--only-ok", action="store_true", help="hide DEGENERATE samples")
+    ap.add_argument("--verify", action="append", metavar="MSG_ID=CLAIM",
+                    help="assert CLAIM appears verbatim in tool message MSG_ID (tier-2 provenance); repeatable")
     args = ap.parse_args()
 
     db, why = resolve_db(args.db)
@@ -786,6 +857,17 @@ def main() -> int:
     if not db.is_file():
         print(f"no such database: {db}", file=sys.stderr)
         return 2
+    if args.verify:
+        bad = 0
+        for item in args.verify:
+            if "=" not in item or not item.split("=", 1)[0].strip().isdigit():
+                print(f"--verify expects MSG_ID=CLAIM, got {item!r}", file=sys.stderr)
+                return 2
+            mid_text, claim = item.split("=", 1)
+            ok, reason = verify_source(claim, int(mid_text), db)
+            print(("PASS  " if ok else "FAIL  ") + reason, file=sys.stdout if ok else sys.stderr)
+            bad += 0 if ok else 1
+        return 1 if bad else 0
     try:
         rows = extract(db, args.session)
     except sqlite3.Error as exc:

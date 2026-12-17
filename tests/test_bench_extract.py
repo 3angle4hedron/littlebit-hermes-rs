@@ -649,6 +649,64 @@ class TestLedgerProvenance(unittest.TestCase):
         self.assertGreaterEqual(len(ids), 10)
 
 
+class TestVramAndTier2(unittest.TestCase):
+    """The `=== HEALTH & VRAM ===` triple, and tier-2 provenance by substring."""
+
+    def _db(self, rows):
+        tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        tmp.close()
+        con = sqlite3.connect(tmp.name)
+        con.execute(
+            "CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT,"
+            " tool_name TEXT, timestamp REAL, content TEXT)"
+        )
+        con.executemany(
+            "INSERT INTO messages (id, session_id, role, tool_name, timestamp, content)"
+            " VALUES (?,?,?,?,?,?)", rows)
+        con.commit()
+        con.close()
+        self.addCleanup(Path(tmp.name).unlink)
+        return Path(tmp.name)
+
+    def test_health_vram_triple_is_parsed(self):
+        # msg 2116 shape, verbatim.
+        payload = {"output": "=== HEALTH & VRAM ===\n{\"status\":\"ok\"}\n6254 MiB, 1581 MiB, 8192 MiB\n"}
+        db = self._db([(2116, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        rows = [r for r in bench.extract(db) if r["kind"] == "vram"]
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual((r["vram_used_mib"], r["vram_total_mib"]), (6254.0, 8192.0))
+        self.assertEqual(r["vram_other_mib"], 1581.0)
+        self.assertEqual(r["status"], "ok")
+        self.assertIn("6,254 / 8,192 MiB", bench.render(rows)[0])
+
+    def test_verify_source_accepts_a_tool_record(self):
+        db = self._db([
+            (2116, "local-abc", "tool", "terminal", 0.0,
+             json.dumps({"output": "6254 MiB, 1581 MiB, 8192 MiB"})),
+            (2032, "local-abc", "assistant", None, 0.0,
+             "the table says 6254 MiB, 1581 MiB, 8192 MiB"),
+        ])
+        ok, why = bench.verify_source("6254 MiB, 1581 MiB, 8192 MiB", 2116, db)
+        self.assertTrue(ok, why)
+        # assistant prose is not a source, even with the exact text
+        ok2, why2 = bench.verify_source("6254 MiB, 1581 MiB, 8192 MiB", 2032, db)
+        self.assertFalse(ok2)
+        self.assertIn("role=assistant", why2)
+        # a claim that is not in the message fails
+        ok3, _ = bench.verify_source("0.55 bpw", 2116, db)
+        self.assertFalse(ok3)
+
+    def test_verify_source_rejects_a_read_of_the_document(self):
+        # A read_file/`cat` of the ledger carries the text and is not evidence.
+        doc = "| throughput | 1633 | `local` | 14,490 | x | bench |\n6254 MiB, 1581 MiB, 8192 MiB\n"
+        db = self._db([(9001, "local-abc", "tool", "read_file", 0.0,
+                        json.dumps({"content": doc}))])
+        ok, why = bench.verify_source("6254 MiB, 1581 MiB, 8192 MiB", 9001, db)
+        self.assertFalse(ok)
+        self.assertIn("read or diff of the document", why)
+
+
 if __name__ == "__main__":
 
     unittest.main()
