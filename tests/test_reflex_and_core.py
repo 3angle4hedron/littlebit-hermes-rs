@@ -15,8 +15,12 @@ Verifies:
 """
 from __future__ import annotations
 
+import contextlib
+import importlib.util
+import io
 import json
 import math
+import shutil
 import sys
 import tempfile
 import unittest
@@ -41,6 +45,26 @@ def _mock_resp(text: str, prob: float = 0.92) -> dict:
             "logprobs": {"content": [{"token": t, "logprob": lp} for t in text.split()[:8]]},
         }],
     }
+
+
+def _website_builder_dataset_rows() -> list[str]:
+    """Generate the pack dataset in a temp dir; *.jsonl is gitignored."""
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        pack = tmp / "website-builder.json"
+        shutil.copy(ROOT / "packs" / "website-builder.json", pack)
+        dataset = tmp / "pack_website-builder.jsonl"
+        spec = importlib.util.spec_from_file_location(
+            "make_website_builder_pack",
+            ROOT / "scripts" / "make_website_builder_pack.py",
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.PACK = pack
+        module.DATASET = dataset
+        with contextlib.redirect_stdout(io.StringIO()):
+            module.main()
+        return dataset.read_text(encoding="utf-8").splitlines()
 
 
 class TestAbstainFirstReflex(unittest.TestCase):
@@ -140,7 +164,7 @@ class TestAbstainFirstReflex(unittest.TestCase):
         from reflex.swarm import SWARM_PRESETS
 
         self.assertGreaterEqual(SWARM_PRESETS["agency-dev"]["max_seq_len"], 2560)
-        rows = (ROOT / "littlebit3" / "datasets" / "pack_website-builder.jsonl").read_text(encoding="utf-8").splitlines()
+        rows = _website_builder_dataset_rows()
         self.assertGreaterEqual(len(rows), 40)
         builds = 0
         for line in rows:
