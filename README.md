@@ -101,23 +101,34 @@ Verify in two minutes: stock Python, no GPU, no network:
 | **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | [`Qwen4-35B-A3B-Uncensored-AD-Q4_K_M`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.11 GiB` VRAM) |
 | **Samsung Galaxy S25 Ultra (`SM-S938W`, 6T `i8mm`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (pushed file, `125.1 MiB`; log description `qwen3 0.6B Q1_0`, 6 threads) | 125 MiB | **944.8 tok/s** | **133.7 tok/s** |
 
-### 3. One prompt, three arms (`The capital of France is`, `-t 10 --temp 0 -n 24`)
-| Arm | Model file | Offload | Prefill | Decode | Ratio (decode) |
+### 3. Three arms, 128/64 window (`littlebit bench`, `-t 10`, temp 0)
+Median per arm over 7–9 runs on the RTX 3060 Ti box, later rounds interleaved,
+`/proc/loadavg` 8.74–11.70 on 24 cores while other work ran. The spread is real,
+so the median is the figure and the range is quoted beside it.
+
+| Arm | Model file | Offload | Runs | Decode median (range) | Ratio (decode) |
 |---|---|---:|---:|---:|---:|
-| F16 / CPU | `qwen3-0.6b-hermes-fluent-f16.gguf` | `-ngl 0` | 87.92 tok/s | 22.17 tok/s | baseline |
-| Q4_K_M / CPU | `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` | `-ngl 0` | 228.77 tok/s | 59.76 tok/s | **2.70×** — quant only |
-| Q4_K_M / Vulkan | `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` | `-ngl 99` | 397.15 tok/s | 292.87 tok/s | **4.90×** — offload only; **13.21×** full bundle |
+| F16 / CPU | `qwen3-0.6b-hermes-fluent-f16.gguf` | `-ngl 0` | 7 | **19.01** (15.04–19.45) | baseline |
+| Q4_K_M / CPU | `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` | `-ngl 0` | 7 | **46.30** (37.84–48.91) | **2.44×** — quant only |
+| Q4_K_M / Vulkan | `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` | `-ngl 99` | 9 | **276.28** (246.37–299.85) | **5.97×** — offload only; **14.53×** bundle |
 
-One shell command (three `littlebit run` legs under `echo` headers) and one tool
-output: assistant msg `2228`, tool msg `2230`. Each ratio takes the two arms that
-differ in exactly one thing; the third is the bundle and is labelled as one.
+One question, one variable per ratio. Against the 5/24 run, the longer window
+moves the CPU arms more than the card (F16 `22.17 → 19.01`, Q4_K_M CPU `59.76 →
+46.30`, Vulkan `292.87 → 276.28`), so the short window flattered the quant ratio
+and understated offload.
 
-Every row above is a single captured run with its raw output in a Hermes session
-log, not a best-of-N. `scripts/bench/README.md` lists the session and message id
-for each figure, and `scripts/bench/extract_benchmarks.py` re-derives the whole
-table from that log.
+**Footnote — the 5-token / 24-generated single run** (`The capital of France is`,
+`--temp 0 -n 24`, one command): F16/CPU 22.17, Q4_K_M/CPU 59.76, Q4_K_M/Vulkan
+292.87 decode; ratios 2.70× / 4.90× / 13.21×. Kept as the provenance-complete
+single record (assistant msg `2228` → tool msg `2230`); the table above supersedes
+it as the headline.
 
-Seven honest notes on this table:
+Every row in tables 1 and 2 is a single captured run with its raw output in a
+Hermes session log, not a best-of-N; table 3 is a median of 7–9 runs with the
+range shown. `scripts/bench/README.md` lists the session and message id for each
+figure, and `scripts/bench/extract_benchmarks.py` re-derives them from those logs.
+
+Seven honest notes on these tables:
 
 - The four error figures in rows 87–90 are the `salient_out_err` column of one
   record — gemeni msg 2011, `Matrix 2048x2048, rank=264, bpw=0.5489`, lines
@@ -161,13 +172,13 @@ Seven honest notes on this table:
   at `14,427 / 199.6`, 10 threads each) are different artifacts whose prefill lands
   0.43% apart and decode 0.15% apart. The prefill column is thread-bound and does
   not separate artifacts; neither row is a re-run of the other.
-- The `87.92 / 228.77 / 397.15` series in table 3 is 24 generated tokens per leg
-  on a 5-token prompt at temperature 0, and the Q4_K_M legs repeated a clause
-  inside those 24 tokens. It is short-window decode between three arms of one
-  command, not a 128/64 headline, and each ratio names the single variable it
-  changes. The launch (`-m` path, `-ngl`) lives in assistant msg `2228`, one
-  message before the output in `2230`; the extractor pairs the two records by
-  tool-call id and `===` section label.
+- Table 3 is medians because a single 128/64 run on this desk is a coin flip. The
+  opening pass ran 8–21% under the mean of everything after it (`15.07 → 19.08`,
+  `38.66 → 46.89`, `256.2 → 280.1`) with loadavg 8.74–11.70 from other work on the
+  same 24 cores, so the 7/7/9-run median with its range is the most this box
+  carries; the captures are cited by profile (`4hedron-scary:80665`, `80693`,
+  `80719`, `80737`, `80749`). The 5/24 footnote is 24 generated tokens per leg at
+  temperature 0, and its Q4_K_M legs repeated a clause inside that window.
 
 
 The 35B row is a public model, not a private name: base
@@ -203,6 +214,10 @@ make setup      # creates .venv, checks Python >= 3.10, prints a preflight repor
 make test       # 3 suites; no GPU, no network, no model weights needed
 make start      # Mission Control on :11437
 ```
+
+Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. The
+Android path is a shell deploy over ADB (`android-bundle/`), not an installable app;
+Windows and macOS are untested.
 
 `make setup` ends by running `scripts/doctor.py`, which prints every piece of the
 stack as measured right now — interpreter, `llama-server` binary, `.gguf` weights,

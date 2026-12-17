@@ -83,7 +83,11 @@ report() {
   echo "================================================================"
 }
 
-if [ "$MODE" = "check" ]; then report; exit 0; fi
+if [ "$MODE" = "check" ]; then
+  report
+  [ -n "$BIN" ] && [ -n "$MODEL" ] || exit 1
+  exit 0
+fi
 
 mkdir -p "$ROOT/hub/logs"
 
