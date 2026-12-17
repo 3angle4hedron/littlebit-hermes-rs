@@ -33,8 +33,8 @@ may not be used commercially. `littlebit3/` is not derived from it. Measured:
 
 | Check | Result |
 |---|---|
-| Shared `class`/`def` names | 4 — `__init__`, `backward`, `forward`, `main` — Python protocol and entry-point names only. 452 SamsungLabs names against 51 here |
-| Shared lines of 40+ characters | 7 of 799 — every one generic library boilerplate (`torch.linalg.svd`, `model.named_parameters()`, `from dataclasses import …`, `tokenizer.pad_token = tokenizer.eos_token`) |
+| Shared `class`/`def` names | 4 — `__init__`, `backward`, `forward`, `main` — Python protocol and entry-point names only. 452 SamsungLabs names against 52 here |
+| Shared lines of 40+ characters | 6 of 800 unique stripped lines — every one generic library boilerplate: `torch.linalg.svd(M, full_matrices=False)`, `for name, param in model.named_parameters():`, `if hasattr(model, "enable_input_require_grads"):`, `model = AutoModelForCausalLM.from_pretrained(`, `out_path.parent.mkdir(parents=True, exist_ok=True)`, `tokenizer.pad_token = tokenizer.eos_token` |
 | Imports of `littlebit`, `nanoquant`, or `quantization` | none |
 | SamsungLabs files in the shipped tree | none — the checkouts live in `upstream/`, which git does not track |
 | Calls into `runtime/tools/` | none from `hub/`, `reflex/`, `littlebit3/` |
@@ -95,9 +95,19 @@ def syms(ps):
     return out
 up = syms(list((b/'upstream/SamsungLabs-LittleBit').rglob('*.py'))+list((b/'upstream/SamsungLabs-NanoQuant').rglob('*.py')))
 ours = syms((b/'littlebit3').glob('*.py'))
-print('shared symbols:', sorted(up & ours))
+print('symbols:', len(up), 'upstream,', len(ours), 'ours, shared', sorted(up & ours))
+
+def longl(ps):
+    return {l.strip() for p in ps for l in p.read_text(errors='ignore').splitlines() if len(l.strip()) >= 40}
+up_l = longl(list((b/'upstream/SamsungLabs-LittleBit').rglob('*.py'))+list((b/'upstream/SamsungLabs-NanoQuant').rglob('*.py')))
+our_l = longl((b/'littlebit3').glob('*.py'))
+print('lines:', len(up_l & our_l), 'shared of', len(our_l), 'ours')
+for s in sorted(up_l & our_l): print(' ', s)
 PY
 ```
+
+The counts are current as of `7148db7`; `littlebit3/` keeps changing, so re-run the snippet
+before quoting them. Re-checked 2026-12-17: 452/52 symbols, 4 shared; 800 lines, 6 shared.
 
 `upstream/` is required for the second check and is not part of a clone; re-fetch
 the repositories named in `NOTICE` to repeat it.

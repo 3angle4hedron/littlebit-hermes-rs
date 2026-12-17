@@ -378,7 +378,7 @@ serving GGUF weights is Apache-2.0 and commercial use is permitted. Running thos
 four scripts is not. Weights inherit their base model's license either way.
 
 `littlebit3/` is an independent implementation, not a fork: 4 shared identifier
-names out of 452 (`__init__`, `backward`, `forward`, `main`) and 7 shared lines of
+names out of 452 (`__init__`, `backward`, `forward`, `main`) and 6 of 800 lines of
 40+ characters, all generic library boilerplate. [docs/LICENSE-MAP.md](docs/LICENSE-MAP.md)
 has the full file-by-file provenance and the commands to reproduce every number.
 
