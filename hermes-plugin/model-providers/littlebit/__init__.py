@@ -108,6 +108,18 @@ class LittleBitProviderProfile(ProviderProfile):
         """
         return env_url.rstrip("/") if env_url else local_api_base()
 
+    def get_hostname(self) -> str:
+        """Claim no host: the base_url is loopback and must not shadow 127.0.0.1.
+
+        Hermes auto-extends its URL->provider table from ProviderProfile.get_hostname(),
+        which parses base_url. With a loopback host there, every 127.0.0.1 endpoint
+        infers as littlebit and detect_local_server_type() bails before probing Ollama /
+        llama.cpp / vLLM (measured: 'http://127.0.0.1:11434/v1' -> None with this
+        plugin installed, 'ollama' without it). LM Studio avoids the same trap by
+        leaving base_url empty; we need base_url, so return no hostname instead.
+        """
+        return ""
+
     def fetch_models(self, *, api_key: str | None = None, base_url: str | None = None,
                      timeout: float = 4.0) -> list[str] | None:
         found: list[str] = []

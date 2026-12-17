@@ -136,6 +136,15 @@ class TestProviderFollowsPortEnv(unittest.TestCase):
             module._models_dir = lambda: Path(tmp)
             self.assertIn("fresh-model", profile.fetch_models())
 
+    def test_profile_does_not_claim_the_loopback_host(self):
+        # Hermes auto-extends its URL->provider table from ProviderProfile.get_hostname(),
+        # which parses base_url. A loopback host claimed here would make every
+        # 127.0.0.1 endpoint infer as littlebit and stop local-server detection
+        # (Ollama, llama.cpp, vLLM) before it probes them.
+        _, profile, _, _, _ = _load_provider({})
+        self.assertEqual(profile.get_hostname(), "")
+        self.assertTrue(profile.base_url.startswith("http://127.0.0.1:"))
+
     def test_no_frozen_models_dir_constant(self):
         module, _, _, _, _ = _load_provider({})
         self.assertFalse(hasattr(module, "LOCAL_MODELS_DIR"))
