@@ -44,7 +44,7 @@ Benchmark rows are single-run on the hardware named in each, not vendor numbers;
 |---|---|---|
 | **Cost** | Cloud APIs charge forever on repeated tasks | **Build once with cloud → crystallize skill → run forever at $0/token** |
 | **Hallucinated actions** | Small models guess blindly on unfamiliar tasks | **Abstain-First Gate refuses unlearned tasks & tells you honestly** |
-| **Massive models on 8 GB VRAM** | Stock Q4 caps at ~8B–12B | **Dual-dialect LittleBit `Q1_0` + hybrid MoE (`Qwen4-35B-A3B` live in 6.2 GB VRAM!)** |
+| **Massive models on 8 GB VRAM** | Stock Q4 caps at ~8B–12B | **Dual-dialect LittleBit `Q1_0` + hybrid MoE ([`Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) live in 6.2 GB VRAM!)** |
 | **Cross-client generalization** | Raw chat logs only memorize one example | **Parameterized Workflow Crystallizer (`<plan>` micro-thinking + multi-client variations)** |
 | **Continuous learning** | Static frozen weights | **Passive `post_llm_call` cloud capture + retroactive `~/.agents/skills` hot-loader** |
 | **Supply-chain trust** | Unverified downloaded blobs | **Cryptographic REA (`inspect-model-artifact`) SHA-256 verification** |
@@ -98,8 +98,23 @@ Benchmark rows are single-run on the hardware named in each, not vendor numbers;
 |---|---|---:|---:|---:|
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (`0.55 bpw`) | 125 MiB | **14,490 tok/s** | **227.5 tok/s** |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton-140` (Mixed `Q1_0+Q4_K`) | 230 MiB | **11,909 tok/s** | **279.6 tok/s** |
-| **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | `Qwen4-35B-A3B-Uncensored-AD-Q4_K_M` (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.25 GiB` VRAM) |
+| **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | [`Qwen4-35B-A3B-Uncensored-AD-Q4_K_M`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.25 GiB` VRAM) |
 | **Samsung Galaxy S25 Ultra (`SM-S938W`, 6T `i8mm`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (`0.55 bpw`) | 125 MiB | **944.8 tok/s** | **160.8 tok/s** |
+
+The 35B row is a public model, not a private name: base
+[`Qwen/Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) (Apache-2.0),
+quantised by [`AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF),
+downloaded as the two shards named above. Verify your copy before trusting the
+numbers:
+
+| Shard | Bytes | SHA-256 |
+|---|---:|---|
+| `…-00001-of-00002.gguf` | 24,496,398,624 | `0348b2cef11d8364a3c24da4ff85bcedda56e1d2bf32a8c6920f3045b107eb82` |
+| `…-00002-of-00002.gguf` | 14,080,315,584 | `4efe6316660dd33f098820555c7f94b5c4d8c895421185b228314be08c8fd651` |
+
+The 6.25 GiB VRAM figure is what `llama-server --cpu-moe --moe-cache-mib 2048 --fit on`
+holds on the card; the experts stay in system RAM.
+
 
 ---
 
@@ -108,7 +123,7 @@ Benchmark rows are single-run on the hardware named in each, not vendor numbers;
 Mission Control is stdlib-only. There is nothing to `pip install` to run it.
 
 ```bash
-git clone <this-repo> littlebit && cd littlebit
+git clone https://github.com/hunterlaidlawwork/littlebit-hermes.git littlebit && cd littlebit
 make setup      # creates .venv, checks Python >= 3.10, prints a preflight report
 make test       # 3 suites; no GPU, no network, no model weights needed
 make start      # Mission Control on :11437
