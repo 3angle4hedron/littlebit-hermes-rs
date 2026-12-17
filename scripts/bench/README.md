@@ -40,6 +40,14 @@ run, and are recorded here so the omission is deliberate:
 | `66,312 → 2,046.5 (32.4×)` | `66,312` is the end PPL of a 16-step run (msg 1919: `98862422.41 → 66312.09`); `2,046.5` is the end PPL of a different run (msg 2011) whose start was `485,165,195`. The ratio crossed two experiments. |
 | `279.6 tok/s` (140-step skeleton) | It is the decode rate of a repetition loop — `Google Google Google …` — on the **32-step** model (msg 2013). Fast because the model emitted one token forever. |
 
+The 140-step redteam run quoted in the README notes — 12 samples, 0 clean,
+decode 265.48–289.67 tok/s — is captured at
+`scripts/bench/captures/skeleton140-redteam-3060ti.json` (sha256 `3ab308a9…`):
+artifact path and byte size, server invocation, per-sample decode/prefill and
+repeat unit. The `288.8 tok/s` the note used to quote was a single uncaptured
+sample from an earlier run of the same checkpoint; the captured run's maximum is
+289.67 and its median 278.13, so the note quotes the band.
+
 ## Why the repetition filter exists
 
 `llama.cpp` reports tok/s for whatever it generated. A model that locks onto one

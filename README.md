@@ -117,9 +117,15 @@ Two honest notes on this table:
   measured, not assumed. The training run (PPL `1,778,763 → 44.88` in 96.7 s) is
   real. Its generation is not: 4 prompts × 3 runs at temperature 0, 64 tokens each,
   on the 3060 Ti produced **0 clean samples out of 12** — every one locks into a
-  phrase loop within 64 tokens (`not not not …`, `user's's's's …`), and the loops
-  score fastest at **288.8 tok/s**. A rate measured on those would describe the
-  repetition, not the model. Reproduce with `scripts/bench/skeleton140_redteam.py`.
+  phrase loop within 64 tokens (`not not not …`, `user's's's's …`), and decode
+  lands between **265.5 and 289.7 tok/s** (median `278.1`), the fastest sample
+  being the worst loop. A rate measured on those would describe the repetition,
+  not the model. The run itself — artifact path and byte size, exact `llama-server`
+  invocation, per-sample decode/prefill and repeat unit — is kept in
+  [`scripts/bench/captures/skeleton140-redteam-3060ti.json`](scripts/bench/captures/skeleton140-redteam-3060ti.json).
+  Reproduce with `scripts/bench/skeleton140_redteam.py`; it exits 1 when it finds
+  no clean sample, which for this checkpoint is every time, so it is a recipe and
+  not a gate.
 - The earlier `279.6 tok/s` in this row was that loop, and it was measured on the
   **32-step** build, not the 140-step one. The extractor now rejects any sample
   whose completion is a repeating unit; a loop emits one token forever and always
