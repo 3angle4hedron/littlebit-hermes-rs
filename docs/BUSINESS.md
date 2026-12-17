@@ -40,7 +40,7 @@ not published.
 | Question | Status |
 |---|---|
 | Electricity cost per 1,000 requests | **not measured** |
-| Accuracy on a real business task | **not measured** beyond the skill's own eval cases |
+| Accuracy on a real business task | **not measured**; the one number is a single skill grading its own 3 eval cases — support-triage trained arm, 3/3, median 0.96 s, 633 output tokens, $0.00042 at named cloud prices (`scripts/eval_skills.py`). Three cases is a smoke test, not a benchmark |
 | Cost of a human building a skill | **not measured** |
 | Any ROI or payback period | **not measured**; no customer has run this in production |
 | Throughput under concurrent load | **not measured** on the 0.6B path |
