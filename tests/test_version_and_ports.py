@@ -120,6 +120,11 @@ class TestHubPortFromEnvironment(unittest.TestCase):
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 proc.kill()
+                proc.wait(timeout=10)
+            # stderr was piped for the failure message; leaving it open leaks a
+            # pipe handle and warns on GC in -W error::ResourceWarning runs.
+            if proc.stderr is not None:
+                proc.stderr.close()
 
 
 if __name__ == "__main__":
