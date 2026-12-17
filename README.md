@@ -17,9 +17,9 @@ A local skill runtime for your agent: a **crystallizer** that turns a cloud work
 
 **The limit, stated plainly.** The gates cover *work*, not trivia. Local Chat answers general questions straight from the 125 MiB model, and a 0.6B model gets facts wrong — ask it what a GGUF is and it may well confabulate. Nothing here verifies knowledge. What is verified is that it will not run a skill it was never trained on, and that it says so when it refuses.
 
-![Mission Control Reflex tab: an untrained skill returns ABSTAIN — ESCALATE](docs/media/refusal.png)
+![Mission Control Local Chat: an untrained skill returns ABSTAIN — muscle_memory_untrained](docs/media/local-chat-abstain.png)
 
-*The gate tester on the same machine, asked to build a landing page for a skill with 0/5 trained examples: `ABSTAIN — ESCALATE` in 5 ms, the skill named, and the model told to escalate instead of guess.*
+*Local Chat, same machine, asked to build a landing page for a skill with 0/5 trained examples: `ABSTAIN — muscle_memory_untrained` in 10 ms, no tokens generated, the skill named, and the model told to escalate instead of guess. Reproduce the three-prompt check with `python3 scripts/abstain_evidence.py`.*
 
 Everything here verifies in two minutes on stock Python, no GPU, no network:
 
@@ -213,6 +213,12 @@ Nothing needs to be exported, but each can be:
 * **`hermes-coder`** — Schema-locked codebase search, file reads, and REA verification reflexes.
 
 ---
+
+## Screens
+
+![Reflex tab gate tester: ABSTAIN — ESCALATE with the five gate checks](docs/media/refusal.png)
+
+*The same refusal at gate level: all five checks rendered, three failing, `reason=muscle_memory_untrained` at 5 ms.*
 
 ## Documentation
 * [Architecture & LittleBit-3.5 Math](docs/ARCHITECTURE.md)
