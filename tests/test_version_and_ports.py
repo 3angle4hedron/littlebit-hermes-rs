@@ -72,6 +72,15 @@ class TestSingleVersion(unittest.TestCase):
         self.assertIn(littlebit_version.__version__, out.stdout,
                       "doctor output should name the shipped version")
 
+    def test_doctor_labels_the_configured_ports(self):
+        hub, api = _free_port(), _free_port()
+        env = dict(os.environ)
+        env.update({"LITTLEBIT_HUB_PORT": str(hub), "LITTLEBIT_API_PORT": str(api)})
+        out = subprocess.run([sys.executable, str(ROOT / "scripts" / "doctor.py")],
+                             env=env, capture_output=True, text=True, timeout=90)
+        self.assertIn(f"port {hub} (console)", out.stdout)
+        self.assertIn(f"port {api} (API)", out.stdout)
+
 
 class TestHubPortFromEnvironment(unittest.TestCase):
     """The entrypoint must bind the port the environment names."""

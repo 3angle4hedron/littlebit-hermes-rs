@@ -88,6 +88,21 @@ class TestReflexApiPort(unittest.TestCase):
         self.assertEqual(captured["url"], "http://127.0.0.1:11535/v1/chat/completions")
         self.assertEqual(text, "ok")
 
+    def test_mimic_voice_uses_the_environment_port(self) -> None:
+        from mimic import voice_mimic
+
+        captured: dict[str, str] = {}
+
+        def fake_urlopen(req, timeout=None):
+            captured["url"] = req.full_url
+            return _FakeResponse({"choices": [{"message": {"content": "ok"}}]})
+
+        os.environ["LITTLEBIT_API_PORT"] = "11535"
+        with mock.patch("mimic.voice_mimic.urllib.request.urlopen", fake_urlopen):
+            out = voice_mimic.handle_utterance("Mimic hello", require_wake=True)
+        self.assertEqual(captured["url"], "http://127.0.0.1:11535/v1/chat/completions")
+        self.assertEqual(out["spoken"], "ok")
+
     def test_architect_serves_on_the_configured_port(self) -> None:
         source = Path(architect.__file__).read_text(encoding="utf-8")
         self.assertNotIn("port=11435", source)

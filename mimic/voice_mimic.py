@@ -31,12 +31,14 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from mimic.executor import execute_tool_call
 from mimic.train_mimic_s25 import MIMIC_SYS_PROMPT
+from reflex.router import local_api_base
 
 WAKE_RE = re.compile(r"\b(?:hey\s+)?mimic\b[\s,.:!?-]*(.*)", re.I)
 TOOL_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.S)
 
 
-def ask_mimic_llm(command_text: str, base_url: str = "http://127.0.0.1:11435/v1") -> str:
+def ask_mimic_llm(command_text: str, base_url: str | None = None) -> str:
+    base_url = base_url or local_api_base()
     body = json.dumps({
         "model": "local",
         "messages": [
@@ -59,7 +61,7 @@ def ask_mimic_llm(command_text: str, base_url: str = "http://127.0.0.1:11435/v1"
     return ((resp["choices"][0]["message"].get("content") or "")).strip()
 
 
-def handle_utterance(transcript: str, *, base_url: str = "http://127.0.0.1:11435/v1", require_wake: bool = True, serial: str = "") -> dict[str, Any]:
+def handle_utterance(transcript: str, *, base_url: str | None = None, require_wake: bool = True, serial: str = "") -> dict[str, Any]:
     text = (transcript or "").strip()
     if not text:
         return {"triggered": False}
@@ -142,7 +144,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Mimic Voice Controller for Galaxy S25 Ultra")
     ap.add_argument("--mode", choices=["auto", "termux", "linux-mic", "once"], default="auto")
     ap.add_argument("--say", default="", help="Single utterance to test with --mode once")
-    ap.add_argument("--base-url", default="http://127.0.0.1:11435/v1")
+    ap.add_argument("--base-url", default=None,
+                    help="OpenAI-compatible server URL (default: http://127.0.0.1:$LITTLEBIT_API_PORT/v1)")
     ap.add_argument("--serial", default="")
     args = ap.parse_args()
 

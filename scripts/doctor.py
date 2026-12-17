@@ -114,13 +114,15 @@ def main() -> int:
         line(OK, "stdlib runtime", f"console needs none; also importable: {', '.join(third_party)}")
     else:
         line(OK, "stdlib runtime", "console needs no third-party packages (none installed)")
-    for port in (HUB_PORT, API_PORT):
-        label = "port 11437 (console)" if port == HUB_PORT else "port 11435 (API)"
+    for label, port, env_name in (
+        (f"port {HUB_PORT} (console)", HUB_PORT, "HUB"),
+        (f"port {API_PORT} (API)", API_PORT, "API"),
+    ):
         if port_free(port):
             line(OK, label, "free")
         else:
             line(WARN, label, "already in use — start.sh will reuse or replace it",
-                 f"LITTLEBIT_{'HUB' if port == HUB_PORT else 'API'}_PORT=11500 ./start.sh")
+                 f"LITTLEBIT_{env_name}_PORT=11500 ./start.sh")
     try:
         import urllib.request
         with urllib.request.urlopen("http://127.0.0.1:%d/api/status" % HUB_PORT, timeout=2) as r:
