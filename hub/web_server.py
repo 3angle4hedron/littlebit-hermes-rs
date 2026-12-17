@@ -940,8 +940,8 @@ class HubHandler(BaseHTTPRequestHandler):
                 dt = max(time.perf_counter() - t0, 1e-6)
                 txt = ((resp["choices"][0]["message"].get("content") or "")).strip()
                 tc, tc_err = _extract_tool_call(txt)
-                # Guardrail: never dump garbled low-bit loops or fake tool JSON to the user!
-                if _is_degenerate(txt) or tc_err or tc is not None:
+                # Guardrail: never dump garbled low-bit loops or stray tool JSON fragments to the user!
+                if _is_degenerate(txt) or tc_err or tc is not None or "</tool_call>" in txt or "<tool_call>" in txt:
                     self._send_json({
                         "ok": True,
                         "reply": (

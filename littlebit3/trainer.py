@@ -319,11 +319,16 @@ def build_hermes_dataset(
             except Exception:
                 continue
 
-    # D. Include starter Hermes coding/tool curriculum
+    # D. Include starter Hermes conversational, abstention & coding curriculum (4x weight so bare-minimum talkability never gets drowned out by tool traces!)
     if include_curriculum:
-        for item in HERMES_STARTER_CURRICULUM:
-            examples.append(item)
-            stats["curriculum"] += 1
+        for _ in range(4):
+            for item in HERMES_STARTER_CURRICULUM:
+                examples.append(item)
+                stats["curriculum"] += 1
+
+    # Shuffle deterministically so short training runs see balanced conversation, abstention, packs, and tool traces!
+    import random
+    random.Random(42).shuffle(examples)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as fh:
