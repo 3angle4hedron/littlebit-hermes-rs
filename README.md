@@ -405,7 +405,11 @@ several — never a named profile.
 
 ![Reflex tab gate tester: ABSTAIN — ESCALATE with the five gate checks](docs/media/refusal.png)
 
-*The same refusal at gate level: all five checks rendered, three failing, `reason=muscle_memory_untrained` at 5 ms. Both captures reproduce with `python3 scripts/abstain_evidence.py` — three prompts, exit non-zero on any `execute`.*
+*The same refusal at gate level: all five checks rendered, three failing, `reason=muscle_memory_untrained` at 5 ms.*
+
+![Terminal output of scripts/abstain_evidence.py — three prompts, three refusals, 3/3 prompts refused and escalated](docs/media/abstain-walkthrough.gif)
+
+*All three captures reproduce with `python3 scripts/abstain_evidence.py` — an 8-second terminal clip, three prompts, exit non-zero on any `execute`: two matched untrained skills (`muscle_memory_untrained`) and a scraper request that names no skill (`no_matching_skill`).*
 
 ## Documentation
 * [Architecture & LittleBit-3.5 Math](docs/ARCHITECTURE.md)
