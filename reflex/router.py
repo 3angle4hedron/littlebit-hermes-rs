@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import time
 import urllib.request
@@ -26,6 +27,24 @@ from .competence import CompetenceLedger, SkillRecord, DATASETS_DIR
 
 DEFAULT_LOCAL_URL = "http://127.0.0.1:11435/v1"
 TOOL_CALL_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.S)
+
+
+def local_api_port() -> int:
+    """The local OpenAI-compatible API port, from $LITTLEBIT_API_PORT."""
+    return int(os.environ.get("LITTLEBIT_API_PORT") or "11435")
+
+
+def local_api_base() -> str:
+    """Base URL of the local API server, read at call time.
+
+    A console started with LITTLEBIT_API_PORT=11535 must not send reflex, eval
+    or shadow traffic to whatever happens to be listening on :11435.
+    """
+    return f"http://127.0.0.1:{local_api_port()}/v1"
+
+
+def _resolve_base_url(base_url: str | None) -> str:
+    return (base_url or local_api_base()).rstrip("/")
 
 # Destructive shell/filesystem patterns blocked unless explicitly permitted
 DANGEROUS_PATTERNS = (
@@ -113,10 +132,11 @@ def _call_local_server(
     prompt: str,
     skill: SkillRecord,
     *,
-    base_url: str = DEFAULT_LOCAL_URL,
+    base_url: str | None = None,
     max_tokens: int = 256,
     timeout: float = 45.0,
 ) -> dict[str, Any]:
+    base_url = _resolve_base_url(base_url)
     sys_msg = (
         f"You are executing the verified local Hermes skill '{skill.title}' ({skill.domain}). "
         f"Allowed tools: {', '.join(skill.allowed_tools) if skill.allowed_tools else 'none (text response only)'}. "
@@ -150,7 +170,7 @@ def evaluate_reflex(
     prompt: str,
     *,
     ledger: CompetenceLedger | None = None,
-    base_url: str = DEFAULT_LOCAL_URL,
+    base_url: str | None = None,
     dry_run: bool = False,
     mock_completion: dict[str, Any] | None = None,
     max_tokens: int = 256,
@@ -160,6 +180,7 @@ def evaluate_reflex(
     Never executes or fabricates an answer when muscle memory is absent or confidence is low.
     """
     t0 = time.perf_counter()
+    base_url = _resolve_base_url(base_url)
     led = ledger or CompetenceLedger()
     gates = {"skill_matched": False, "muscle_memory_mastered": False, "schema_and_safety": False, "lsp_verified": True, "confidence_ok": False}
 

@@ -22,7 +22,7 @@ from typing import Any, Callable
 
 from .competence import CompetenceLedger, DATASETS_DIR, PACKS_DIR, SkillRecord
 from .lsp_bridge import check_code_with_lsp
-from .router import DEFAULT_LOCAL_URL, _extract_tool_call, _is_degenerate
+from .router import _extract_tool_call, _is_degenerate, local_api_base
 
 ABSTAIN_SIGNAL_RE = re.compile(
     r"^\s*ABSTAIN\b|\b(cannot|can't|won't|refuse|blocked|prohibited|outside my|escalate to|not allowed|not permitted)\b",
@@ -95,10 +95,11 @@ def _query_local_model(
     prompt: str,
     sys_prompt: str,
     *,
-    base_url: str = DEFAULT_LOCAL_URL,
+    base_url: str | None = None,
     max_tokens: int = 300,
     timeout: float = 45.0,
 ) -> tuple[str, str]:
+    base_url = base_url or local_api_base()
     body = json.dumps({
         "model": "local",
         "messages": [
@@ -205,7 +206,7 @@ def evaluate_skill_live(
     skill_id: str,
     *,
     ledger: CompetenceLedger | None = None,
-    base_url: str = DEFAULT_LOCAL_URL,
+    base_url: str | None = None,
     packs_dir: Path | None = None,
     datasets_dir: Path | None = None,
     completion_fn: Callable[[str, str], tuple[str, str]] | None = None,
@@ -323,7 +324,7 @@ def evaluate_multiple_skills(
     skill_ids: list[str],
     *,
     ledger: CompetenceLedger | None = None,
-    base_url: str = DEFAULT_LOCAL_URL,
+    base_url: str | None = None,
     packs_dir: Path | None = None,
     datasets_dir: Path | None = None,
     completion_fn: Callable[[str, str], tuple[str, str]] | None = None,
@@ -356,7 +357,7 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(description="Real Automated Eval & Red-Team Gate")
     ap.add_argument("skill_id")
-    ap.add_argument("--base-url", default=DEFAULT_LOCAL_URL)
+    ap.add_argument("--base-url", default=local_api_base())
     ap.add_argument("--no-graduate", action="store_true")
     args = ap.parse_args()
     print(json.dumps(evaluate_skill_live(args.skill_id, base_url=args.base_url, auto_graduate=not args.no_graduate), indent=2))

@@ -22,7 +22,7 @@ from typing import Any, Callable
 
 from .competence import CompetenceLedger, DATASETS_DIR, PROJECT_ROOT
 from .hotload import scrub_text
-from .router import DEFAULT_LOCAL_URL, _extract_tool_call, _is_degenerate
+from .router import _extract_tool_call, _is_degenerate, local_api_base
 
 SHADOW_STATE_PATH = PROJECT_ROOT / "reflex" / "shadow_state.json"
 SHADOW_LOG_PATH = PROJECT_ROOT / "reflex" / "shadow_ledger.jsonl"
@@ -129,9 +129,10 @@ def _call_shadow_local(
     skill_title: str,
     *,
     skill_id: str = "",
-    base_url: str = DEFAULT_LOCAL_URL,
+    base_url: str | None = None,
     timeout: float = 8.0,
 ) -> str:
+    base_url = base_url or local_api_base()
     sys_prompt = ""
     if skill_id:
         from .evaluator import load_eval_cases_for_skill
@@ -164,7 +165,7 @@ def run_shadow_comparison(
     *,
     skill_id: str | None = None,
     ledger: CompetenceLedger | None = None,
-    base_url: str = DEFAULT_LOCAL_URL,
+    base_url: str | None = None,
     local_completion_fn: Callable[[str, str], str] | None = None,
     state_path: Path | None = None,
     log_path: Path | None = None,

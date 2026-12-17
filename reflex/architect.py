@@ -35,6 +35,7 @@ from reflex.competence import CompetenceLedger, DATASETS_DIR, PACKS_DIR, install
 from reflex.evaluator import evaluate_multiple_skills
 from reflex.lsp_bridge import detect_lsp_servers
 from reflex.mcp_bridge import discover_hermes_mcp_servers, introspect_mcp_to_pack
+from reflex.router import local_api_port
 from reflex.skill_shop import inspect_and_stage_skill, search_skill_shop
 
 ARCHITECT_JOBS_DIR = PROJECT_ROOT / "littlebit3" / "jobs" / "architect"
@@ -402,11 +403,11 @@ def build_model_pipeline(
     }
     state["stages_completed"].append("training_gpu")
 
-    # 6. Serve the newly built GGUF on :11435
+    # 6. Serve the newly built GGUF on the configured local API port
     if auto_serve and final_gguf and Path(final_gguf).is_file():
         state["stage"] = "serving_model"
         _write_job_state(job_file, state)
-        srv_res = start_server(final_gguf, port=11435, alias=slug)
+        srv_res = start_server(final_gguf, port=local_api_port(), alias=slug)
         state["server"] = srv_res
         state["stages_completed"].append("serving_model")
 
