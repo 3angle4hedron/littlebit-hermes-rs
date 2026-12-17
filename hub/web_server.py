@@ -1400,31 +1400,28 @@ class HubHandler(BaseHTTPRequestHandler):
                 roles=body.get("roles"),
             ))
         elif parsed.path == "/api/chat_proxy":
-            from reflex.router import _is_degenerate, _extract_tool_call
+            from reflex.router import _is_degenerate, _extract_tool_call, evaluate_chat
             prompt = (body.get("prompt") or "").strip()
             led = CompetenceLedger()
             summ = led.summary()
             mastered_names = [s["title"] for s in summ["skills"] if s["status"] == "mastered"]
             learning_count = summ["learning_count"]
 
-            # Detect PC/browser/system action requests when no mastered local skill exists -> honest ABSTAIN!
-            action_pat = (
-                "open ", "launch ", "use my pc", "click ", "browse ", "run ", "delete ",
-                "install ", "send email", "deploy ", "buy ", "execute ", "terminal",
-            )
-            p_low = prompt.lower()
-            is_action_req = any(k in p_low for k in action_pat)
-            if is_action_req:
-                dec = evaluate_reflex(prompt, ledger=led, dry_run=True)
-                if dec.decision == "abstain":
-                    self._send_json({
-                        "ok": True,
-                        "reply": f"[ABSTAIN — {dec.reason}]\n{dec.honest_message}",
-                        "tokens": 0,
-                        "tps": 0.0,
-                        "abstained": True,
-                    })
-                    return
+            # Every work-shaped request passes the same three gates as the reflex tester.
+            # Questions and general chat fall through to the model, which has no tools here.
+            chat_dec = evaluate_chat(prompt, ledger=led)
+            if chat_dec is not None:
+                self._send_json({
+                    "ok": True,
+                    "reply": f"[ABSTAIN — {chat_dec.reason}]\n{chat_dec.honest_message}",
+                    "tokens": 0,
+                    "tps": 0.0,
+                    "abstained": True,
+                    "reason": chat_dec.reason,
+                    "matched_skill": chat_dec.matched_skill,
+                    "suggested_next_step": chat_dec.suggested_next_step,
+                })
+                return
 
             sys_prompt = (
                 "You are A LittleBit Of Hermes, a concise, fluent local assistant running on the user's own hardware ($0/token). "
@@ -1467,7 +1464,7 @@ class HubHandler(BaseHTTPRequestHandler):
                             "[ABSTAIN — low_coherence_guardrail]\n"
                             "The currently loaded local model produced unreliable/looping output for this prompt "
                             "(common on early sub-1-bit QAT checkpoints with <1,000 steps). "
-                            "Switch to `Qwen4-35B-A3B-Uncensored-AD-Q4_K_M` or a fluent LoRA Q4_K_M model in Tab 2, or escalate to your primary Hermes model."
+                            "Switch to a fluent Q4_K_M model in Tab 2, or escalate to your primary Hermes model."
                         ),
                         "tokens": 0,
                         "tps": 0.0,

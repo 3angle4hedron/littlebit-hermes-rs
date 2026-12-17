@@ -465,3 +465,50 @@ def record_mastery_example(
         "feedback_file": str(fb_file),
         "ready_to_train": bool(rec and rec.examples_collected >= rec.min_examples_required),
     }
+
+
+# --- Local Chat gating ------------------------------------------------------
+# Questions, explanations and greetings are answered by the local model directly:
+# Local Chat has no tools, so it cannot act, and refusing to explain something
+# would be theatre. Anything shaped like a *request to do the work* runs the same
+# three gates as the reflex tester, so the headline claim holds in the tab people
+# actually open first.
+_CHAT_INTERROGATIVES = frozenset("""
+what how why when where which who whom whose can could should would will shall
+is are was were do does did am have has had tell explain define describe list
+""".split())
+
+_CHAT_ACTION_HINTS = (
+    "open ", "launch ", "use my pc", "click ", "browse ", "run ", "delete ",
+    "install ", "send ", "deploy ", "buy ", "execute ", "terminal", "build ",
+    "create ", "make ", "generate ", "draft ", "write ", "set up ", "configure ",
+    "schedule ", "post ", "file ", "submit ", "refund ", "cancel ", "order ",
+    "book ", "reserve ", "update ", "fix ", "convert ", "export ", "summarise ",
+    "summarize ", "classify ", "triage ",
+)
+
+
+def _is_question(prompt: str) -> bool:
+    p = (prompt or "").strip()
+    if not p:
+        return True
+    if p.endswith("?"):
+        return True
+    first = re.split(r"[\s,.:;!]+", p.lower(), maxsplit=1)[0]
+    return first in _CHAT_INTERROGATIVES
+
+
+def evaluate_chat(prompt: str, *, ledger: CompetenceLedger | None = None) -> ReflexDecision | None:
+    """Gate one Local Chat prompt.
+
+    Returns ``None`` when the model may answer, or an abstain decision when the
+    request is work the local model was never taught. Never invokes the model.
+    """
+    if _is_question(prompt):
+        return None
+    led = ledger or CompetenceLedger()
+    skill, _score = led.match_skill(prompt)
+    if skill is not None or any(k in (prompt or "").lower() for k in _CHAT_ACTION_HINTS):
+        dec = evaluate_reflex(prompt, ledger=led, dry_run=True)
+        return dec if dec.decision == "abstain" else None
+    return None

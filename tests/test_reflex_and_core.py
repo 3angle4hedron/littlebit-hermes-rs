@@ -29,7 +29,7 @@ if str(ROOT) not in sys.path:
 from reflex.competence import CompetenceLedger, SkillRecord, install_business_pack, list_business_packs
 from reflex.crystallizer import crystallize_workflow
 from reflex.hotload import capture_cloud_turn, scrub_text, sync_existing_skills_and_history
-from reflex.router import evaluate_reflex
+from reflex.router import evaluate_chat, evaluate_reflex
 
 
 def _mock_resp(text: str, prob: float = 0.92) -> dict:
@@ -146,3 +146,49 @@ class TestAbstainFirstReflex(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLocalChatGate(unittest.TestCase):
+    """Local Chat must not bypass the gates the Reflex tab enforces."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.tdir = Path(self.tmp.name)
+        self.ledger = CompetenceLedger(self.tdir / "ledger.json")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_question_falls_through_to_the_model(self) -> None:
+        for q in ("What is a GGUF?", "how does the confidence floor work?",
+                  "Tell me a joke", "explain attention sinks"):
+            self.assertIsNone(evaluate_chat(q, ledger=self.ledger), q)
+
+    def test_greeting_falls_through(self) -> None:
+        self.assertIsNone(evaluate_chat("hello", ledger=self.ledger))
+        self.assertIsNone(evaluate_chat("", ledger=self.ledger))
+
+    def test_imperative_work_request_abstains(self) -> None:
+        dec = evaluate_chat("Send the invoice to contoso and file the refund", ledger=self.ledger)
+        self.assertIsNotNone(dec)
+        self.assertEqual(dec.decision, "abstain")
+        self.assertTrue(dec.should_escalate)
+
+    def test_untrained_matched_skill_abstains_even_without_action_keyword(self) -> None:
+        install_business_pack("website-builder", ledger=self.ledger)
+        rec = next(iter(self.ledger.skills.values()))
+        rec.triggers = list({*rec.triggers, "acme dental landing page"})
+        self.ledger.save()
+        dec = evaluate_chat("Build a landing page for Acme Dental", ledger=self.ledger)
+        self.assertIsNotNone(dec)
+        self.assertEqual(dec.reason, "muscle_memory_untrained")
+        self.assertEqual(dec.matched_skill, rec.skill_id)
+
+    def test_mastered_skill_is_not_blocked_from_chat(self) -> None:
+        install_business_pack("website-builder", ledger=self.ledger)
+        rec = next(iter(self.ledger.skills.values()))
+        rec.triggers = list({*rec.triggers, "acme dental landing page"})
+        self.ledger.register_training_result(
+            rec.skill_id, examples_trained=rec.min_examples_required, eval_pass_rate=1.0
+        )
+        self.assertIsNone(evaluate_chat("Build a landing page for Acme Dental", ledger=self.ledger))
