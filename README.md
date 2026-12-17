@@ -219,6 +219,10 @@ Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. T
 Android path is a shell deploy over ADB (`android-bundle/`), not an installable app;
 Windows and macOS are untested.
 
+A per-user desktop entry: `./scripts/install-desktop.sh` adds **LittleBit Hermes** to
+your app menu with no root; clicking it starts Mission Control and opens it in the
+default browser.
+
 `make setup` ends by running `scripts/doctor.py`, which prints every piece of the
 stack as measured right now — interpreter, `llama-server` binary, `.gguf` weights,
 GPU, free ports, disk — and the exact command that fixes each gap. Run it any
