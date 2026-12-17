@@ -2,7 +2,7 @@
 
 **Download:** [`littlebit-hermes-windows-x86_64.zip`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes-windows-x86_64.zip)
 from the v0.1.3 release — 19 MB, sha256 `09b6c7517225d28a2e0213384432f617da57ba02baeaacf5ed39ca1b281904df`.
-Exercised under Wine only; no real Windows machine has run it.
+Exercised under Wine, and run once on a real Windows 11 image (tiny11 build 10.0.22000.708) in QEMU/KVM — not yet on physical Windows hardware.
 
 **What this build is not.** The zip holds `llama-server.exe`, two batch files and a
 README — no Python, no Mission Control, no reflex router, no skill packs. The
@@ -78,10 +78,32 @@ SHA-256 `09b6c7517225d28a2e0213384432f617da57ba02baeaacf5ed39ca1b281904df`).
 files, model URL and SHA match `scripts/get-model.sh`, `SHA256SUMS` matches the
 zip); it skips when no built zip is present, as on CI.
 
+## Windows 11 run (QEMU/KVM, tiny11)
+
+Inside a running Windows 11 tiny11 guest with no route to the host except a
+read-only file share, using the released zip:
+
+- the zip was fetched into the guest from the share (19,140,052 bytes) and
+  extracted with Windows' own `tar` — 26 files, the same list as the Wine run;
+- `set LITTLEBIT_MODEL=C:\Users\Admin\model.gguf`, `set LITTLEBIT_NO_BROWSER=1`,
+  then `start "" /min start-littlebit.bat` — the launcher started the server;
+- `curl.exe -x "" http://127.0.0.1:8080/health` returned `{"status":"ok"}` about
+  15 seconds after launch;
+- `curl.exe -x "" -d @req.json http://127.0.0.1:8080/completion` returned a
+  completion from model `littlebit`: 20 tokens predicted, `predicted_per_second`
+  26.95 on the VM's 4 emulated vCPUs.
+
+Two things were supplied rather than exercised in that run: the model came from
+`LITTLEBIT_MODEL` (a copy fetched over the share) instead of the launcher's own
+download, and the browser was disabled with `LITTLEBIT_NO_BROWSER=1`. The
+certutil hash result was not visible because the launcher window was minimised,
+so the hash branch is still unobserved on Windows.
+
 ## What has NOT been verified
 
-- **No real Windows machine.** Everything above ran under Wine; the README
-  support line therefore still says Windows is untested.
+- **No physical Windows machine.** It has run on a Windows 11 guest in
+  QEMU/KVM (above) and under Wine; no laptop or desktop has run it, so the
+  README support line stays at Linux.
 - The **download branch** (`curl.exe` / PowerShell) and the **certutil SHA-256
   match path** never ran: Wine's `curl.exe` and `powershell.exe` do not exist
   and its `certutil` is a stub that prints nothing, so the launcher took its
