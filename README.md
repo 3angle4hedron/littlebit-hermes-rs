@@ -12,6 +12,10 @@ A local skill runtime for your agent: a **crystallizer** that turns a cloud work
 
 **What it won't do.** Three hard gates run before any local skill fires. A skill that was never trained and eval-verified is not attempted — the runtime says so and escalates to your primary model. No confident guess, no invented tool call, no mutation behind a read-only skill.
 
+![Mission Control Reflex tab: an untrained skill returns ABSTAIN — ESCALATE](docs/media/refusal.png)
+
+*The gate tester on the same machine, asked to build a landing page for a skill with 0/5 trained examples: `ABSTAIN — ESCALATE` in 5 ms, the skill named, and the model told to escalate instead of guess.*
+
 Everything here verifies in two minutes on stock Python, no GPU, no network:
 
 - `make test` — **20 tests, 0.24 s**, nothing installed; the console imports only the stdlib.
@@ -189,12 +193,6 @@ Nothing needs to be exported, but each can be:
 * **`hermes-coder`** — Schema-locked codebase search, file reads, and REA verification reflexes.
 
 ---
-
-## Screens
-
-![Abstain-First gate tester, Shadow Mode and Skill Packs](docs/media/reflex-gates.png)
-
-*Reflex tab: the gates that run before any local skill executes, Shadow Mode agreement scores, installable Business Skill Packs, and the Competence Ledger (`LEARNING` until a skill is trained and eval-verified — it abstains instead of guessing).*
 
 ## Documentation
 * [Architecture & LittleBit-3.5 Math](docs/ARCHITECTURE.md)

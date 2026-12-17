@@ -424,13 +424,13 @@ HUB_HTML = r"""<!doctype html>
 
     <div class="grid-2">
       <div class="card">
-        <h2>Abstain-First Reflex Gate Tester (5 Gates incl. LSP)</h2>
-        <div class="sub" style="margin-bottom:10px">Test any task right now. Checks Skill Match → Mastered Status → Tool Allowlist &amp; Safety → LSP Verification → Logprob Confidence Floor.</div>
+        <h2>Abstain-First Reflex Gate Tester (3 Gates · 5 Checks)</h2>
+        <div class="sub" style="margin-bottom:10px">Test any task right now. Checks Skill Match → Mastered Status → Tool Allowlist &amp; Safety → LSP Verification → Logprob Confidence Floor. Gates 1 and 2 each split into two checks.</div>
         <div class="row" style="margin-bottom:10px">
           <input id="rxPrompt" placeholder="e.g. Build a landing page for Acme Dental, or Delete /var/lib/postgres" onkeydown="if(event.key==='Enter') testReflex()" />
           <button class="primary" onclick="testReflex()">Test Gate</button>
         </div>
-        <div id="rxResult" class="card-sub sub">Enter a prompt above to see all 5 Abstain-First gates live.</div>
+        <div id="rxResult" class="card-sub sub">Enter a prompt above to see all 5 checks across the 3 Abstain-First gates live.</div>
       </div>
 
       <div class="card">
@@ -955,7 +955,7 @@ async function hotloadSync() {
 async function testReflex() {
   const prompt = $('rxPrompt').value.trim();
   if (!prompt) return;
-  $('rxResult').innerHTML = '<span class="mono">Evaluating 5 Abstain-First gates...</span>';
+  $('rxResult').innerHTML = '<span class="mono">Evaluating 3 Abstain-First gates (5 checks)...</span>';
   const r = await api('/api/reflex/evaluate', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({prompt})});
   const isExec = r.decision === 'execute';
   const g = r.gates || {};
