@@ -22,7 +22,7 @@ A local skill runtime for your agent: a **crystallizer** that turns cloud workfl
 Verify in two minutes: stock Python, no GPU, no network:
 
 - `make test` — the full suite, nothing installed; the console imports only the stdlib.
-- A naked clone serves the console at **HTTP 200**, 62 KB, before any weights exist.
+- A naked clone serves the console at **HTTP 200**, before any weights exist.
 - `./start.sh --check` names every missing piece and the fix, exiting non-zero.
 - `make model` fetches a GGUF and verifies its SHA-256 against Hugging Face metadata.
 
