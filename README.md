@@ -312,9 +312,12 @@ python3 hub/runtime_mgr.py verify some-model.gguf
 Every path is resolved from the script's own location, so a fork works anywhere.
 Nothing needs to be exported, but each can be:
 
-`LITTLEBIT_ROOT`, `LITTLEBIT_PYTHON`, `LITTLEBIT_MODEL`, `LITTLEBIT_MODEL_DIR`, `LITTLEBIT_BIN`,
-`LITTLEBIT_TRAIN_PYTHON`, `LITTLEBIT_MODELS_DIR`, `LITTLEBIT_HOST`,
+`LITTLEBIT_ROOT`, `LITTLEBIT_PYTHON`, `LITTLEBIT_MODEL`, `LITTLEBIT_MODEL_DIR`,
+`LITTLEBIT_MODELS_DIR`, `LITTLEBIT_BIN`, `LITTLEBIT_TRAIN_PYTHON`, `LITTLEBIT_HOST`,
 `LITTLEBIT_HUB_PORT`, `LITTLEBIT_API_PORT`, `LITTLEBIT_ANDROID_PORT`.
+
+`LITTLEBIT_MODELS_DIR` points local model discovery (console, preflight, `start.sh`) at an
+external weights tree; `LITTLEBIT_MODEL_DIR` names the `make model` download directory.
 
 ### Using Inside Hermes Agent (`a-littlebit-of-hermes`)
 * Switch Hermes to your running local model: `/model qwen4-local` (or `/model s25-ultra`)

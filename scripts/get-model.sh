@@ -9,7 +9,15 @@
 set -euo pipefail
 
 ROOT="${LITTLEBIT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-DEST="${LITTLEBIT_MODEL_DIR:-$ROOT/models/qwen3-0.6b-base}"
+if [ -n "${LITTLEBIT_MODEL_DIR:-}" ]; then
+  DEST="$LITTLEBIT_MODEL_DIR"
+else
+  MODELS_ROOT="${LITTLEBIT_MODELS_DIR:-$ROOT/models}"
+  if [ -n "${LITTLEBIT_MODELS_DIR:-}" ] && [ -d "${LITTLEBIT_MODELS_DIR}/models" ]; then
+    MODELS_ROOT="${LITTLEBIT_MODELS_DIR}/models"
+  fi
+  DEST="$MODELS_ROOT/qwen3-0.6b-base"
+fi
 
 case "${1:-}" in
   --f16)
@@ -73,4 +81,4 @@ fi
 
 echo ""
 echo "ready. start the stack with:  ./start.sh"
-echo "or point another client at:   http://127.0.0.1:11435/v1"
+echo "or point another client at:   http://127.0.0.1:${LITTLEBIT_API_PORT:-11435}/v1"

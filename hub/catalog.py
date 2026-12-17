@@ -32,7 +32,18 @@ from hardware import DeviceProfile, assess_model_fit, detect_linux_host, detect_
 # Repository root: $LITTLEBIT_ROOT wins, otherwise this file's parent's parent.
 # No absolute paths, so a fresh clone runs wherever it is unpacked.
 PROJECT_ROOT = Path(os.environ.get("LITTLEBIT_ROOT") or Path(__file__).resolve().parents[1])
-MODELS_DIR = PROJECT_ROOT / "models"
+
+
+def _models_dir() -> Path:
+    """Local weights directory: LITTLEBIT_MODELS_DIR, then the checkout's models/."""
+    env = os.environ.get("LITTLEBIT_MODELS_DIR")
+    if env:
+        p = Path(env).expanduser()
+        return p / "models" if (p / "models").is_dir() else p
+    return PROJECT_ROOT / "models"
+
+
+MODELS_DIR = _models_dir()
 CATALOG_CACHE = PROJECT_ROOT / "hub" / "catalog_cache.json"
 
 

@@ -23,6 +23,10 @@ HOST="${LITTLEBIT_HOST:-127.0.0.1}"
 HUB_PORT="${LITTLEBIT_HUB_PORT:-11437}"
 API_PORT="${LITTLEBIT_API_PORT:-11435}"
 ANDROID_PORT="${LITTLEBIT_ANDROID_PORT:-11436}"
+MODELS_DIR="${LITTLEBIT_MODELS_DIR:-$ROOT/models}"
+if [ -n "${LITTLEBIT_MODELS_DIR:-}" ] && [ -d "${LITTLEBIT_MODELS_DIR}/models" ]; then
+  MODELS_DIR="${LITTLEBIT_MODELS_DIR}/models"
+fi
 MODE="full"
 
 for arg in "$@"; do
@@ -62,8 +66,8 @@ pick_model() {
   if [ -n "${LITTLEBIT_MODEL:-}" ]; then echo "$LITTLEBIT_MODEL"; return; fi
   # Prefer a quantised chat model; ignore LoRA adapters and f16 reference dumps.
   local best
-  best="$(find "$ROOT/models" -maxdepth 2 -name '*.gguf' ! -name '*lora*' ! -name '*f16*' 2>/dev/null | sort | head -n 1)"
-  [ -n "$best" ] || best="$(find "$ROOT/models" -maxdepth 2 -name '*.gguf' 2>/dev/null | sort | head -n 1)"
+  best="$(find "$MODELS_DIR" -maxdepth 2 -name '*.gguf' ! -name '*lora*' ! -name '*f16*' 2>/dev/null | sort | head -n 1)"
+  [ -n "$best" ] || best="$(find "$MODELS_DIR" -maxdepth 2 -name '*.gguf' 2>/dev/null | sort | head -n 1)"
   echo "$best"
 }
 MODEL="$(pick_model)"

@@ -66,10 +66,20 @@ def find_binary() -> Path | None:
     return None
 
 
+def models_dir() -> Path:
+    """Local weights directory: LITTLEBIT_MODELS_DIR, then the checkout's models/."""
+    env = os.environ.get("LITTLEBIT_MODELS_DIR")
+    if env:
+        p = Path(env).expanduser()
+        return p / "models" if (p / "models").is_dir() else p
+    return ROOT / "models"
+
+
 def find_models() -> list[Path]:
+    base = models_dir()
     found = []
-    for pat in ("models/**/*.gguf", "models/*.gguf"):
-        found.extend(Path(p) for p in glob.glob(str(ROOT / pat), recursive=True))
+    for pat in ("**/*.gguf", "*.gguf"):
+        found.extend(Path(p) for p in glob.glob(str(base / pat), recursive=True))
     return sorted({p for p in found if p.is_file()}, key=lambda p: p.stat().st_size)
 
 
