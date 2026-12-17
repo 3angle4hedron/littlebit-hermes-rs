@@ -208,6 +208,10 @@ HUB_HTML = r"""<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#1b2a3a" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" type="image/png" href="/pwa/icon-192.png" />
+<link rel="apple-touch-icon" href="/pwa/icon-192.png" />
 <title>A LittleBit Of Hermes — Mission Control</title>
 <style>
   :root {
@@ -1198,12 +1202,65 @@ refreshBridges();
 refreshModels(false);
 pollLive();
 setInterval(() => { pollLive(); refreshArchJobs(); }, 3000);
+// Installable app: the manifest + service worker make this page addable to
+// an Android home screen, a Windows desktop, or a Linux app list with no store.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
 </script>
 </body>
 </html>
 """
 
 HUB_HTML = _with_configured_ports(HUB_HTML)
+
+# --- Progressive Web App shell ---------------------------------------------
+# Mission Control is already a single-page UI; the three routes below are what
+# an install prompt needs on top of that: a manifest, icons, and a service
+# worker. No build step, no third-party package — the PNGs in packaging/pwa are
+# rendered once by scripts/make_pwa_icons.py and committed.
+PWA_DIR = Path(__file__).resolve().parents[1] / "packaging" / "pwa"
+PWA_ICONS = {"192": "icon-192.png", "512": "icon-512.png"}
+
+PWA_MANIFEST = {
+    "name": "LittleBit Hermes — Mission Control",
+    "short_name": "LittleBit",
+    "description": "Local skill runtime: crystallise a workflow, train a 125 MiB model, serve it on this machine.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#0a1118",
+    "theme_color": "#1b2a3a",
+    "icons": [
+        {"src": "/pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "/pwa/icon-512.png", "sizes": "512x512", "type": "image/png",
+         "purpose": "any maskable"},
+    ],
+}
+
+# Network-first, never the API. The console is local, so a stale page is worse
+# than a slow one; the cache exists only so a launched-from-home-screen window
+# opens even if the server is still starting.
+PWA_SW_JS = r"""// LittleBit Mission Control service worker (installable app + offline shell).
+const CACHE = 'littlebit-shell-v1';
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/'])).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(self.clients.claim());
+});
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  // Every /api/ value is live machine state — cached JSON would be a lie.
+  if (url.pathname.startsWith('/api/')) return;
+  e.respondWith(
+    fetch(req).catch(() => caches.match(req).then((r) => r || caches.match('/')))
+  );
+});
+"""
 
 
 class HubHandler(BaseHTTPRequestHandler):
@@ -1234,6 +1291,35 @@ class HubHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif parsed.path == "/manifest.webmanifest":
+            raw = json.dumps(PWA_MANIFEST).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/manifest+json; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+        elif parsed.path == "/sw.js":
+            raw = PWA_SW_JS.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Service-Worker-Allowed", "/")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+        elif parsed.path in ("/pwa/icon-192.png", "/pwa/icon-512.png"):
+            icon = PWA_DIR / parsed.path.rsplit("/", 1)[-1]
+            if icon.is_file():
+                raw = icon.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            else:
+                self._send_json({"error": "icon not built — run scripts/make_pwa_icons.py"}, code=404)
         elif parsed.path == "/api/hardware":
             self._send_json(detect_all_devices(probe_adb=True))
         elif parsed.path == "/api/status":

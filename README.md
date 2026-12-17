@@ -230,6 +230,16 @@ A per-user desktop entry: `./scripts/install-desktop.sh` adds **LittleBit Hermes
 your app menu with no root; clicking it starts Mission Control and opens it in the
 default browser.
 
+**Install it as an app (PWA).** The console serves a web-app manifest
+(`/manifest.webmanifest`), a 192 and a 512 icon (`/pwa/`) and a service worker
+(`/sw.js`). Open it in Chrome or Edge and choose *Install* — it lands on a Windows
+desktop or a Linux app list with no store and no build step. A service worker only
+runs in a secure context, so this works at `http://127.0.0.1:11437` (and on a phone
+via `adb reverse tcp:11437 tcp:11437`, then `http://127.0.0.1:11437` there); a bare
+LAN IP over plain HTTP will offer a bookmark, not an install. The worker is
+network-first and never caches `/api/`, so the panel shows live machine state; the
+icons are rendered by `python3 scripts/make_pwa_icons.py` (Pillow, build-time only).
+
 `make setup` ends by running `scripts/doctor.py`, which prints every piece of the
 stack as measured right now — interpreter, `llama-server` binary, `.gguf` weights,
 GPU, free ports, disk — and the exact command that fixes each gap. Run it any
