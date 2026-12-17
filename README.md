@@ -11,7 +11,7 @@ A local skill runtime for your agent: a **crystallizer** that turns cloud workfl
 
 *Mission Control on an RTX 3060 Ti. Stdlib-only Python — it serves before you own a single model.*
 
-**The loop.** Run the task once with a cloud model. The crystallizer records the tool calls, scrubs the secrets, parameterizes the client-specific parts, and writes a skill with an explicit tool allowlist. The trainer distills a Qwen3-0.6B into 125 MiB; `llama-server` serves it on `:11435` at 227 tok/s, and the same GGUF runs on a Snapdragon 8 Elite.
+**The loop.** Run the task once with a cloud model. The crystallizer records the tool calls, scrubs the secrets, parameterizes the client-specific parts, and writes a skill with an explicit tool allowlist. The trainer distills a Qwen3-0.6B into 125 MiB; `llama-server` serves it on `:11435` at 199.9 tok/s, and the same GGUF runs on a Snapdragon 8 Elite.
 
 **What it won't do.** Three hard gates run before any local skill fires. An untrained, unverified skill is never attempted — the runtime says so and escalates to your primary model. No confident guess, no invented tool call, no mutation behind a read-only skill.
 
@@ -106,7 +106,7 @@ log, not a best-of-N. `scripts/bench/README.md` lists the session and message id
 for each figure, and `scripts/bench/extract_benchmarks.py` re-derives the whole
 table from that log.
 
-Three honest notes on this table:
+Six honest notes on this table:
 
 - `0.55 bpw` in the first table is the training **target**, not a measured rate. The
   2048×2048 bench record for this comparison (gemeni msg 1645) prints
@@ -246,7 +246,7 @@ python3 hub/runtime_mgr.py verify some-model.gguf
 Every path is resolved from the script's own location, so a fork works anywhere.
 Nothing needs to be exported, but each can be:
 
-`LITTLEBIT_ROOT`, `LITTLEBIT_PYTHON`, `LITTLEBIT_MODEL`, `LITTLEBIT_BIN`,
+`LITTLEBIT_ROOT`, `LITTLEBIT_PYTHON`, `LITTLEBIT_MODEL`, `LITTLEBIT_MODEL_DIR`, `LITTLEBIT_BIN`,
 `LITTLEBIT_TRAIN_PYTHON`, `LITTLEBIT_MODELS_DIR`, `LITTLEBIT_HOST`,
 `LITTLEBIT_HUB_PORT`, `LITTLEBIT_API_PORT`, `LITTLEBIT_ANDROID_PORT`.
 

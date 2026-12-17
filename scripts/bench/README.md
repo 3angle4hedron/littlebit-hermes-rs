@@ -18,7 +18,7 @@ profiles it refuses and lists them:
 ```
 SKIPPED — no database selected (5 profiles under ~/.hermes/profiles (eni, gemeni, …) —
 there is no safe default; pass --db <profile>/state.db or set HERMES_STATE_DB),
-so these 9 ids were NOT re-checked.
+so these 10 ids were NOT re-checked.
 ```
 
 That refusal is the point. The captures live in one profile out of many, and a
@@ -42,15 +42,16 @@ benchmark session. Message ids are `messages.id` in that database.
 
 | Published figure | Message | Raw tool output |
 |---|---:|---|
+| Target `0.55 bpw` / achieved `0.5489 bpw` (`2048×2048`) | 1645 | `"target_eff_bit": 0.55, "actual_eff_bit": 0.5489` |
 | Salient err `0.6097` / cos `0.793` (LB1) | 2011 | `salient_out_err=0.60968 salient_cos=0.79269` |
 | Salient err `0.3779` / cos `0.942` (LB2) | 2011 | `salient_out_err=0.37794 salient_cos=0.94235` |
 | Salient err `0.2894` / cos `0.969` (LB3) | 2011 | `salient_out_err=0.28941 salient_cos=0.96932` |
 | Salient err `0.2484` / cos `0.980` (LB3.5) | 2011 | `salient_out_err=0.24836 salient_cos=0.97957 (909ms)` |
 | PPL `485,165,195 → 2,046.5`, 42.2 s, 3.59 GiB | 2011 | `start: loss=57.3806 ce_ppl=485165195.41` → `end: loss=14.5842 ce_ppl=2046.52`, `vram 3680.9 MiB | elapsed: 42.2s` |
 | PPL `1,778,763 → 44.88`, 140 steps, 96.7 s, 2.84 GiB | 2013 | `140-step Skeleton Hybrid: start_ppl=1778763.37 -> end_ppl=44.88 … elapsed=96.72s | vram=2911.7 MiB` |
-| `14,490` prefill / `199.9` decode, 125 MiB | 1633 | `[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]` + live run `227.45` (32-token prompt, repetition loop — not published) |
+| `14,490` prefill / `199.9` decode, 125 MiB | 1633 | `[prompt 128 tokens, 14489.95 tok/s | generated 64 tokens, 199.91 tok/s]` + live run `227.45` (5-token prompt, 32 generated, repetition loop — not published) |
 | `11,909` prefill / `248.4` decode, 32-step skeleton | 2013 | `[prompt 128 tokens, 11909.01 tok/s | generated 64 tokens, 248.42 tok/s]`, banner `qwen3 0.6B Q4_K - Medium, 10 threads` |
-| `944.8` prefill / `133.7` decode, S25 Ultra | 1687 | `[prompt 128 tokens, 944.82 tok/s | generated 64 tokens, 133.69 tok/s]`, on-device `160.79` (32-token prompt, repetition loop — not published) |
+| `944.8` prefill / `133.7` decode, S25 Ultra | 1687 | `[prompt 128 tokens, 944.82 tok/s | generated 64 tokens, 133.69 tok/s]`, on-device `160.79` (5-token prompt, 32 generated, repetition loop — not published) |
 | `14,427` prefill / `199.6` decode, LittleBit-3 `q4_k` (`2.52 BPW`) | 2088 | `quantizing '…-f16.gguf' to '…/qwen3-0.6b-hermes-lb3-q4_k.gguf'` → `[prompt 128 tokens, 14427.07 tok/s | generated 64 tokens, 199.62 tok/s]` |
 | `1.71` prefill / `3.70` decode, 35B Qwen4 hybrid, `6.11 GiB` VRAM | 2118 (rates), 2116 (VRAM) | `"timings":{"prompt_n":45,"prompt_per_second":1.7086842891757545,"predicted_n":64,"predicted_per_second":3.7016831200605664}`; launch record `=== HEALTH & VRAM ===` → `6254 MiB, 1581 MiB, 8192 MiB` |
 
@@ -123,16 +124,18 @@ a sample sits that close to the line, re-run it rather than publish it.
 3. Never join a start from one run to an end from another. That mistake produced
    the `32.4×` figure above.
 4. Never quote a tok/s figure without reading the completion it produced. The one
-   exception is a `bench` row: a measurement printed under a `=== … BENCH … ===`
-   header, where the prefill/decode pair sits on one line and the completion is
-   discarded by design. Publish that pair as printed, state the prompt size
-   beside it, and never pair one half of it with a figure from another record.
+   exception is a `bench` row: a 128/64 timing bracket followed directly by a
+   model description line, with no completion in between, where the completion
+   is discarded by design (decided by shape, not by header wording). Publish
+   that pair as printed, state the prompt size beside it, and never pair one
+   half of it with a figure from another record.
 5. `scripts/bench/extract_benchmarks.py` must still find the number after the
    change. If it can't, the number has no provenance.
 6. A database that quotes this script's own output is a notebook, not a capture.
    An analyst session that pastes a report back into `state.db` would otherwise
    grow the corpus on every run and close the provenance chain on itself, so the
    extractor marks those records `self-report` and never counts them.
-7. `bench` and `no-output` are different things. `bench` is a headered timing row
-   whose pair is complete. `no-output` is throughput with no completion and no
-   bench header to explain it — a capture that failed, and never publishable.
+7. `bench` and `no-output` are different things. `bench` is a 128/64 timing row
+   followed directly by a model banner whose pair is complete. `no-output` is
+   throughput with no completion and no bench shape to explain it — a capture
+   that failed, and never publishable.

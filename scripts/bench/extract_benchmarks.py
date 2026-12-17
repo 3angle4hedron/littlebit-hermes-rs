@@ -124,8 +124,9 @@ SALIENT = re.compile(r"salient_out_err[=:]\s*([\d.]+).*?salient_cos[=:]\s*([\d.]
 # The model banner llama.cpp prints right after a run: "qwen3 0.6B Q4_K - Medium, 10 threads"
 BANNER = re.compile(r"^([A-Za-z][\w.\- ]{2,40}),?\s+(\d+)\s+threads\s*$", re.MULTILINE)
 
-# A record may be published only when the model spoke, or when it is a headered
-# BENCH timing row whose missing completion is the harness's design.
+# A record may be published only when the model spoke, or when it is a
+# bench-timing row (128/64 bracket followed directly by a model banner) whose
+# missing completion is the harness's design.
 PUBLISHABLE_STATUSES = frozenset({"ok", "bench"})
 
 # This script's own report, quoted back into a database. An analyst session that
@@ -392,6 +393,13 @@ def _openai_completion(data: dict | None) -> str:
 
 def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        return _extract_from_connection(con, session_prefix)
+    finally:
+        con.close()
+
+
+def _extract_from_connection(con: sqlite3.Connection, session_prefix: str | None = None) -> list[dict]:
     con.row_factory = sqlite3.Row
     rows: list[dict] = []
     q = "SELECT id, session_id, role, tool_name, timestamp, content FROM messages WHERE role='tool' ORDER BY id"
@@ -517,13 +525,13 @@ def extract(db: Path, session_prefix: str | None = None) -> list[dict]:
 def publishable(rows: list[dict]) -> list[dict]:
     """The rows that may be printed as a benchmark number.
 
-    `ok` is a capture where the completion was read and judged. `bench` is a row
-    under a `BENCH` section header: prefill and decode on a filler prompt, with no
-    completion by design — the pairing is complete on one line, so the number is
-    publishable, but rule 4's "read the completion" clause does not apply to it.
-    Rejected: `DEGENERATE` (produced a loop), `no-output` (throughput with the
-    completion never captured and no bench header to explain it), `self-report`
-    (our own report quoted back at us).
+    `ok` is a capture where the completion was read and judged. `bench` is a
+    128/64 timing row followed directly by a model banner: prefill and decode on
+    a filler prompt, with no completion by design — the pairing is complete on
+    one line, so the number is publishable, but rule 4's "read the completion"
+    clause does not apply to it. Rejected: `DEGENERATE` (produced a loop),
+    `no-output` (throughput with the completion never captured and no bench
+    shape to explain it), `self-report` (our own report quoted back at us).
     """
     return [r for r in rows if r["status"] in PUBLISHABLE_STATUSES]
 

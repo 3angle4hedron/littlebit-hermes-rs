@@ -124,10 +124,6 @@ class TestLedgerCheckWithoutADatabase(unittest.TestCase):
                          "a module-level default database path is back")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestWithdrawnCitationsStayChecked(unittest.TestCase):
     """A withdrawn number is still evidence the run existed, so its id is checked like any other."""
 
@@ -141,3 +137,7 @@ class TestWithdrawnCitationsStayChecked(unittest.TestCase):
     def test_withdrawn_message_id_is_included_in_the_citation_set(self):
         ids = bench.ledger_message_ids(self.LEDGER.read_text())
         self.assertIn(1919, ids, "the withdrawn 16-step citation is no longer being verified")
+
+
+if __name__ == "__main__":
+    unittest.main()

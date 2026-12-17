@@ -16,6 +16,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -452,6 +453,18 @@ class TestExtraction(unittest.TestCase):
         self.assertEqual(len(bench.publishable(rows)), 1)
         self.assertIn("| self-report |", bench.to_markdown(rows))
 
+    def test_extract_closes_its_sqlite_connection(self):
+        payload = {"output": "[prompt 1 tokens, 1.0 tok/s | generated 2 tokens, 3.0 tok/s]"}
+        db = self._make_db([(1, "local-abc", "tool", "terminal", 0.0, json.dumps(payload))])
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            bench.extract(db)
+            import gc
+            gc.collect()
+        unclosed = [w for w in caught if issubclass(w.category, ResourceWarning)
+                    and "unclosed database" in str(w.message)]
+        self.assertEqual(unclosed, [], "extract() leaked an open sqlite3.Connection")
+
 
 class TestLedgerProvenance(unittest.TestCase):
     """The ledger cites message ids; nothing else re-checked that they exist.
@@ -536,9 +549,9 @@ class TestLedgerProvenance(unittest.TestCase):
 
     def test_the_shipped_ledger_cites_the_published_rows(self):
         ids = bench.ledger_message_ids(bench.LEDGER_PATH.read_text(encoding="utf-8"))
-        for expected in (2011, 2013, 1633, 1687, 2088, 2116, 2118, 1919, 2225):
+        for expected in (1645, 2011, 2013, 1633, 1687, 2088, 2116, 2118, 1919, 2225):
             self.assertIn(expected, ids)
-        self.assertGreaterEqual(len(ids), 9)
+        self.assertGreaterEqual(len(ids), 10)
 
 
 if __name__ == "__main__":
