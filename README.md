@@ -42,10 +42,15 @@ Verify in two minutes: stock Python, no GPU, no network:
 |---|---|---|
 | **Cost** | Cloud APIs charge forever on repeated tasks | **Build once with cloud → crystallize skill → run forever at $0/token** |
 | **Hallucinated actions** | Small models guess blindly on unfamiliar tasks | **Abstain-First Gate refuses unlearned tasks & tells you honestly** |
-| **Massive models on 8 GB VRAM** | Stock Q4 caps at ~8B–12B | **Dual-dialect LittleBit `Q1_0` + hybrid MoE ([`Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) live in 6.11 GiB VRAM!)** |
+| **Massive models on 8 GB VRAM** | Stock Q4_K_M: 8–9B on an empty 8 GB card, 12B already hybrid | **Dual-dialect LittleBit `Q1_0` + hybrid MoE ([`Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) live in 6.11 GiB VRAM!)** |
 | **Cross-client generalization** | Raw chat logs only memorize one example | **Parameterized Workflow Crystallizer (`<plan>` micro-thinking + multi-client variations)** |
 | **Continuous learning** | Static frozen weights | **Passive `post_llm_call` cloud capture + retroactive `~/.agents/skills` hot-loader** |
 | **Supply-chain trust** | Unverified downloaded blobs | **Cryptographic REA (`inspect-model-artifact`) SHA-256 verification** |
+
+> The stock-Q4 row is `hub.hardware.assess_model_fit` at ctx 4096 on real Q4_K_M files
+> (Llama-3.1-8B 4.92 GB, gemma-2-9b 5.76 GB, Mistral-Nemo-12B 7.48 GB, Qwen3-14B 9.00 GB):
+> an empty 8 GB card holds 8–9B fully, a 12B is hybrid, and with a display attached
+> (5,553 MiB free here) even an 8B is hybrid — `tests/test_q4_fit_boundary.py`.
 
 ---
 
