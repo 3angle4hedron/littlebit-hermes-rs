@@ -1,5 +1,5 @@
 //! `littlebit` — one binary for the LittleBit-Hermes kernel: reflex gate and teach, ledger,
-//! packs (verify/install/list/templates/create), hotload (sync/status/capture), distillation
+//! packs (verify/install/list/templates/create/from-profile), hotload (sync/status/capture), distillation
 //! datasets, the local runtime (status/start/stop/bench), the hub server, doctor.
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -7,6 +7,7 @@ use littlebit_core::dataset::{self, DatasetOpts};
 use littlebit_core::hotload::{self, HotloadOpts};
 use littlebit_core::ledger::Ledger;
 use littlebit_core::packs::{self, CreatePackOpts};
+use littlebit_core::profile_pack::{self, FromProfileOpts};
 use littlebit_core::router::{evaluate_reflex, record_mastery_example, ReflexOpts, TeachOpts};
 use littlebit_hub::{runtime, Hub};
 use serde_json::{json, Value as Json};
@@ -108,6 +109,29 @@ enum PacksCmd {
     Templates,
     /// Create a custom pack JSON with an ABSTAIN boundary example and eval cases
     Create(Box<CreatePackArgs>),
+    /// Turn a Hermes Powerkit profile's focused skills into a verified LittleBit pack
+    FromProfile(Box<FromProfileArgs>),
+}
+
+#[derive(Args)]
+struct FromProfileArgs {
+    /// Profile directory name under the Hermes profiles home (e.g. web-builder)
+    profile: String,
+    /// Directory holding Hermes profiles (default: $HERMES_HOME/profiles, else ~/.hermes/profiles)
+    #[arg(long)]
+    profile_home: Option<String>,
+    /// Pack slug (default: the profile name)
+    #[arg(long)]
+    name: Option<String>,
+    /// Directory to write the pack into (default: `<root>/packs`)
+    #[arg(long)]
+    out: Option<String>,
+    /// Print what would be written; change nothing
+    #[arg(long)]
+    dry_run: bool,
+    /// Archive an existing pack to `<root>/attic/` and regenerate it
+    #[arg(long)]
+    force: bool,
 }
 
 #[derive(Args)]
@@ -475,6 +499,29 @@ fn main() {
                         return_code(1);
                     }
                 }
+                print(&rep);
+                if rep["ok"] == json!(true) {
+                    0
+                } else {
+                    1
+                }
+            }
+            PacksCmd::FromProfile(args) => {
+                let a = *args;
+                let profile_home = match a.profile_home {
+                    Some(d) => PathBuf::from(d),
+                    None => profile_pack::resolve_profile_home(&home_dir()),
+                };
+                let out_dir = a.out.map(PathBuf::from).unwrap_or_else(|| root.join("packs"));
+                let rep = profile_pack::from_profile(&FromProfileOpts {
+                    profile: a.profile,
+                    profile_home,
+                    name: a.name,
+                    out_dir,
+                    attic_dir: root.join("attic"),
+                    dry_run: a.dry_run,
+                    force: a.force,
+                });
                 print(&rep);
                 if rep["ok"] == json!(true) {
                     0

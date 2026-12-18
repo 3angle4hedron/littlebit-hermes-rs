@@ -21,6 +21,13 @@ First Rust rebuild of `littlebit-hermes` (Python original @ `7450b7c`, app versi
   - `packs`: `verify_all_packs` (structure, ABSTAIN boundary, eval coverage, tool allowlist,
     untrained-abstain self-test), `install_pack`, `list_packs`, five pack templates and
     `create_custom_pack` (auto ABSTAIN example + eval cases).
+  - `profile_pack`: `from_profile` / `FromProfileOpts` / `resolve_profile_home` — Hermes
+    Powerkit profile (`SOUL.md` role section, `profile.yaml` description, `skills/**/SKILL.md`,
+    hidden `.dupes` skipped) -> `packs/<slug>.json` plus `packs/<slug>/skills/...`; 5–8
+    positive examples from the skills' own text + 2 ABSTAIN boundary examples + 3 eval cases,
+    each flagged `needs_review`; deterministic pack bytes, idempotent (`exists` on re-run),
+    `--force` archives to `attic/from-profile-<slug>-<epoch>/`. `hotload::find_skill_files`
+    exposed and reused for the walk.
   - `dataset`: `build_hermes_dataset` (state.db + packs + skills + shop + teacher feedback +
     curriculum; scope filters) and `export_hermes_calibration_traces`.
 - `littlebit-hub`
@@ -34,11 +41,12 @@ First Rust rebuild of `littlebit-hermes` (Python original @ `7450b7c`, app versi
   - `hardware`: Linux and S25 Ultra `DeviceProfile`, `assess_model_fit` tiers and flags
     (`full_gpu`, `hybrid_gpu_cpu`, `cpu_ram`, `mmap_stream`, `too_large`, phone tiers).
 - `littlebit-cli`: one `littlebit` binary with `reflex evaluate|teach`, `ledger [--json]`,
-  `packs verify|install|list|templates|create`, `hotload sync|status|capture`,
+  `packs verify|install|list|templates|create|from-profile`, `hotload sync|status|capture`,
   `distill build|traces`, `runtime status|start|stop|bench|android-status`, `serve`, `doctor`.
 - Tests: 5 golden suites against `golden/router_vectors.json` (18 reflex, 7 chat, 27 match,
-  34 pure cases), 6 core parity tests, 3 hardware-fit tests (Python-captured numbers), 3 CLI
-  round-trip tests, 3 unit tests.
+  34 pure cases), 6 core parity tests, 3 profile-to-pack tests, 3 hardware-fit tests
+  (Python-captured numbers), 4 CLI tests (including `packs from-profile`), 6 unit tests
+  (3 new for the `profile.yaml` / SOUL role parsers) — 27 tests total.
 - Repo: README, ARCHITECTURE, docs/PARITY, docs/OPERATIONS, CONTRIBUTING, SECURITY, MIT
   licence, `install.sh` (binary + agent skill at
   `skills/autonomous-ai-agents/littlebit-hermes/`), examples/demo.sh, tests/smoke.sh, CI
@@ -52,3 +60,7 @@ First Rust rebuild of `littlebit-hermes` (Python original @ `7450b7c`, app versi
   `deny.toml` (`cargo deny check` passes: advisories/bans/licenses/sources ok) with a `deny` CI
   job, `RELEASE_NOTES.md`, CHANGELOG. Workspace crates set `publish = false` so the
   path-only dependencies satisfy the wildcard ban.
+- Stack bridge: `littlebit packs from-profile <PROFILE>` turns a Hermes Powerkit profile's
+  focused skills into a verified pack; README has a "Part of the stack" section linking
+  hermes-powerkit and lobby-multiplayer-rs, and MANUAL / OPERATIONS document the
+  profile -> `from-profile` -> verify -> install -> distill -> train workflow.

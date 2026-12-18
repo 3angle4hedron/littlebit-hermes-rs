@@ -100,6 +100,16 @@ fn sha16(bytes: &[u8]) -> String {
     hex.chars().take(16).collect()
 }
 
+/// Every `SKILL.md` under `root`, recursively and sorted. Hidden directories (`.dupes`,
+/// `.hub`, ...), `node_modules` and `__pycache__` are skipped, and any file with a hidden
+/// component in its relative path is dropped.
+pub fn find_skill_files(root: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    walk_skill_files(root, &mut out, 0);
+    out.sort();
+    out
+}
+
 fn walk_skill_files(root: &Path, out: &mut Vec<PathBuf>, depth: usize) {
     if depth > 8 {
         return;
@@ -113,8 +123,8 @@ fn walk_skill_files(root: &Path, out: &mut Vec<PathBuf>, depth: usize) {
         let p = e.path();
         let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-            // Skip hidden evolution dirs (any hidden component under the root).
-            if name.starts_with('.') || name == "node_modules" || name == "__pycache__" {
+            // Skip hidden dirs (any hidden component under the root, `.dupes` included).
+            if name.starts_with('.') || name == ".dupes" || name == "node_modules" || name == "__pycache__" {
                 continue;
             }
             walk_skill_files(&p, out, depth + 1);
@@ -165,10 +175,7 @@ pub fn sync_existing_skills(ledger: &mut Ledger, opts: &HotloadOpts) -> Json {
         if !root.is_dir() {
             continue;
         }
-        let mut files: Vec<PathBuf> = Vec::new();
-        walk_skill_files(root, &mut files, 0);
-        files.sort();
-        for smd in files {
+        for smd in find_skill_files(root) {
             discovered += 1;
             let raw = std::fs::read(&smd).unwrap_or_default();
             let digest = sha16(&raw);

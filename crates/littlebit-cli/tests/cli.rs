@@ -129,3 +129,81 @@ fn packs_create_teach_hotload_capture_round_trip_in_a_temp_root() {
     assert_eq!(v["pack_count"], 1);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn write_profile(home: &std::path::Path) {
+    let p = home.join("demo");
+    let w = |rel: &str, body: &str| {
+        let f = p.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, body).unwrap();
+    };
+    w(
+        "SOUL.md",
+        "Default rules.\n\n## Role — Demo Builder (demo)\n\nYou are the Demo Builder agent. Ship demo pages.\n",
+    );
+    w("profile.yaml", "description: 'Demo Builder agent: Ship demo pages.'\ndescription_auto: false\n");
+    w(
+        "skills/web/alpha/SKILL.md",
+        "---\nname: alpha-site\ndescription: Build a demo landing page\n---\n# Alpha\nRead the brief, then write one page.\n",
+    );
+    w(
+        "skills/ops/beta/SKILL.md",
+        "---\nname: beta-deploy\ndescription: Deploy a demo page\n---\n# Beta\nDeploy and report the URL.\n",
+    );
+    w("skills/.dupes/old/SKILL.md", "---\nname: old\ndescription: dup\n---\nold\n");
+}
+
+#[test]
+fn packs_from_profile_builds_a_verified_pack_and_is_idempotent() {
+    let root = tmp_root("fp");
+    let home = root.join("profile-home");
+    write_profile(&home);
+    let root_s = root.to_str().unwrap();
+    let home_s = home.to_str().unwrap();
+
+    // Dry run plans the writes and creates nothing.
+    let (code, v, _) = run(&["--root", root_s, "packs", "from-profile", "demo", "--profile-home", home_s, "--dry-run"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["status"], "would_create");
+    assert_eq!(v["dry_run"], true);
+    assert!(!root.join("packs/demo.json").exists());
+
+    // Real run writes the pack JSON and copies the profile skills (hidden .dupes skipped).
+    let (code, v, _) = run(&["--root", root_s, "packs", "from-profile", "demo", "--profile-home", home_s]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["status"], "created");
+    assert_eq!(v["skills_copied"], 2);
+    assert_eq!(v["needs_review"], true);
+    assert!(root.join("packs/demo.json").is_file());
+    assert!(root.join("packs/demo/skills/web/alpha/SKILL.md").is_file());
+    assert!(root.join("packs/demo/skills/ops/beta/SKILL.md").is_file());
+    assert!(!root.join("packs/demo/skills/.dupes").exists());
+
+    // The generated pack passes packs verify in that root.
+    let (code, v, _) = run(&["--root", root_s, "packs", "verify"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["pack_count"], 1);
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["reports"][0]["skills"], 2);
+    assert_eq!(v["reports"][0]["abstain_examples"], 2);
+
+    // Same args again: reported as existing, nothing duplicated.
+    let (code, v, _) = run(&["--root", root_s, "packs", "from-profile", "demo", "--profile-home", home_s]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["status"], "exists");
+
+    // --force archives the old pack to attic/ and regenerates.
+    let (code, v, _) = run(&["--root", root_s, "packs", "from-profile", "demo", "--profile-home", home_s, "--force"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["status"], "created");
+    assert!(v["archived_to"].as_str().unwrap().contains("attic"));
+    assert!(root.join("attic").is_dir());
+
+    // Unknown profile is a clean error with exit 1.
+    let (code, v, _) = run(&["--root", root_s, "packs", "from-profile", "nope", "--profile-home", home_s]);
+    assert_eq!(code, 1);
+    assert_eq!(v["ok"], false);
+
+    let _ = std::fs::remove_dir_all(&root);
+}

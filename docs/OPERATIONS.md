@@ -11,6 +11,8 @@ How `littlebit` finds its files, which ports it uses, and what it refuses to do.
 | `reflex/competence_ledger.json` | competence ledger (created on first save) |
 | `reflex/hotload_state.json` | SKILL.md sha256 hashes + sync timestamp + capture count |
 | `packs/*.json` | business skill packs |
+| `packs/<slug>/skills/` | profile skills copied by `packs from-profile` (hidden dirs `.dupes`, `.hub` skipped) |
+| `attic/from-profile-<slug>-<epoch>/` | old pack archived by `packs from-profile --force` (`<slug>.json` + `<slug>/skills/`) |
 | `littlebit3/datasets/` | staged pack/hotload/feedback/cloud-capture JSONL, `curriculum.json` shipped in `golden/` |
 | `hub/runtime_state.json` | recorded llama-server pid/port/cmd/flags |
 | `hub/logs/llama-server-<port>.log` | server stdout/stderr |
@@ -26,7 +28,7 @@ Read at call time; an unset or unparseable value falls back to the default.
 | `LITTLEBIT_ANDROID_PORT` | `11436` | `s25_ultra_bridge` status |
 | `LITTLEBIT_BIN` | `<root>/dist/linux-x86_64/llama-server` | runtime server binary |
 | `LITTLEBIT_MODELS_DIR` | `<root>/models` | model lookup |
-| `HERMES_HOME` | the single dir under `~/.hermes/profiles`, else `~/.hermes` | `skills/`, `state.db` for hotload and distill |
+| `HERMES_HOME` | the single dir under `~/.hermes/profiles`, else `~/.hermes` | `skills/`, `state.db` for hotload and distill; `$HERMES_HOME/profiles` for `packs from-profile` when that dir exists |
 | `HOME` | — | `~/.agents/skills`, profile-home fallback |
 
 A bad port value (`LITTLEBIT_API_PORT=abc`) is ignored, never fatal.
@@ -37,6 +39,18 @@ A bad port value (`LITTLEBIT_API_PORT=abc`) is ignored, never fatal.
 - `11436` — reserved for an ADB-forwarded S25 Ultra bridge; created on demand, never by a
   daemon, so its absence is not a fault.
 - `11437` — hub (`littlebit serve`).
+
+## Hermes profile packs (`packs from-profile`)
+
+`littlebit --root R packs from-profile <PROFILE> [--profile-home DIR] [--name SLUG] [--out DIR] [--dry-run] [--force]`
+
+- **Profile home**: `--profile-home`, else `$HERMES_HOME/profiles` if it is a directory, else `~/.hermes/profiles`. The profile is `<home>/<PROFILE>`; the name must be one directory name (no `/`, `\`, `..`).
+- **Inputs**: `SOUL.md` (`## Role — <Title> (<slug>)` section), `profile.yaml` (`description:`, folded lines joined; `DESCRIPTION.md` fallback), `skills/**/SKILL.md` (recursive, sorted; hidden directories such as `.dupes` and `.hub` skipped; max depth 8).
+- **Outputs** (under `--out`, default `<root>/packs`): `<slug>.json` (what `packs verify` and `packs install` read) and `<slug>/skills/<category>/<skill>/...` (each profile skill directory copied file for file; `skill_files_copied` counts them). Nothing is written on `--dry-run`.
+- **Generated content**: one `skills[]` entry per profile skill (`read_only: true`, no allowed tools, triggers from the skill name); 5–8 positive examples from the first skills' descriptions and `SKILL.md` workflow text; 2 `ABSTAIN:` boundary examples; 2 positive eval prompts + 1 `expect_abstain: true` eval case. Every example and eval case has `"needs_review": true`, the pack has `"review": {"status": "needs_review", ...}`. No expected answer is invented for the positive eval cases.
+- **Determinism**: no timestamps or absolute paths in the pack JSON, sorted skills, stable ids (duplicate skill names get `-2`, `-3`, ...). Same inputs produce the same bytes.
+- **Idempotence**: if `<slug>.json` or `<slug>/` exists and `--force` is absent, the command prints `"status": "exists"` and writes nothing. With `--force`, both are moved to `<root>/attic/from-profile-<slug>-<epoch>/` (a `-1`, `-2`, ... suffix avoids same-second collisions) before the new pack is written.
+- **Exit codes**: 0 for `created`, `exists` and `dry_run` reports; 1 with `{"ok": false, "error": ...}` for a missing profile, a profile without `skills/` or `SKILL.md`, or an empty slug.
 
 ## Runtime behaviour
 

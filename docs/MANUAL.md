@@ -84,6 +84,7 @@ Run `littlebit <command> --help` for the exact flags. Output is pretty-printed J
 | `packs list` | List the packs with skill and example counts. |
 | `packs templates` | List the five pack studio templates. |
 | `packs create PACK_ID [options]` | Write a new pack JSON (ABSTAIN example + eval cases generated); installs it unless `--no-install`. |
+| `packs from-profile PROFILE [--profile-home DIR] [--name SLUG] [--out DIR] [--dry-run] [--force]` | Turn a Hermes Powerkit profile's focused skills into a verified pack. |
 | `hotload sync [--dir DIRS] [--db PATH] [--max-history-pairs N]` | Scan skill dirs, stage demos, match `state.db` history. |
 | `hotload status` | Tracked files, captures, ready-to-train list, ledger totals. |
 | `hotload capture --prompt TEXT --response TEXT [--provider P] [--model M]` | Store one scrubbed cloud-teacher turn. |
@@ -97,7 +98,7 @@ Run `littlebit <command> --help` for the exact flags. Output is pretty-printed J
 | `serve [--port 11437] [--host 127.0.0.1]` | Serve the mission-control hub. |
 | `doctor` | Root, ledger, packs, runtime binary/status, hardware profiles, Hermes home. |
 
-Defaults: `packs` at `<root>/packs`, directory scanning in `hotload` at `~/.agents/skills` plus `$HERMES_HOME/skills` (and its profiles), `runtime` port `11435`, hub port `11437`, `--max-history-pairs 250`, `--max-conversations 300`, `--max-samples 256`, `--min-chars 60`, `--wait-ready 30`.
+Defaults: `packs` at `<root>/packs`, `from-profile` profile home at `$HERMES_HOME/profiles` else `~/.hermes/profiles`, directory scanning in `hotload` at `~/.agents/skills` plus `$HERMES_HOME/skills` (and its profiles), `runtime` port `11435`, hub port `11437`, `--max-history-pairs 250`, `--max-conversations 300`, `--max-samples 256`, `--min-chars 60`, `--wait-ready 30`.
 
 `packs verify` exits 1 when its report is not `ok`. The other commands print JSON and exit 0 on success; a missing pack or a failed ledger save prints an error on stderr and exits 1.
 
@@ -174,6 +175,45 @@ The templates:
 | `custom` | Custom Local Reflex | custom | yes | none |
 
 `packs create` slugifies the pack id: lowercase letters, digits, `-` and `_` survive, other characters become a dash, and an id that slugifies to nothing is rejected.
+
+### `packs from-profile PROFILE`
+
+```sh
+littlebit --root . packs from-profile web-builder
+littlebit --root . packs from-profile web-builder --dry-run
+littlebit --root . packs from-profile web-builder --name web-builder-pack --out /tmp/packs
+littlebit --root . packs from-profile web-builder --force
+```
+
+Turns a Hermes Powerkit profile (`~/.hermes/profiles/<PROFILE>`, or `--profile-home DIR`) into a pack: `<root>/packs/<slug>.json` plus `<root>/packs/<slug>/skills/...` with every profile skill directory copied verbatim. Hidden directories in the profile skills tree (`.dupes`, `.hub`) are skipped. `--profile-home` defaults to `$HERMES_HOME/profiles` when that directory exists, else `~/.hermes/profiles`; `--out` defaults to `<root>/packs`; `--name` defaults to the profile name (slugified).
+
+What it reads from the profile:
+
+- `SOUL.md` — the `## Role — <Title> (<slug>)` section, when present. Its title names the pack (`<Title> Profile Pack`) and the role is the description fallback.
+- `profile.yaml` — the `description:` value, with folded continuation lines joined; `DESCRIPTION.md` is a fallback.
+- `skills/**/SKILL.md` — recursive and sorted. Frontmatter `name` and `description` become each pack skill's id, title and description; triggers come from the skill name; skills are `read_only: true` with no allowed tools.
+
+What it writes:
+
+- `skills[]` — one entry per profile skill.
+- `examples[]` — 5–8 positive examples built from the first skills' own descriptions and `SKILL.md` workflow text, plus 2 `ABSTAIN:` boundary examples (destructive/out-of-policy, and a request that matches no skill in the profile).
+- `eval_cases[]` — 2 positive prompts and 1 `expect_abstain: true` boundary prompt.
+- `source` and `review` — provenance (`hermes-profile`, profile name, role, skill ids) and `"status": "needs_review"`. Every generated example and eval case also carries `"needs_review": true`. Positive eval cases carry a prompt only; no expected answer is invented.
+
+Same args twice: the second run returns `"status": "exists"` and writes nothing. `--force` archives the existing `packs/<slug>.json` and `packs/<slug>/` to `<root>/attic/from-profile-<slug>-<epoch>/`, then regenerates. `--dry-run` prints `status` (`would_create` or `would_replace`), `writes[]` and `archive_to`; it touches nothing. A missing profile, a profile without `skills/` or `SKILL.md`, or an empty slug returns `ok: false` and exits 1.
+
+The workflow across the stack — powerkit builds the profile, littlebit turns it into a pack, the pack trains the local model:
+
+```sh
+hermes-powerkit new-profile web-builder --purpose "Build websites that ship"  # focused skills + SOUL role
+littlebit --root . packs from-profile web-builder                             # packs/web-builder.json + packs/web-builder/skills/
+littlebit --root . packs verify                                               # structure, ABSTAIN boundary, untrained self-test
+littlebit --root . packs install web-builder                                  # learning; stage examples to littlebit3/datasets/
+littlebit --root . distill build --out train.jsonl --packs web-builder         # ChatML for the local model
+# train the local model on train.jsonl, then runtime start MODEL and use the hub chat proxy
+```
+
+Review the generated examples and eval cases before training: they are scaffolded from the profile's own skill text, not operator-verified answers.
 
 ### `packs list` and `packs templates`
 

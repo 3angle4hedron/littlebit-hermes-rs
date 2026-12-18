@@ -57,11 +57,31 @@ Install a pack and ask about something it covers, and the answer is still `absta
 
 The gate is a dry run: no model call, no network, no state change. `littlebit --root . packs verify` checks the nine shipped packs first — structure, the ABSTAIN boundary, eval cases, the tool allowlist, and a self-test that a freshly installed pack abstains.
 
+## Part of the stack
+
+Three Rust tools, installed together, each using the other two:
+
+| Tool | What it is | How it plugs in |
+|---|---|---|
+| [hermes-powerkit](https://github.com/hunterlaidlawwork/hermes-powerkit) | Hermes setup: merged SOUL, consolidated skill library, focused profiles, `build-agents` team | Builds the profiles (focused skills + SOUL role + `profile.yaml` description) that `packs from-profile` reads |
+| [lobby-multiplayer-rs](https://github.com/hunterlaidlawwork/lobby-multiplayer-rs) | Multiplayer build lobby for Hermes bots | Workers run as Powerkit profiles, so each seat gets that profile's focused skills and scope lock |
+| **littlebit-hermes-rs** (this repo) | Abstain-first local skill runtime + hub | `littlebit packs from-profile <name>` turns a Powerkit profile's focused skills into a verified, trainable pack for a small local model |
+
+```sh
+hermes-powerkit new-profile web-builder --purpose "Build websites that ship"   # profile with focused skills
+littlebit --root . packs from-profile web-builder                              # profile -> packs/web-builder.json + skills/
+littlebit --root . packs verify                                                # ABSTAIN boundary + untrained self-test pass
+littlebit --root . packs install web-builder                                   # learning; examples staged to JSONL
+littlebit --root . distill build --out train.jsonl --packs web-builder          # dataset for training
+# train the local model, then `littlebit runtime start MODEL` + the hub chat proxy
+```
+
 ## What it carries
 
 - **An abstain-first ledger.** One JSON file, `<root>/reflex/competence_ledger.json`, with each skill's triggers, allowed tools, collected and trained example counts, eval pass rate and status. Skills are sorted, written atomically, and a missing file is an empty ledger rather than an error. `littlebit ledger` prints it; `--json` prints the full records.
 - **Nine business packs.** `devops-ops`, `hermes-coder`, `mimic-s25-phone`, `sales-crm`, `sec-code-audit`, `sec-log-watch`, `sec-recon`, `support-triage`, `website-builder`. Each carries examples with an explicit `ABSTAIN:` boundary answer and eval cases with `expect_abstain`. `packs verify` self-tests all of them; `packs install` registers skills as `learning` and stages examples to JSONL.
 - **A pack studio.** `packs create` writes a new pack from five templates (`json-extractor`, `tool-controller`, `code-builder`, `readonly-ops`, `custom`) and always generates an ABSTAIN example plus positive and abstain eval cases. `--examples-file` replaces the starters with your own.
+- **Profiles to packs.** `packs from-profile PROFILE` turns a Hermes Powerkit profile (`~/.hermes/profiles/<name>`: SOUL role, `profile.yaml` description, focused `skills/**/SKILL.md`) into `packs/<slug>.json` plus `packs/<slug>/skills/...` — 5–8 positive examples from the skills' own text, 2 ABSTAIN boundary examples, 3 eval cases, all marked `needs_review`. Deterministic and idempotent; `--dry-run` prints the writes and `--force` archives the old pack to `attic/`. The result passes `packs verify`.
 - **SKILL.md hot-load.** `hotload sync` walks `~/.agents/skills` and `$HERMES_HOME/skills`, hashes each `SKILL.md`, registers new skills as `learning`, stages a demonstration, and matches past user/assistant pairs from Hermes `state.db` (read-only). Triggers come from the skill name only. `hotload capture` stores scrubbed cloud-teacher turns.
 - **The reflex router.** Three gates as five booleans: skill match (0.22 floor), mastery (5 trained, 0.80 eval), and for the model path degeneration, tool-call JSON schema, allowlist, destructive-pattern blocking for read-only skills, and a logprob confidence floor (default 0.72). Every decision carries `honest_message`, `should_escalate`, `suggested_next_step` and the gate map.
 - **A mission-control hub.** `littlebit serve` on `127.0.0.1:11437`: a page plus `/api/health`, `/api/status`, `/api/hardware`, `/api/reflex/{ledger,packs,hotload_status,evaluate,hotload_sync,install_pack}`, `/api/packs/verify`, `/api/serve`, `/api/stop` and `/api/chat_proxy`.
@@ -122,6 +142,7 @@ There is no prebuilt `.exe` and no `install.ps1` yet: the release workflow ships
 | `littlebit packs verify` | Self-test every pack in the root | [Packs](docs/MANUAL.md#4-packs-verify-install-create) |
 | `littlebit packs install PACK_ID` | Register a pack as `learning`, stage examples | [Packs](docs/MANUAL.md#4-packs-verify-install-create) |
 | `littlebit packs create PACK_ID` | New pack from a template with ABSTAIN + eval cases | [Packs](docs/MANUAL.md#4-packs-verify-install-create) |
+| `littlebit packs from-profile PROFILE` | Hermes profile's focused skills → verified pack (`--dry-run`, `--force`, `--profile-home`, `--name`, `--out`) | [Packs](docs/MANUAL.md#4-packs-verify-install-create) |
 | `littlebit reflex evaluate --prompt TEXT` | Dry-run the abstain-first gate | [Reflex](docs/MANUAL.md#5-reflex-evaluate-teach-ledger) |
 | `littlebit reflex teach --skill-id ID --prompt T --response R` | Record a verified answer | [Reflex](docs/MANUAL.md#5-reflex-evaluate-teach-ledger) |
 | `littlebit ledger [--json]` | Table or JSON of the competence ledger | [Reflex](docs/MANUAL.md#5-reflex-evaluate-teach-ledger) |
@@ -240,7 +261,7 @@ Also absent in 0.1.0: a Windows binary or `install.ps1`; a CLI training command 
 cargo test --workspace --locked
 ```
 
-The suite covers the golden vectors, core parity (ledger promotion, teach, cloud-capture scrubbing, profile-home resolution, pack create/verify, CLI round trips) and hardware-fit numbers. CI additionally runs `cargo fmt --check`, clippy with `-D warnings`, rustdoc with `-D warnings`, `sh -n` on the shell scripts, the example demo against the built binary, a guard against hardcoded home paths, and `cargo deny check` against `deny.toml`. A weekly `Audit` workflow runs `cargo audit` against the RustSec advisory database.
+The suite covers the golden vectors, core parity (ledger promotion, teach, cloud-capture scrubbing, profile-home resolution, pack create/verify, profile-to-pack, CLI round trips) and hardware-fit numbers. CI additionally runs `cargo fmt --check`, clippy with `-D warnings`, rustdoc with `-D warnings`, `sh -n` on the shell scripts, the example demo against the built binary, a guard against hardcoded home paths, and `cargo deny check` against `deny.toml`. A weekly `Audit` workflow runs `cargo audit` against the RustSec advisory database.
 
 Design notes and invariants: [`ARCHITECTURE.md`](ARCHITECTURE.md). Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md). Security policy: [`SECURITY.md`](SECURITY.md). Changes: [`CHANGELOG.md`](CHANGELOG.md), [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
