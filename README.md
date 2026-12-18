@@ -1,18 +1,41 @@
-# littlebit-hermes-rs
+<div align="center">
+
+<pre>
+█░░ █ ▀█▀ ▀█▀ █░░ █▀▀ █▀▄ █ ▀█▀
+█▄▄ █ ░█░ ░█░ █▄▄ ██▄ █▄█ █ ░█░
+</pre>
 
 **Abstain first. A local skill runtime that refuses until it is trained.**
 
-<br>
+[![Rust](https://img.shields.io/badge/rust-1.80%2B-orange?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![CI](https://img.shields.io/github/actions/workflow/status/hunterlaidlawwork/littlebit-hermes-rs/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/ci.yml)
+[![Audit](https://img.shields.io/github/actions/workflow/status/hunterlaidlawwork/littlebit-hermes-rs/audit.yml?branch=main&style=flat-square&label=Audit)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/audit.yml)
+[![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![platform](https://img.shields.io/badge/platform-Linux%20x86__64-9aa7b4?style=flat-square&logo=linux&logoColor=white)](#requirements)
+[![Hermes](https://img.shields.io/badge/packs-from%20Hermes%20profiles-8a5cf6?style=flat-square)](https://hermes-agent.nousresearch.com/docs)
+[![version](https://img.shields.io/badge/version-0.1.0-informational?style=flat-square)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/releases)
 
-[![CI](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/ci.yml) [![Audit](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/audit.yml/badge.svg)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/audit.yml) [![version](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/releases) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+<img src="docs/img/header.png" alt="littlebit: abstain first. A local skill runtime for Hermes Agent. A reflex gate card showing a matched skill that abstains as muscle_memory_untrained." width="760">
 
-<p align="center"><img src="docs/img/header.png" alt="littlebit: abstain first. A local skill runtime for Hermes Agent. A reflex gate card showing a matched skill that abstains as muscle_memory_untrained." width="760"></p>
+</div>
+
+---
+
+## About
 
 Every local assistant wants to answer. That is the wrong default for a local skill runtime: a small model with a tool list will just as happily invent a refund decision as classify a ticket. littlebit starts from the other end. A prompt is matched against a **competence ledger**, and unless a skill has been trained and eval-verified, the runtime abstains and says exactly why — and how many examples the skill still needs.
 
 That rule holds everywhere. Installing a pack, hot-loading a `SKILL.md`, creating a pack or teaching an example only collects material; none of them makes a skill `mastered`. Only a training result does, above 5 trained examples and a 0.80 eval pass rate.
 
 It is the Rust rebuild of [`littlebit-hermes`](https://github.com/hunterlaidlawwork/littlebit-hermes) (Python original at `7450b7c`, app version `0.1.3`): one binary, `littlebit`, no Python runtime. The router, ledger, hot-load and pack decisions are pinned against golden vectors captured from the Python. New here? Start with the **[user manual](docs/MANUAL.md)**.
+
+### What you get
+
+- **Abstain-first gate** — a prompt is matched against the competence ledger; an untrained skill refuses with `no_matching_skill` or `muscle_memory_untrained` and says how many examples it still needs.
+- **Packs from your own skills** — nine shipped business packs plus `packs create` templates; `packs from-profile NAME` turns a Hermes Powerkit profile into a verified pack (`packs/<slug>.json` + skills).
+- **Distillation data** — `distill build` writes a ChatML JSONL dataset with secrets scrubbed; `compound build` merges two or more verified packs into one student pack, with 4/5/8-bit size estimates.
+- **Multi-seat runtime** — `runtime start` picks hardware-fit flags and launches `llama-server`; `multi start` runs several tiny models on auto-picked free ports from 8081 up, recorded in `seats.json`.
+- **Mission-control hub** — `littlebit serve` on `127.0.0.1:11437` exposes status, hardware, packs, `reflex evaluate`, chat proxy and start/stop.
 
 ## One command
 
@@ -57,15 +80,66 @@ Install a pack and ask about something it covers, and the answer is still `absta
 
 The gate is a dry run: no model call, no network, no state change. `littlebit --root . packs verify` checks the nine shipped packs first — structure, the ABSTAIN boundary, eval cases, the tool allowlist, and a self-test that a freshly installed pack abstains.
 
-## Part of the stack
+## Get the whole stack
 
-Three Rust tools, installed together, each using the other two:
+Four core Rust repos work together; each covers a different job. Optional add-ons plug into the
+same profiles, keys and receipts.
 
-| Tool | What it is | How it plugs in |
-|---|---|---|
-| [hermes-powerkit](https://github.com/hunterlaidlawwork/hermes-powerkit) | Hermes setup: merged SOUL, consolidated skill library, focused profiles, `build-agents` team | Builds the profiles (focused skills + SOUL role + `profile.yaml` description) that `packs from-profile` reads |
-| [lobby-multiplayer-rs](https://github.com/hunterlaidlawwork/lobby-multiplayer-rs) | Multiplayer build lobby for Hermes bots | Workers run as Powerkit profiles, so each seat gets that profile's focused skills and scope lock |
-| **littlebit-hermes-rs** (this repo) | Abstain-first local skill runtime + hub | `littlebit packs from-profile <name>` turns a Powerkit profile's focused skills into a verified, trainable pack for a small local model |
+| Repo | Why it matters |
+|---|---|
+| **[hermes-powerkit](https://github.com/hunterlaidlawwork/hermes-powerkit)** | Setup and orchestration: `setup` writes the merged SOUL and working rules, consolidates skills, builds focused profiles (`new-profile`, `build-agents`), flips the token ON/OFF switch, runs the hub on **:8788** and the egui app. |
+| **[littlebit-hermes-rs](https://github.com/hunterlaidlawwork/littlebit-hermes-rs)** | Per-profile tiny local models: builds and verifies a pack from each Powerkit profile, compounds packs, distills a dataset and serves tiny models multi-seat (`littlebit multi`). |
+| **[lobby-multiplayer-rs](https://github.com/hunterlaidlawwork/lobby-multiplayer-rs)** | Multi-agent build board: atomic claims, fenced worktrees, one gate to `main`, and `lobby group ask` with auto effort, peer asks and a chaired synthesis. |
+| **[free-council-rs](https://github.com/hunterlaidlawwork/free-council-rs)** | Tracks free LLM providers and models daily, serves a phone page that pastes keys into `~/.hermes/.env`, pins seats as Hermes profiles and runs parallel councils across free seats. |
+
+Add-ons:
+
+| Repo | Why it matters |
+|---|---|
+| **[lobby-hub-rs](https://github.com/hunterlaidlawwork/lobby-hub-rs)** | In-app group hub on **:8790**: Lobby Group page plus Hermes Desktop and dashboard plugins that call `lobby group ask`. |
+| `hermes-tui-rs` | Terminal front-end for the Hermes stack — landing shortly (not published yet). |
+| `researcher-loop-rs` | Free research cron that feeds findings into LittleBit — landing shortly (not published yet). |
+
+One command installs the three core tools that ship together (powerkit, lobby, littlebit):
+
+```sh
+git clone https://github.com/hunterlaidlawwork/hermes-powerkit ~/projects/hermes-powerkit
+cd ~/projects/hermes-powerkit
+./install-stack.sh          # builds powerkit, then setup builds lobby + littlebit and wires skills
+hermes-powerkit setup       # SOUL, rules, skills, config, plugins, LSP — asks where files go
+```
+
+Or install each repo by hand, then wire them with `hermes-powerkit setup`:
+
+```sh
+# 1. hermes-powerkit — setup, orchestration, hub :8788, egui app, token switch
+git clone https://github.com/hunterlaidlawwork/hermes-powerkit ~/projects/hermes-powerkit
+cd ~/projects/hermes-powerkit && cargo build --release
+install -m755 target/release/hermes-powerkit ~/.local/bin/hermes-powerkit
+
+# 2. littlebit-hermes-rs — packs, distillation, multi-seat tiny models
+git clone https://github.com/hunterlaidlawwork/littlebit-hermes-rs ~/projects/littlebit-hermes-rs
+cd ~/projects/littlebit-hermes-rs && ./install.sh
+
+# 3. lobby-multiplayer-rs — multi-agent board + lobby group ask
+git clone https://github.com/hunterlaidlawwork/lobby-multiplayer-rs ~/projects/lobby-multiplayer-rs
+cd ~/projects/lobby-multiplayer-rs && ./install.sh
+
+# 4. free-council-rs — free LLM tracker, phone key page, councils
+git clone https://github.com/hunterlaidlawwork/free-council-rs ~/projects/free-council-rs
+cd ~/projects/free-council-rs && ./install.sh
+
+# 5. lobby-hub-rs (add-on) — in-app group hub on :8790
+git clone https://github.com/hunterlaidlawwork/lobby-hub-rs ~/projects/lobby-hub-rs
+cd ~/projects/lobby-hub-rs && ./install.sh
+
+hermes-powerkit setup       # wire Hermes: SOUL, rules, skills, profiles, config
+```
+
+Checks: `littlebit --root ~/.local/share/littlebit packs verify` and
+`curl -sS http://127.0.0.1:8790/health`.
+
+From a profile to a verified pack for a local model:
 
 ```sh
 hermes-powerkit new-profile web-builder --purpose "Build websites that ship"   # profile with focused skills
@@ -332,3 +406,5 @@ Design notes and invariants: [`ARCHITECTURE.md`](ARCHITECTURE.md). Contributing:
 ## License
 
 MIT — see [`LICENSE`](LICENSE). Your ledger, packs you create, datasets and model files are your own data and are not part of this repository.
+
+README presentation inspired by [@noname-tools/noname](https://github.com/noname-tools/noname). Not affiliated.
