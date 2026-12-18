@@ -229,3 +229,13 @@ means the same thing twice on this phone. `tests/test_android_chat_temperature.p
 pins it. The APK rebuilt from that (`5,141,223 B`, sha256 `689294c3…`, same debug
 signer) installs over the previous one with `adb install -r` and passes
 `scripts/android-smoke.sh` on the S25.
+
+**What "JSON OK" does not mean.** `gateCheck` tests the shape — the four keys
+present in a parsed object, or an `ABSTAIN:` line. It cannot tell a right
+severity from a wrong one: the same ticket came back `P3` and `P2` on two runs
+before the temperature fix, and greedy decoding makes one answer repeatable,
+not correct. The pack's own `eval_cases` check the same four keys (`queue`,
+`severity`, `summary`, `escalate`), so this limit is shared with the desktop
+eval script. The gate's guarantee is narrower and true: the request matched the
+skill's triggers, the reply has the contract's shape, and anything unmatched is
+refused before the model runs.
