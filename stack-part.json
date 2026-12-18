@@ -56,6 +56,6 @@
     "powerkit-android",
     "hermes-tui-rs"
   ],
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "repo": "https://github.com/hunterlaidlawwork/littlebit-hermes-rs"
 }

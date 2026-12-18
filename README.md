@@ -10,7 +10,7 @@
 [![Rust](https://img.shields.io/badge/rust-1.80%2B-orange?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![CI](https://img.shields.io/github/actions/workflow/status/hunterlaidlawwork/littlebit-hermes-rs/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/ci.yml)
 [![Audit](https://img.shields.io/github/actions/workflow/status/hunterlaidlawwork/littlebit-hermes-rs/audit.yml?branch=main&style=flat-square&label=Audit)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/audit.yml)
-[![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square)](#license)
 [![platform](https://img.shields.io/badge/platform-Linux%20x86__64-9aa7b4?style=flat-square&logo=linux&logoColor=white)](#requirements)
 [![Hermes](https://img.shields.io/badge/packs-from%20Hermes%20profiles-8a5cf6?style=flat-square)](https://hermes-agent.nousresearch.com/docs)
 [![version](https://img.shields.io/badge/version-0.1.0-informational?style=flat-square)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/releases)
@@ -451,7 +451,7 @@ Design notes and invariants: [`ARCHITECTURE.md`](ARCHITECTURE.md). Contributing:
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). Your ledger, packs you create, datasets and model files are your own data and are not part of this repository.
+MIT OR Apache-2.0 — see [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE). Your ledger, packs you create, datasets and model files are your own data and are not part of this repository.
 
 README presentation inspired by [@noname-tools/noname](https://github.com/noname-tools/noname). Not affiliated.
 
