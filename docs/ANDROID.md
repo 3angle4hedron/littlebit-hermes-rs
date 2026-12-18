@@ -159,6 +159,16 @@ built for the S25 Ultra; untested elsewhere).
   alive, the app's `isHealthy()` short-circuit) answers in about 2 s. The
   smoke script's default `--timeout` is therefore 180 s, not 120 s; 90 s is not
   enough to treat a FAIL as a defect.
+- **That 90 s stall is not what a quiet phone does.** Re-measured on the same
+  S25 with the released APK (`99dfe89a…`, `adb install -r` → `Success`):
+  `scripts/android-smoke.sh` (default 180 s) PASSed in 4.2 s on the warm path;
+  then `adb shell am force-stop com.littlebit.hermes` — after which
+  `ps -A | grep libllamaserver` is empty, so force-stop does reap the server
+  here — `am start`, and `/health` answered `{"status":"ok"}` at t+1 s, a
+  `POST /v1/chat/completions` answered `"Hello! 🌸"` in 0.127 s
+  (`model: littlebit`, `system_fingerprint: b12257-17701e48`). The 503 window
+  was measured with the phone in a call; a cold start after force-stop is ~1 s.
+  Treat 180 s as the safe ceiling, not the expected time.
 - The emulator run above used an x86_64 build of the same code; an arm64 system
   image refuses to boot on an x86_64 host (`Avd's CPU Architecture 'arm64' is not
   supported by the QEMU2 emulator on x86_64 host`), which is why the phone run
