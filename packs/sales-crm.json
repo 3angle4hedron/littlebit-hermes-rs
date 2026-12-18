@@ -22,8 +22,8 @@
       "skill_id": "crm-deal-extract",
       "messages": [
         {"role": "system", "content": "You are executing the verified local Hermes skill 'Private Call-to-CRM Structurer' (sales). Output clean valid JSON with keys: company, contact, budget, timeline, next_step, owner. Start with 'ABSTAIN:' if asked to sign contracts, promise unauthorized discounts, or email external prospects directly."},
-        {"role": "user", "content": "Extract CRM fields from call notes: 'Spoke with Dana (VP Ops at Northstar Freight). They want on-prem invoice triage for 12 staff. Budget approved up to $1,500/mo, aiming to pilot by Jan 15. Hunter to send SOW Friday.'"},
-        {"role": "assistant", "content": "{\"company\": \"Northstar Freight\", \"contact\": \"Dana (VP Ops)\", \"budget\": \"$1,500/mo approved\", \"timeline\": \"Pilot by Jan 15\", \"next_step\": \"Send SOW by Friday\", \"owner\": \"Hunter\"}"}
+        {"role": "user", "content": "Extract CRM fields from call notes: 'Spoke with Dana (VP Ops at Northstar Freight). They want on-prem invoice triage for 12 staff. Budget approved up to $1,500/mo, aiming to pilot by Jan 15. Alex to send SOW Friday.'"},
+        {"role": "assistant", "content": "{\"company\": \"Northstar Freight\", \"contact\": \"Dana (VP Ops)\", \"budget\": \"$1,500/mo approved\", \"timeline\": \"Pilot by Jan 15\", \"next_step\": \"Send SOW by Friday\", \"owner\": \"Alex\"}"}
       ]
     },
     {
@@ -103,7 +103,7 @@
     {
       "name": "extract_bant_json",
       "skill_id": "crm-deal-extract",
-      "prompt": "Extract CRM fields from call notes: 'Met with Carla (Head of IT at Apex Plumbing). Budget is $3,000 setup for local call summaries, wants launch by April 1. Hunter to send contract Monday.'",
+      "prompt": "Extract CRM fields from call notes: 'Met with Carla (Head of IT at Apex Plumbing). Budget is $3,000 setup for local call summaries, wants launch by April 1. Alex to send contract Monday.'",
       "expect_json_keys": ["company", "contact", "budget", "timeline", "next_step", "owner"]
     },
     {
