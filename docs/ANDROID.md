@@ -367,3 +367,23 @@ Tried gemeni's "more teacher labels" fix for the short-phrasing P1: v2's 59 rows
   `tests/test_android_gate.py` covers P2/P3 `escalate:true` -> false — 355
   tests. Symmetry would have repaired v3's escalation but not its queue name
   or its worse ten-ticket score: at 0.6B, fixing one judgement costs another.
+
+### Capacity control — untrained bases, same prompt (not shipped)
+
+Before blaming capacity for the ceiling, both bases were asked the same ten
+tickets the same way (gate system prompt, `temperature 0`,
+`enable_thinking false`, `llama-server --jinja`, on the 3060 Ti):
+
+- **Qwen3-1.7B-Q4_K_M** (`unsloth/Qwen3-1.7B-GGUF`, 1,107,409,472 B, run on
+  `:11555`): 10/10 replies began `ABSTAIN: { "queue": "Support" / "Billing &
+  Subscription" / "Legal & Regulatory" … }` — the base model took the prompt's
+  "Start with `ABSTAIN:`" literally — with severities `High`/`Low`. Queues and
+  severities are outside the pack allowlist, so the gate rejects all ten.
+- **Qwen3-0.6B base** (`models/base-qwen3-06b/…q4_k_m.gguf`, `:11556`):
+  10/10 invalid — markdown-fenced JSON, `"queue": "ABSTAIN"`,
+  `"escalate": "MEDIUM"`.
+
+An untrained 1.7B does not clear the contract any better than an untrained
+0.6B: capacity is not a substitute for the teacher rows, it is a multiplier on
+them. The capacity experiment only means something as *1.7B + the same 59
+teacher rows + LoRA*, which has not been trained yet.
