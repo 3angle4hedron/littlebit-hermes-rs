@@ -60,6 +60,8 @@ echo "== device: $SERIALS  |  host port $PORT -> phone 8080"
 adb install -r "$APK" | tail -1
 adb shell am start -n com.littlebit.hermes/.MainActivity >/dev/null
 adb forward "tcp:$PORT" tcp:8080 >/dev/null
+cleanup() { adb forward --remove "tcp:$PORT" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
 
 echo "== waiting up to ${TIMEOUT}s for http://127.0.0.1:$PORT/health"
 deadline=$(( $(date +%s) + TIMEOUT ))
