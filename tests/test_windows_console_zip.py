@@ -1,7 +1,8 @@
 """Checks the built Windows console zip when it exists (CI has no Windows artifact).
 
 The console zip is CPython 3.12 embeddable + app/ (hub, reflex, packs, littlebit3)
-+ the stock llama.cpp server + start-console.bat. Built by
++ either llama.cpp server build (upstream zip with its DLLs, or the
+LittleBit-patched llama-server.exe plus llama/ui/index.html) + start-console.bat. Built by
 packaging/windows/build-console-zip.sh; exercised under Wine 12 (docs/WINDOWS.md).
 """
 import hashlib
@@ -29,10 +30,16 @@ class WindowsConsoleZip(unittest.TestCase):
                          "app/littlebit3/trainer.py", "app/littlebit_version.py",
                          "app/packs/builder.py",
                          "app/media/catalog.py", "app/media/entries.json",
-                         "llama/llama-server.exe", "llama/llama-server-impl.dll",
-                         "llama/ggml.dll", "llama/start-littlebit.bat",
+                         "llama/llama-server.exe", "llama/start-littlebit.bat",
                          "start-console.bat", "open-console.bat", "README.txt"):
                 self.assertIn(need, names)
+            # Two server flavours can be bundled: the upstream zip with its DLLs,
+            # or the LittleBit-patched exe with the chat page it serves via --path.
+            if "llama/llama-server-impl.dll" in names:
+                self.assertIn("llama/ggml.dll", names)
+            else:
+                self.assertIn("llama/ui/index.html", names,
+                              "patched server has no built-in UI: llama/ui/index.html is required")
             packs = [n for n in names if n.startswith("app/packs/") and n.endswith(".json")]
             expected = len([f for f in os.listdir(os.path.join(ROOT, "packs"))
                             if f.endswith(".json")])

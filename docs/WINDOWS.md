@@ -31,9 +31,12 @@ rights. Everything the console imports is stdlib-only, so the embeddable interpr
 the whole Python dependency (see Media Studio below for what it cannot do).
 
 Published as a v0.1.3 release asset — download it, no build:
-`littlebit-hermes-console-windows-x86_64.zip` (33,579,793 bytes, sha256
-`fbda7e439f30dd1f72ac5d5080c8ec8ec5f781e90b1fdab7154958a45fb0514a`). To rebuild
-from the tree:
+`littlebit-hermes-console-windows-x86_64.zip` (15,807,156 bytes, sha256
+`65e15f712879d8bf996712e9fdadb04cf3083059e273bd43d3ed30a182ef3256`). Its
+`llama\` is the LittleBit-patched `llama-server.exe` from the Windows server CI
+job, so it loads LittleBit-format GGUFs as well as standard ones; pass the build
+directory as `LITTLEBIT_WIN_SERVER_DIR` to ship that binary. Without it the script
+falls back to the upstream b12257 zip (33.6 MB). To rebuild from the tree:
 
 ```sh
 packaging/windows/build-console-zip.sh
@@ -42,13 +45,14 @@ packaging/windows/build-console-zip.sh
 
 Both downloads are SHA-256 pinned in the script (`python-3.12.10-embed-amd64.zip`,
 `4acbed6d…`; `llama-b12257-bin-win-cpu-x64.zip`, `9dbb472a…`); `PYTHON_EMBED_ZIP` /
-`LLAMA_WIN_ZIP` reuse local copies. The built zip is 33,579,793 bytes (204 files,
-77,179,726 bytes uncompressed, sha256 `fbda7e439f30dd1f72ac5d5080c8ec8ec5f781e90b1fdab7154958a45fb0514a`), which is the asset on the v0.1.3 release:
+`LLAMA_WIN_ZIP` reuse local copies. With `LITTLEBIT_WIN_SERVER_DIR` set (the
+released asset) the zip is 15,807,156 bytes, 100 files, 34,317,990 bytes
+uncompressed, sha256 `65e15f712879d8bf996712e9fdadb04cf3083059e273bd43d3ed30a182ef3256`:
 
 ```
 python\            CPython 3.12.10 embeddable-amd64 (python.exe, python312.dll, python312.zip)
 app\               hub\ reflex\ packs\ littlebit3\ media\ littlebit_version.py
-llama\             llama-server.exe + DLLs, start-littlebit.bat, open-browser.bat
+llama\             patched llama-server.exe (10,913,280 B), ui\index.html, start-littlebit.bat, open-browser.bat
 start-console.bat  starts the bundled server (minimized), opens the console page, runs hub\web_server.py
 open-console.bat   waits for /api/status, then opens http://127.0.0.1:11437/
 README.txt
@@ -78,6 +82,13 @@ wine cmd /c start-console.bat`:
   http://127.0.0.1:11458`;
 - after `media/` was bundled: `GET /api/media/catalog` returned `200` with the eight
   manifest rows and `GET /api/media/jobs` returned `200` with an empty job list.
+
+The LittleBit-patched build inside the released console zip, under the same Wine 12
+prefix with `LITTLEBIT_MODEL` pointed at the 123 MiB LittleBit-3
+`qwen3-0.6b-hermes-lb3-q4_k.gguf` and `LITTLEBIT_PORT=18400`: `/health` 200, `GET /`
+200 7,862 B (the `ui/index.html` the launcher serves with `--path`), `/completion`
+answered with `model: littlebit`. The console itself (second run, `LITTLEBIT_NO_LLAMA=1`)
+answered `GET /` 200 70,817, `/api/status` 200, `/api/reflex/packs` 200.
 
 **Media Studio in this zip.** The zip carries the job store and the panel, but no
 Python with `torch`/`diffusers`, so `LITTLEBIT_MEDIA_PYTHON` is unset and generation

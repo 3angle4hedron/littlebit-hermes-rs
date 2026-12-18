@@ -17,6 +17,11 @@ PY_URL="https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip
 PY_SHA="4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
 LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/b12257/llama-b12257-bin-win-cpu-x64.zip"
 LLAMA_SHA="9dbb472a6a47cba710bc8a84df921312720e84d08af870df4398884f3d022aef"
+# Set LITTLEBIT_WIN_SERVER_DIR to a directory holding llama-server.exe built by
+# .github/workflows/windows-server.yml (artifact windows-server-x86_64) and that
+# LittleBit-patched binary ships instead of the upstream one. It has no built-in
+# web UI, so the zip then carries llama/ui/index.html served with --path.
+SERVER_DIR="${LITTLEBIT_WIN_SERVER_DIR:-}"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -39,12 +44,21 @@ STAGE="$WORK/stage"
 mkdir -p "$STAGE/python" "$STAGE/app" "$STAGE/llama"
 
 unzip -q "$WORK/python-embed.zip" -d "$STAGE/python"
-unzip -q "$WORK/llama.zip" -d "$WORK/x"
-for f in llama-server.exe llama-server-impl.dll llama.dll llama-common.dll \
-         ggml.dll ggml-base.dll libomp.dll mtmd.dll LICENSE-LLVM-OpenMP; do
-  cp "$WORK/x/$f" "$STAGE/llama/"
-done
-cp "$WORK"/x/ggml-cpu-*.dll "$STAGE/llama/"
+if [ -n "$SERVER_DIR" ]; then
+  test -f "$SERVER_DIR/llama-server.exe" || { echo "no llama-server.exe in $SERVER_DIR" >&2; exit 1; }
+  cp "$SERVER_DIR/llama-server.exe" "$STAGE/llama/"
+  [ -f "$ROOT/runtime/LICENSE" ] && cp "$ROOT/runtime/LICENSE" "$STAGE/llama/LICENSE-llama.cpp"
+  mkdir -p "$STAGE/llama/ui"
+  cp "$ROOT/android-app/assets/chat.html" "$STAGE/llama/ui/index.html"
+  echo "== server: $SERVER_DIR/llama-server.exe ($(stat -c%s "$STAGE/llama/llama-server.exe") bytes, LittleBit-patched)"
+else
+  unzip -q "$WORK/llama.zip" -d "$WORK/x"
+  for f in llama-server.exe llama-server-impl.dll llama.dll llama-common.dll \
+           ggml.dll ggml-base.dll libomp.dll mtmd.dll LICENSE-LLVM-OpenMP; do
+    cp "$WORK/x/$f" "$STAGE/llama/"
+  done
+  cp "$WORK"/x/ggml-cpu-*.dll "$STAGE/llama/"
+fi
 
 # The console tree. Nothing here is compiled or generated; drop bytecode caches.
 for d in hub reflex packs littlebit3 media; do
