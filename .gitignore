@@ -12,3 +12,8 @@ __pycache__/
 /hub/logs/
 # The Python golden generator is kept for provenance but not run by CI
 !golden/gen_router_vectors.py
+.env
+.env.*
+*.pem
+*.key
+*.minisig
