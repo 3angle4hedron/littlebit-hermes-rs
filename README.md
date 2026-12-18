@@ -451,7 +451,7 @@ several — never a named profile.
 ```
 scripts/freehand-local.sh -m ~/.cache/lb-models/qwen3-4b-instruct-2507-q4_k_m.gguf \
   -p "Using bash, print the first line of README.md, then reply with exactly that line." --effort low
-# ├─ $ head -n 1 /home/hunter/projects/littlebit-hermes/README.md | tail -n 1
+# ├─ $ head -n 1 README.md | tail -n 1
 # │    # A LittleBit Of Hermes
 # qwen3-4b-instruct-2507-q4_k_m · low · context 1.0K · session in 1.9K (50% cached) out 65 · done
 ```
