@@ -209,6 +209,21 @@ built for the S25 Ultra; untested elsewhere).
   ![Support-triage reply on the S25 Ultra](media/android-gate-triage.png)
   ![ABSTAIN reply on the S25 Ultra](media/android-gate-abstain.png)
 
+- **Ten tickets the arm was never shown** (hand-written, sent straight to the
+  phone's own `:8080` with the gate's system prompt, `temperature 0`,
+  `enable_thinking false`, about 0.4 s each): schema-valid JSON **8/10**,
+  `ABSTAIN` on the legal-threat and regulator-subpoena tickets **2/2** — but
+  the severity field is not trustworthy yet: six of the eight JSON replies
+  said `P3`, including a 3-hour dashboard outage against a 15-minute SLA
+  (`escalate: false`), and the P0 "403 for all 120 staff" reply also carried
+  `escalate: false`. A "charged twice" ticket was routed to
+  `legal_chargebacks`; "cancel our contract and refund" got JSON instead of
+  the `ABSTAIN` the prompt asks for. Two summaries invented the word
+  "duplicate" from a prompt that does not contain it. So "JSON OK" from the
+  gate means schema, not judgement; the arm is useful for routing shape on
+  the three eval cases it was trained against, and is not yet a support
+  classifier.
+
 - The emulator run above used an x86_64 build of the same code; an arm64 system
   image refuses to boot on an x86_64 host (`Avd's CPU Architecture 'arm64' is not
   supported by the QEMU2 emulator on x86_64 host`), which is why the phone run
