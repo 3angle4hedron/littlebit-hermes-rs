@@ -9,7 +9,7 @@ tickets).
 
   EVAL_PORT=11439 EVAL_MODEL=qwen3-4b python3 scripts/eval_triage_prompt.py
 """
-import json, re, time, urllib.request, os
+import json, re, urllib.request, os
 
 PORT = os.environ.get("EVAL_PORT", "11439")
 URL = f"http://127.0.0.1:{PORT}/v1/chat/completions"
