@@ -444,6 +444,28 @@ several — never a named profile.
 * Crystallize a workflow into a reusable multi-client skill: `littlebit_reflex(action="crystallize", skill_id="client-website-builder", ...)`
 * Train & auto-export on your GPU: `littlebit_train(action="train_littlebit3", model_id="Qwen/Qwen3-0.6B", skeleton_hybrid=True)`
 
+### FreeHand as a second harness (optional, local, no API key)
+
+[`microsoft/FreeHand`](https://github.com/microsoft/FreeHand) is a small agent harness (one bash tool, ~200-word prompt). Pointed at this repo's own `llama-server` (`--provider openai-chat`), it gives a free second loop to test models and to work on the repo:
+
+```
+scripts/freehand-local.sh -m ~/.cache/lb-models/qwen3-4b-instruct-2507-q4_k_m.gguf \
+  -p "Using bash, print the first line of README.md, then reply with exactly that line." --effort low
+# ├─ $ head -n 1 /home/hunter/projects/littlebit-hermes/README.md | tail -n 1
+# │    # A LittleBit Of Hermes
+# qwen3-4b-instruct-2507-q4_k_m · low · context 1.0K · session in 1.9K (50% cached) out 65 · done
+```
+
+The script starts its own `llama-server` on port 11439, waits for the model, runs FreeHand, and stops the server on exit. Measured 2026-12-17 on the RTX 3060 Ti:
+
+| model | FreeHand loop |
+|---|---|
+| Qwen3-4B-Instruct-2507 Q4_K_M | completes the loop, used an absolute path, printed the right line |
+| Qwen3-1.7B | 2-turn `echo` loop works; on "how many lines is README.md" it ran `cat` in the wrong cwd and reported `0 lines` |
+| shipping `support-triage` v2 arm (0.6B) | failed: emitted a fake bash result without calling the tool |
+
+So 4B is the smallest untuned local model that reliably drives FreeHand here, and the 0.6B arm only works inside its own contract gate — do not expect it to behave as a general agent in a generic harness. FreeHand's own frontier route needs a provider key (OpenRouter was over its limit during this test); the local route needs none.
+
 ---
 
 ## Included Skill Packs (`packs/`, nine files)
