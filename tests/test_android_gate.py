@@ -59,8 +59,8 @@ class TestAndroidGate(unittest.TestCase):
 
     def test_java_points_at_the_triage_arm(self) -> None:
         src = (ROOT / "android-app" / "src" / "com" / "littlebit" / "hermes" / "MainActivity.java").read_text()
-        self.assertIn("6033c7db7b65e60dc2fdbcd781aa757514078beb7c202d806cda60a93049619a", src)
-        self.assertIn("fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf", src)
+        self.assertIn("68cf588d0b7e419d615859bac4e6c8b41f457d37ad204e9ee9c19a3ba9cfd678", src)
+        self.assertIn("support-triage-teacher-v2-q4_k_m.gguf", src)
 
 
 

@@ -28,14 +28,14 @@ import java.security.MessageDigest;
  * No Python, no console server, no network after the download.
  */
 public class MainActivity extends Activity {
-    // The trained support-triage arm (v0.1.3 asset) — a standalone Qwen3-0.6B
-    // fine-tune, the same 378 MiB class as the base model, not an extra file.
+    // The cloud-teacher retrained support-triage arm (v0.1.3 asset) — a standalone
+    // Qwen3-0.6B fine-tune of the same 378 MiB class, trained on 59 teacher rows.
     // The gate in assets/chat.html is written for this pack.
     private static final String MODEL_URL =
-            "https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf";
+            "https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/support-triage-teacher-v2-q4_k_m.gguf";
     private static final String MODEL_SHA =
-            "6033c7db7b65e60dc2fdbcd781aa757514078beb7c202d806cda60a93049619a";
-    private static final String MODEL_NAME = "fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf";
+            "68cf588d0b7e419d615859bac4e6c8b41f457d37ad204e9ee9c19a3ba9cfd678";
+    private static final String MODEL_NAME = "support-triage-teacher-v2-q4_k_m.gguf";
     private static final String HOST = "127.0.0.1";
     private static final int PORT = 8080;
 

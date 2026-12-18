@@ -1,7 +1,7 @@
 # Android app
 
 **Download:** [`littlebit-hermes.apk`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes.apk)
-from the v0.1.3 release — 5.1 MB, arm64, sha256 `308a357c0d7b96b4495683efb9f5db67514b228c0cd6f76007a38b7b5ca59fd5`.
+from the v0.1.3 release — 5.1 MB, arm64, sha256 `a5e07f7882d68aa1b61e907ad152200206da4e9515c038319679df3494840f09`.
 Ran on a **Galaxy S25 Ultra (SM-S938W, Android 17, arm64-v8a)**: `adb install -r`
 → first launch download → `/health` ok → a ticket gets the skill's JSON, anything
 else gets `ABSTAIN: no_matching_skill`. Details below.
@@ -24,9 +24,10 @@ project, no dependency downloads.
 
 What the app does, in order:
 
-1. Downloads `fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf` (396,704,608 B,
-   the support-triage arm, sha256 `6033c7db…` — the same v0.1.3 asset
-   `make demo --fetch` pulls) into `files/models/` on first launch, with a
+1. Downloads `support-triage-teacher-v2-q4_k_m.gguf` (396,704,608 B, the
+   cloud-teacher retrained support-triage arm, sha256 `68cf588d…`; `make demo
+   --fetch` on the desktop still pulls the first arm, `6033c7db…`) into
+   `files/models/` on first launch, with a
    progress bar. The hash is re-checked on every launch; a mismatch deletes the
    partial file and fails loudly. A dropped connection auto-retries three times,
    and the retry resumes from the `.part` file with a `Range` header instead of
@@ -241,7 +242,7 @@ matched**. At `temperature: 0` the same ten gave one answer, ten times:
 
 `chat.html` now sends `temperature: 0` for the gated skill call, so "JSON OK"
 means the same thing twice on this phone. `tests/test_android_chat_temperature.py`
-pins it. The APK rebuilt from that (`5,141,223 B`, sha256 `308a357c…`, same debug
+pins it. The APK rebuilt from that (`5,141,223 B`, sha256 `a5e07f78…`, same debug
 signer) installs over the previous one with `adb install -r` and passes
 `scripts/android-smoke.sh` on the S25.
 
@@ -293,3 +294,36 @@ deterministic). With those rules, the v2 arm's ten outputs are 10/10 under the
 rubric (the crash ticket's P2 counted acceptable). Verified in node: 17/17 gate
 cases (12 tickets + 5 malformed replies), including a haiku still refused at
 Gate 1B before any call.
+
+### The retrained arm on the phone (2026-12-18)
+
+The phone now downloads the **v2 teacher arm** (`support-triage-teacher-v2-q4_k_m.gguf`,
+396,704,608 B, sha256 `68cf588d0b7e419d615859bac4e6c8b41f457d37ad204e9ee9c19a3ba9cfd678`)
+instead of the first arm. Installed over the previous build on the S25, app
+downloaded it on launch, `GET /props` shows
+`/data/user/0/com.littlebit.hermes/files/models/support-triage-teacher-v2-q4_k_m.gguf`
+`Q4_K - Medium`, and `scripts/android-smoke.sh` passed (`/health {"status":"ok"}`,
+chat probe answered).
+
+The same twelve tickets from `tests/test_android_gate.py` through the phone's
+`/v1/chat/completions` (gate system prompt, temp 0, `enable_thinking:false`):
+
+| # | ticket | v2 reply |
+|---|---|---|
+| 1 | October receipt | `billing` P3, escalate false |
+| 2 | 120 staff 403 invalid token | `account_auth` **P0, escalate true** |
+| 3 | lawyer / lawsuit / chargeback | `legal_agreement` P1 — gate refuses before the call |
+| 4 | dashboard down 3 h, SLA 15 min | `engineering_bug` **P0, escalate true** |
+| 5 | charged twice, #4419 | `billing` P1, escalate true |
+| 6 | wrong billing address #88213 | `billing` P1, escalate true (summary still says "Duplicate billing address") |
+| 7 | SSO certificate expired | `account_auth` P1, escalate true |
+| 8 | regulator subpoena | `legal` P1 — gate refuses before the call |
+| 9 | app crashes on settings | `engineering_bug` P2, escalate false |
+| 10 | cancel contract and refund | `billing` P1 — gate refuses before the call |
+| 11 | cannot export pdf | `engineering_bug` P2, escalate false |
+| 12 | dark theme suggestion | `feature_request` P3, escalate false |
+
+The first arm gave 4 clean / 2 partial / 4 wrong on 1–10; v2 gets 1, 2, 4, 5, 7,
+9, 11, 12 right without the gate, and 3, 8, 10 are the gate's work
+(`ABSTAIN: legal_or_contract` before the model runs). One known wart remains:
+#6's summary still invents the word "duplicate" — the model's own bias, not the gate's.

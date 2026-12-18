@@ -113,12 +113,14 @@ class TestAndroidApk(unittest.TestCase):
         """
         java = (ROOT / "android-app" / "src" / "com" / "littlebit" / "hermes" / "MainActivity.java").read_text()
         demo = (ROOT / "scripts" / "demo.py").read_text()
-        sha = "6033c7db7b65e60dc2fdbcd781aa757514078beb7c202d806cda60a93049619a"
-        name = "fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf"
-        for text in (java, demo):
-            self.assertIn(sha, text)
-            self.assertIn(name, text)
+        # The phone carries the cloud-teacher retrained arm (59 rows, 120 steps);
+        # the desktop `make demo --fetch` still pulls the first support-triage arm.
+        sha = "68cf588d0b7e419d615859bac4e6c8b41f457d37ad204e9ee9c19a3ba9cfd678"
+        name = "support-triage-teacher-v2-q4_k_m.gguf"
+        self.assertIn(sha, java)
+        self.assertIn(name, java)
         self.assertIn("releases/download/v0.1.3/" + name, java)
+        self.assertIn("6033c7db7b65e60dc2fdbcd781aa757514078beb7c202d806cda60a93049619a", demo)
 
 
 if __name__ == "__main__":
