@@ -248,8 +248,8 @@ Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. W
 x86_64 has two zips (`packaging/windows/`): a chat-only one (llama-server + chat
 page) and a console one (embeddable CPython 3.12 + `hub/ reflex/ packs/` + the
 same stock server) exercised under Wine 12, not yet on a physical Windows machine —
-see `docs/WINDOWS.md`. Android has a buildable APK (`android-app/`, built and run
-on an Android 13 emulator — not yet on a phone); the ADB shell deploy stays in
+see `docs/WINDOWS.md`. Android has a buildable APK (`android-app/`, run on an
+Android 13 emulator and on a Galaxy S25 Ultra, Android 17); the ADB shell deploy stays in
 `android-bundle/`, and the APK is **chat-only** — no gate, no skill runtime.
 macOS is untested.
 

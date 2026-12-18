@@ -42,8 +42,9 @@ run, because neither has been run on the hardware its users actually own:
   `d8` → `zipalign` → `apksigner`). The debug keystore is `~/.android/debug.keystore`
   (override with `ANDROID_DEBUG_KEYSTORE`); rebuilding against a different keystore
   fails `adb install -r` with a signature mismatch. It ran on an **Android 13 x86_64
-  emulator**; the shipped arm64 APK has not been installed on a phone, and the
-  emulator cannot stand in for one (an arm64 AVD refuses to boot on an x86_64 host).
+  emulator** and on a **Galaxy S25 Ultra (SM-S938W, Android 17, arm64-v8a)** from
+  the release APK (see `docs/ANDROID.md`); the emulator cannot stand in for a phone
+  (an arm64 AVD refuses to boot on an x86_64 host).
 
 Never add a platform claim to the README or a doc until the hardware named in the claim
 has run it — "emulator-tested" and "Wine-tested" are the whole of what may be said

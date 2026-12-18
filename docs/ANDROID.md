@@ -1,9 +1,9 @@
 # Android app
 
 **Download:** [`littlebit-hermes.apk`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes.apk)
-from the v0.1.3 release — 5.1 MB, arm64, sha256 `5205659a7b4f52844d9d8429584dce0c49e4584f24a792dbf36e4d18fe272443`.
-Built from the emulator-tested tree; read "not yet run on a physical phone" below
-before relying on it.
+from the v0.1.3 release — 5.1 MB, arm64, sha256 `99dfe89a4eb7bfbd417cfdb4d7c2eb1c00510e1b0116c59c5ddfaf87869fcad2`.
+Ran on a **Galaxy S25 Ultra (SM-S938W, Android 17, arm64-v8a)**: `adb install -r`
+→ first launch download → `/health` ok → chat reply "Hello!". Details below.
 
 **What this build is not.** Same shape as the Windows zip: the APK bundles an arm64
 `llama-server` and a WebView chat page. There is no gate, no ledger, no skill pack in
@@ -20,7 +20,9 @@ What the app does, in order:
 1. Downloads `Qwen3-0.6B-Q4_K_M.gguf` (378 MiB, from the same URL and SHA-256
    as `scripts/get-model.sh`) into `files/models/` on first launch, with a
    progress bar. The hash is re-checked on every launch; a mismatch deletes the
-   partial file and fails loudly.
+   partial file and fails loudly. A dropped connection auto-retries three times,
+   and the retry resumes from the `.part` file with a `Range` header instead of
+   starting over from zero (`416` on a stale part restarts cleanly).
 2. Starts the bundled `llama-server` from `nativeLibraryDir` on
    `127.0.0.1:8080` (`--ctx-size 4096`, `--alias littlebit`), logging to
    `files/llama-server.log`.
@@ -106,11 +108,25 @@ built for the S25 Ultra; untested elsewhere).
   a message typed through `adb input` into the chat page (`Say hello in three
   words`) got a streamed reply `Hello!` from the model; `adb forward` +
   `curl /v1/chat/completions` reproduced `content: "hello"`.
-- **Not yet run on a physical phone.** The arm64 binary inside the shipped APK
-  is verified as aarch64 ELF with no missing shared libraries (`libm`, `libdl`,
-  `libc` only), but nobody has installed this APK on real arm64 hardware yet.
-  The emulator cannot close that gap either: an arm64 system image refuses to
-  start on an x86_64 host — `Avd's CPU Architecture 'arm64' is not supported by
-  the QEMU2 emulator on x86_64 host. System image must match the host
-  architecture.` The emulator run above used an x86_64 build of the same code.
-  Until someone does, the README keeps its "Linux x86_64" support statement.
+- **Run on a physical phone — Galaxy S25 Ultra (SM-S938W, Android 17, arm64-v8a,
+  serial R5CY425BGGX)**, via `adb` on 2026-12-17: the release APK from v0.1.3
+  (`adb install -r`, `Success`) → first launch started the in-app download of the
+  378 MiB model → **the first download aborted at about 25 %** with
+  `Error: Software caused connection abort`. That run exposed a real defect: the
+  retry truncated the `.part` file and restarted from 0 % (no `Range` header), so
+  a dropped 378 MiB download could loop forever on a flaky connection. Fixed in
+  `MainActivity.downloadModel`: a retry resumes from the bytes already on disk,
+  re-warms the SHA-256 digest over the `.part` file, handles `416`, and
+  `prepare()` auto-retries three times with backoff before showing the button.
+  Rebuilt (`5,141,223 B`, sha256 `99dfe89a…`, the APK now on the release),
+  reinstalled, relaunched: download **resumed at 55 %** → finished → SHA matched →
+  `llama-server` up → `adb forward tcp:18081 tcp:8080` + `curl /health` →
+  `{"status":"ok"}` 50 s after relaunch → chat page rendered "LittleBit Hermes ·
+  on this phone · Qwen3-0.6B" → `adb shell input text "Say hello in three
+  words"` → tapped Send → reply **"Hello!"** in the WebView. `POST
+  /v1/chat/completions` through the forward returned `model: littlebit`,
+  `system_fingerprint: b12257-17701e48`.
+- The emulator run above used an x86_64 build of the same code; an arm64 system
+  image refuses to boot on an x86_64 host (`Avd's CPU Architecture 'arm64' is not
+  supported by the QEMU2 emulator on x86_64 host`), which is why the phone run
+  was needed to retire "emulator-only".

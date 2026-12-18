@@ -14,6 +14,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -100,7 +101,16 @@ public class MainActivity extends Activity {
         }
         if (!modelFile.isFile() || modelFile.length() == 0
                 || !MODEL_SHA.equals(sha256(modelFile))) {
-            downloadModel(dir);
+            for (int attempt = 1; ; attempt++) {
+                try {
+                    downloadModel(dir);
+                    break;
+                } catch (IOException e) {
+                    if (attempt >= 4) throw e;
+                    setStatus("Connection dropped (" + e.getMessage() + ") \u2014 auto-retry " + attempt + " of 3\u2026");
+                    Thread.sleep(2000L * attempt);
+                }
+            }
         }
         if (isHealthy()) {
             ui.post(this::showWebView);
@@ -126,19 +136,29 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Download with manual redirect following, SHA-256 checked before the rename. */
+    /** Download with manual redirect following, Range resume, SHA-256 checked before the rename. */
     private void downloadModel(File dir) throws Exception {
         File part = new File(dir, MODEL_NAME + ".part");
-        long total = 0;
+        long have = part.isFile() ? part.length() : 0;
+        // A resumed attempt: hash what is already on disk so the digest covers the whole file.
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        if (have > 0) {
+            try (InputStream old = new FileInputStream(part)) {
+                byte[] b = new byte[64 * 1024];
+                int n;
+                while ((n = old.read(b)) > 0) digest.update(b, 0, n);
+            }
+        }
         URL url = new URL(MODEL_URL);
         HttpURLConnection conn = null;
+        int code = 0;
         for (int hop = 0; hop < 6; hop++) {
             conn = (HttpURLConnection) url.openConnection();
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(20000);
             conn.setReadTimeout(30000);
-            int code = conn.getResponseCode();
+            if (have > 0) conn.setRequestProperty("Range", "bytes=" + have + "-");
+            code = conn.getResponseCode();
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                 String loc = conn.getHeaderField("Location");
                 conn.disconnect();
@@ -146,17 +166,32 @@ public class MainActivity extends Activity {
                 url = new URL(url, loc);
                 continue;
             }
-            if (code != 200) throw new IOException("HTTP " + code + " for " + url);
+            if (code == 416 && have > 0) {   // stale or oversized .part: start over
+                conn.disconnect();
+                part.delete();
+                have = 0;
+                digest = MessageDigest.getInstance("SHA-256");
+                url = new URL(MODEL_URL);
+                hop = -1;
+                continue;
+            }
+            if (code != 200 && code != 206) throw new IOException("HTTP " + code + " for " + url);
             break;
         }
         if (conn == null) throw new IOException("too many redirects");
-        total = conn.getContentLengthLong();
-        if (total <= 0) total = 396705472L; // published size of this file
-        setStatus("Downloading " + MODEL_NAME + " (" + (total / (1024 * 1024)) + " MiB)\u2026");
+        boolean resumed = have > 0 && code == 206;
+        if (!resumed) {   // the server ignored Range, or this is a fresh download
+            have = 0;
+            digest = MessageDigest.getInstance("SHA-256");
+        }
+        long len = conn.getContentLengthLong();
+        long total = len > 0 ? len + have : 396705472L; // published size of this file
+        if (have > 0) setBarProgress((int) Math.min(100, have * 100 / total));
+        setStatus("Downloading " + MODEL_NAME + (have > 0 ? " (resuming at " + (have * 100 / total) + "%)" : "") + "\u2026");
         try (InputStream in = conn.getInputStream();
-             FileOutputStream out = new FileOutputStream(part)) {
+             FileOutputStream out = new FileOutputStream(part, resumed)) {
             byte[] buf = new byte[64 * 1024];
-            long done = 0;
+            long done = have;
             int lastPct = -1;
             int n;
             while ((n = in.read(buf)) > 0) {
