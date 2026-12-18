@@ -1,0 +1,30 @@
+# cargo-deny policy: `cargo deny check` verifies this file.
+# License and source rules for the dependency tree pinned in Cargo.lock.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+# No advisory is ignored. An advisory on the tree fails `cargo deny check advisories`.
+
+[licenses]
+version = 2
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Unicode-3.0",
+    "Zlib",
+    "Unlicense",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "allow" # duplicate serde_json/clap transitive crates are not ours to merge
+wildcards = "deny"
+allow-wildcard-paths = true # path dependencies inside the workspace carry no version
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -1,0 +1,47 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Found a security problem? Please do not open a public issue: use **Security → Report a vulnerability** (see SECURITY.md).
+        Please do not paste your own ledger entries, prompts or paths if you want to keep them private; a made-up example is fine.
+  - type: dropdown
+    id: version-kind
+    attributes:
+      label: Which version
+      options:
+        - Release binary (littlebit)
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: The littlebit version
+      description: Output of `littlebit --version`
+      placeholder: littlebit 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Distribution, architecture, Rust version (when built from source), GPU if runtime is involved
+      placeholder: Ubuntu 24.04, x86_64, rustc 1.100.0, RTX 3060 Ti
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: Terminal output of the failing command, for example `littlebit --root . packs verify` or `littlebit reflex evaluate --prompt "..."`
+      render: text

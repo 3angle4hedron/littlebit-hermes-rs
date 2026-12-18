@@ -13,6 +13,7 @@ license = "MIT"
 authors = ["Hunter Laidlaw <hunter@local>"]
 repository = "https://github.com/hunterlaidlawwork/littlebit-hermes-rs"
 rust-version = "1.80"
+publish = false # application workspace: the crates are not published to crates.io
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

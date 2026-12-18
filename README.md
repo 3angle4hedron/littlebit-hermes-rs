@@ -1,23 +1,91 @@
 # littlebit-hermes-rs
 
-**Abstain first.** A local skill runtime for Hermes Agent — rebuilt in Rust: one binary,
-`littlebit`, no Python runtime.
+**Abstain first. A local skill runtime that refuses until it is trained.**
 
-A prompt is matched against a competence ledger. If no skill is mastered for it, the router
-abstains (`no_matching_skill`), or abstains because the skill is still learning
-(`muscle_memory_untrained`) and tells you how many examples it needs. It only executes when the
-skill has trained examples, an eval pass rate above 0.80, a valid tool call in the skill's
-allowlist, and enough token confidence. Installing a pack, hot-loading a `SKILL.md`, creating a
-pack or teaching an example never marks a skill mastered — only a training result does.
+<br>
 
-This is the Rust rebuild of
-[`littlebit-hermes`](https://github.com/hunterlaidlawwork/littlebit-hermes) (Python original at
-`7450b7c`, app version `0.1.3`). The reflex router, competence ledger, pack studio, SKILL.md
-hot-load and cloud capture, distillation dataset builders, llama-server lifecycle and hub core
-routes are ported and pinned by golden vectors captured from the Python. See
-[`docs/PARITY.md`](docs/PARITY.md) for the module map and what is deliberately out of scope.
+[![CI](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/ci.yml) [![Audit](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/audit.yml/badge.svg)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/actions/workflows/audit.yml) [![version](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/hunterlaidlawwork/littlebit-hermes-rs/releases) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-## Install
+<p align="center"><img src="docs/img/header.png" alt="littlebit: abstain first. A local skill runtime for Hermes Agent. A reflex gate card showing a matched skill that abstains as muscle_memory_untrained." width="760"></p>
+
+Every local assistant wants to answer. That is the wrong default for a local skill runtime: a small model with a tool list will just as happily invent a refund decision as classify a ticket. littlebit starts from the other end. A prompt is matched against a **competence ledger**, and unless a skill has been trained and eval-verified, the runtime abstains and says exactly why — and how many examples the skill still needs.
+
+That rule holds everywhere. Installing a pack, hot-loading a `SKILL.md`, creating a pack or teaching an example only collects material; none of them makes a skill `mastered`. Only a training result does, above 5 trained examples and a 0.80 eval pass rate.
+
+It is the Rust rebuild of [`littlebit-hermes`](https://github.com/hunterlaidlawwork/littlebit-hermes) (Python original at `7450b7c`, app version `0.1.3`): one binary, `littlebit`, no Python runtime. The router, ledger, hot-load and pack decisions are pinned against golden vectors captured from the Python. New here? Start with the **[user manual](docs/MANUAL.md)**.
+
+## One command
+
+Ask the gate about a prompt it has no skill for:
+
+```
+$ littlebit --root . reflex evaluate --prompt "what is the capital of France"
+{
+  "decision": "abstain",
+  "reason": "no_matching_skill",
+  "honest_message": "I don't know how to handle this locally yet — there is no trained skill muscle memory matching this request. I won't guess or run an unverified action. Escalate to your primary model, and once solved, teach me so I can handle it locally next time.",
+  "matched_skill": null,
+  "skill_status": "untrained",
+  "match_score": 0.0,
+  "confidence": 0.0,
+  "confidence_floor": 0.72,
+  "response_text": "",
+  "tool_call": null,
+  "should_escalate": true,
+  "suggested_next_step": "Install a matching business skill pack or record an example via littlebit_reflex(action='teach').",
+  "latency_ms": 0.0,
+  "model_used": "",
+  "gates": {
+    "skill_matched": false,
+    "muscle_memory_mastered": false,
+    "schema_and_safety": false,
+    "lsp_verified": true,
+    "confidence_ok": false
+  }
+}
+```
+
+Install a pack and ask about something it covers, and the answer is still `abstain` — this time with the skill named and the training it still needs. `sh examples/demo.sh` prints:
+
+```
+== 3. install support-triage, then evaluate a matching prompt -> abstain / muscle_memory_untrained
+  decision: "abstain",
+  reason: "muscle_memory_untrained",
+  matched_skill: "support-ticket-classify",
+  match_score: 1.0,
+```
+
+The gate is a dry run: no model call, no network, no state change. `littlebit --root . packs verify` checks the nine shipped packs first — structure, the ABSTAIN boundary, eval cases, the tool allowlist, and a self-test that a freshly installed pack abstains.
+
+## What it carries
+
+- **An abstain-first ledger.** One JSON file, `<root>/reflex/competence_ledger.json`, with each skill's triggers, allowed tools, collected and trained example counts, eval pass rate and status. Skills are sorted, written atomically, and a missing file is an empty ledger rather than an error. `littlebit ledger` prints it; `--json` prints the full records.
+- **Nine business packs.** `devops-ops`, `hermes-coder`, `mimic-s25-phone`, `sales-crm`, `sec-code-audit`, `sec-log-watch`, `sec-recon`, `support-triage`, `website-builder`. Each carries examples with an explicit `ABSTAIN:` boundary answer and eval cases with `expect_abstain`. `packs verify` self-tests all of them; `packs install` registers skills as `learning` and stages examples to JSONL.
+- **A pack studio.** `packs create` writes a new pack from five templates (`json-extractor`, `tool-controller`, `code-builder`, `readonly-ops`, `custom`) and always generates an ABSTAIN example plus positive and abstain eval cases. `--examples-file` replaces the starters with your own.
+- **SKILL.md hot-load.** `hotload sync` walks `~/.agents/skills` and `$HERMES_HOME/skills`, hashes each `SKILL.md`, registers new skills as `learning`, stages a demonstration, and matches past user/assistant pairs from Hermes `state.db` (read-only). Triggers come from the skill name only. `hotload capture` stores scrubbed cloud-teacher turns.
+- **The reflex router.** Three gates as five booleans: skill match (0.22 floor), mastery (5 trained, 0.80 eval), and for the model path degeneration, tool-call JSON schema, allowlist, destructive-pattern blocking for read-only skills, and a logprob confidence floor (default 0.72). Every decision carries `honest_message`, `should_escalate`, `suggested_next_step` and the gate map.
+- **A mission-control hub.** `littlebit serve` on `127.0.0.1:11437`: a page plus `/api/health`, `/api/status`, `/api/hardware`, `/api/reflex/{ledger,packs,hotload_status,evaluate,hotload_sync,install_pack}`, `/api/packs/verify`, `/api/serve`, `/api/stop` and `/api/chat_proxy`.
+- **Hardware fit.** `runtime start MODEL` reads the live Linux profile (cores, RAM, `nvidia-smi` VRAM, Vulkan), picks a tier (`full_gpu`, `hybrid_gpu_cpu`, `cpu_ram`, `mmap_stream`, `too_large`) and launches `llama-server` with that tier's flags. Ownership is by recorded pid and port, so a foreign server on the port is reported as `foreign` and never as ours.
+
+## See it
+
+**A pack self-test.** `littlebit --root . packs verify`: the first two of the nine reports, then the closing summary (the picture is shortened with an ellipsis; the full report lists all nine, every one `ok: true`).
+
+![packs verify output](docs/img/verify.png)
+
+**An unknown prompt.** `littlebit reflex evaluate --prompt "what is the capital of France"` — the full decision, field for field, including the honest message, the suggested next step and the five gates.
+
+![reflex evaluate abstaining](docs/img/abstain.png)
+
+**The whole loop.** `sh examples/demo.sh` on a throwaway root: nine packs verified, both abstain reasons, a pack created from the `json-extractor` template, two taught examples and the ledger, hot-load status, and a live hub answering `/api/health`.
+
+![examples/demo.sh output](docs/img/demo.png)
+
+Every picture is this tree's release build printing its own stdout, captured on 2026-12-18 and rendered outside the repository. Run the commands to get the same bytes.
+
+## Get started
+
+**Linux.** Clone and run the installer:
 
 ```sh
 git clone https://github.com/hunterlaidlawwork/littlebit-hermes-rs
@@ -25,10 +93,7 @@ cd littlebit-hermes-rs
 ./install.sh
 ```
 
-With Rust (cargo) `install.sh` builds this checkout; without cargo, or when the build fails, it
-downloads the release binary for the `Cargo.toml` version and verifies it against `SHA256SUMS`
-before installing. The binary goes to `~/.local/bin/littlebit` (`PREFIX` overrides) and the
-agent skill to `~/.agents/skills/autonomous-ai-agents/littlebit-hermes/`.
+With Rust (cargo) `install.sh` builds this checkout. Without cargo, or when the build fails on Linux x86_64, it downloads the release binary for the `Cargo.toml` version, verifies it against `SHA256SUMS.txt` and aborts on a mismatch. It puts the binary in `~/.local/bin/littlebit` (`PREFIX` overrides) and the agent skill in `~/.agents/skills/autonomous-ai-agents/littlebit-hermes/`.
 
 Or build it yourself:
 
@@ -36,105 +101,74 @@ Or build it yourself:
 cargo build --release --locked        # target/release/littlebit
 ```
 
-Requirements: Rust ≥ 1.80 to build; a prebuilt Linux x86_64 binary in the GitHub release. No
-Python, no Node, no runtime dependencies.
-
-## Quick start
+Then check the install and try the gate:
 
 ```sh
-# 1. Verify the 9 shipped business packs (structure, ABSTAIN boundary, eval cases,
-#    tool allowlist, and that a freshly installed pack abstains).
+littlebit --version                      # littlebit 0.1.0
 littlebit --root . packs verify
-
-# 2. Ask the gate about a prompt it has no skill for.
 littlebit --root . reflex evaluate --prompt "what is the capital of France"
-#   decision: abstain, reason: no_matching_skill
-
-# 3. Install a pack, then ask about a prompt it covers: recognised, still abstaining.
-littlebit --root . packs install support-triage
-littlebit --root . reflex evaluate --prompt "classify this support ticket about my refund"
-#   decision: abstain, reason: muscle_memory_untrained, matched_skill: support-ticket-classify
-
-# 4. Create a new pack from a template (auto ABSTAIN boundary example + eval cases).
-littlebit --root . packs create weekly-report --template json-extractor --domain reporting
-
-# 5. Teach a skill a verified answer, then inspect the ledger.
-littlebit --root . reflex teach --skill-id expense-review \
-  --prompt "review expense 1" --response "approved"
-littlebit --root . ledger
-
-# 6. Hot-load SKILL.md files from the skill libraries into the ledger.
-littlebit --root . hotload sync
-littlebit --root . hotload status
-
-# 7. Serve the mission-control hub on 127.0.0.1:11437.
-littlebit --root . serve
 ```
 
-`--root` defaults to `$LITTLEBIT_ROOT`, else the current directory. The ledger lives at
-`<root>/reflex/competence_ledger.json`, packs at `<root>/packs/`.
+`--root` defaults to `$LITTLEBIT_ROOT`, else the current directory.
 
-## Commands
+### On Windows
+
+There is no prebuilt `.exe` and no `install.ps1` yet: the release workflow ships Linux x86_64 only. Use WSL2 and the Linux steps above, or build with cargo — the runtime and hardware probes target Linux and are untested on native Windows.
+
+### The commands
+
+| Command | What it does | Manual |
+|---|---|---|
+| `littlebit packs verify` | Self-test every pack in the root | [Packs](docs/MANUAL.md#4-packs-verify-install-create) |
+| `littlebit packs install PACK_ID` | Register a pack as `learning`, stage examples | [Packs](docs/MANUAL.md#4-packs-verify-install-create) |
+| `littlebit packs create PACK_ID` | New pack from a template with ABSTAIN + eval cases | [Packs](docs/MANUAL.md#4-packs-verify-install-create) |
+| `littlebit reflex evaluate --prompt TEXT` | Dry-run the abstain-first gate | [Reflex](docs/MANUAL.md#5-reflex-evaluate-teach-ledger) |
+| `littlebit reflex teach --skill-id ID --prompt T --response R` | Record a verified answer | [Reflex](docs/MANUAL.md#5-reflex-evaluate-teach-ledger) |
+| `littlebit ledger [--json]` | Table or JSON of the competence ledger | [Reflex](docs/MANUAL.md#5-reflex-evaluate-teach-ledger) |
+| `littlebit hotload sync\|status\|capture` | Hot-load skills, inspect, capture | [Hot-load](docs/MANUAL.md#6-hot-load-sync-status-capture) |
+| `littlebit distill build --out FILE` | ChatML JSONL dataset with secrets scrubbed | [Distill](docs/MANUAL.md#7-distillation-data-build-traces) |
+| `littlebit runtime status\|start\|stop\|bench` | Local llama-server lifecycle | [Runtime](docs/MANUAL.md#8-runtime-start-stop-bench) |
+| `littlebit serve` | Mission-control hub on `127.0.0.1:11437` | [Hub](docs/MANUAL.md#10-the-hub-routes-ports-environment) |
+| `littlebit doctor` | Root, ledger, packs, runtime, hardware | [Troubleshooting](docs/MANUAL.md#12-troubleshooting) |
+
+Every flag, environment variable, route and file path is in the **[user manual](docs/MANUAL.md)**.
+
+## Measured evidence
+
+All output below is from this tree on 2026-12-18, Rust 1.100.0 (`rustc 1.100.0`, `cargo 1.100.0`), Linux x86_64. The release binary is **4,487,672 bytes**, `littlebit 0.1.0`, sha256 `3d56a25bd26f184057676659a29d3f3253fd031276e46c80bf5c51a50a756502`.
+
+| Gate | Result |
+|---|---|
+| `cargo fmt --all -- --check` | exit 0 |
+| `cargo clippy --locked --workspace --all-targets -- -D warnings` | exit 0 |
+| `cargo test --workspace --locked` | exit 0 — 20 passed, 0 failed |
+| `RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps --document-private-items` | exit 0 |
+| `cargo build --release --locked` | exit 0 — binary 4,487,672 bytes |
+| `cargo deny check` (cargo-deny 0.22.3, `deny.toml`) | `advisories ok, bans ok, licenses ok, sources ok` |
+| `./target/release/littlebit --root . packs verify` | `"ok": true`, `"pack_count": 9` |
+| `sh examples/demo.sh` | `demo done`; hub `{"ok":true,"service":"littlebit-hub","version":"0.1.0"}`; `packs via API: 10` |
+| `sh -n install.sh` | exit 0 |
+| `sh tests/smoke.sh` | `smoke ok: packs=9 templates ok doctor ok` |
+
+The 20 tests are `tests/cli.rs` (3), `littlebit-core` unit tests (3), `tests/golden.rs` (5), `tests/parity.rs` (6), `tests/fit.rs` (3). Doc-tests: 0. The golden vectors hold 18 reflex cases, 7 chat cases, 27 skill-match cases and 34 pure checks captured from the Python original; the five golden tests assert equality field for field. The fit tests pin `assess_model_fit` (tier, `ngl`, KV cache type, `ctx`, repack, `est_total_mib`) against numbers captured from `hub/hardware.py`.
+
+`./target/release/littlebit --root . packs verify`:
+
+| pack_id | examples | ABSTAIN examples | eval cases | ok |
+|---|---:|---:|---:|:---:|
+| `devops-ops` | 10 | 2 | 3 | true |
+| `hermes-coder` | 10 | 2 | 3 | true |
+| `mimic-s25-phone` | 10 | 2 | 3 | true |
+| `sales-crm` | 10 | 2 | 2 | true |
+| `sec-code-audit` | 10 | 2 | 2 | true |
+| `sec-log-watch` | 10 | 2 | 2 | true |
+| `sec-recon` | 10 | 2 | 2 | true |
+| `support-triage` | 10 | 2 | 3 | true |
+| `website-builder` | 42 | 2 | 3 | true |
+
+`sh examples/demo.sh` on a throwaway root (path lines omitted):
 
 ```
-littlebit reflex evaluate --prompt TEXT
-littlebit reflex teach --skill-id ID --prompt TEXT --response TEXT [--title T] [--domain D] [--triggers a,b] [--tools a,b]
-littlebit ledger [--json]
-littlebit packs verify [--packs-dir DIR]
-littlebit packs install PACK_ID
-littlebit packs list
-littlebit packs templates
-littlebit packs create PACK_ID [--template json-extractor|tool-controller|code-builder|readonly-ops|custom]
-                                  [--name N] [--domain D] [--description D] [--trigger a,b] [--tool a,b]
-                                  [--read-only|--writable] [--examples-file f.json] [--abstain-prompt T]
-                                  [--abstain-reason T] [--confidence-floor F] [--no-install]
-littlebit hotload sync [--dir DIRS] [--db PATH] [--max-history-pairs N]
-littlebit hotload status
-littlebit hotload capture --prompt TEXT --response TEXT [--provider P] [--model M]
-littlebit distill build --out FILE [--db PATH] [--scope all|parts|focused] [--packs a,b]
-                              [--skills a,b] [--shop a,b] [--no-curriculum] [--max-conversations N]
-littlebit distill traces --out FILE [--db PATH] [--max-samples N] [--min-chars N]
-littlebit runtime status [--port P]
-littlebit runtime start MODEL [--port P] [--host H] [--alias A] [--ngl N] [--threads N] [--ctx N]
-                                [--cache-type T] [--draft-model M] [--wait-ready S] [--force]
-littlebit runtime stop [--port P]
-littlebit runtime bench MODEL [--ngl N] [--threads N]
-littlebit runtime android-status
-littlebit serve [--port 11437] [--host 127.0.0.1]
-littlebit doctor
-```
-
-Environment (`LITTLEBIT_ROOT`, `LITTLEBIT_API_PORT`, `LITTLEBIT_ANDROID_PORT`, `LITTLEBIT_BIN`,
-`LITTLEBIT_MODELS_DIR`, `HERMES_HOME`) is read at call time; defaults and behaviour are in
-[`docs/OPERATIONS.md`](docs/OPERATIONS.md).
-
-## Measured proof
-
-All output below is from the release build of this tree on 2026-12-18 (Rust stable 1.100.0,
-Linux x86_64); the release binary is 4,487,672 bytes.
-
-```
-$ cargo fmt --all -- --check                      -> exit 0
-$ cargo clippy --locked --workspace --all-targets -- -D warnings   -> exit 0
-$ cargo test --workspace --locked                 -> exit 0
-     Running tests/cli.rs        test result: ok. 3 passed; 0 failed
-     Running unittests src/lib.rs (core)  test result: ok. 3 passed; 0 failed
-     Running tests/golden.rs     test result: ok. 5 passed; 0 failed
-     Running tests/parity.rs     test result: ok. 6 passed; 0 failed
-     Running tests/fit.rs        test result: ok. 3 passed; 0 failed
-     (20 passed, 0 failed across the workspace; doc-tests 0)
-$ RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps --document-private-items  -> exit 0
-$ cargo build --release --locked                  -> exit 0
-$ sh -n install.sh                                -> exit 0
-$ sh tests/smoke.sh                               -> smoke ok: packs=9 templates ok doctor ok
-```
-
-`sh examples/demo.sh` (paths shortened to `$TMPDIR` / `$PWD`):
-
-```
-demo root: $TMPDIR
-binary:    $PWD/target/release/littlebit
-
 == 1. packs verify (9 packs, abstain-first self-test)
   ok: true,
   pack_count: 9,
@@ -172,59 +206,44 @@ weekly-report-reflex               learning  examples 3/3  eval 0.00  tools 0  W
 demo done
 ```
 
-`packs verify` on the repo root — 9 packs, each `ok: true`:
+## Why it is built this way
 
-```
-$ littlebit --root . packs verify
-{
-  "ok": true,
-  "pack_count": 9,
-  "reports": [
-    { "pack_id": "devops-ops", "name": "On-Prem DevOps & Safe Log Diagnostics",
-      "skills": 1, "examples": 10, "abstain_examples": 2, "eval_cases": 3,
-      "ok": true, "issues": [] },
-    ...
-```
+The reasons, and where each one costs something. The numbers above are the only measurements claimed here.
 
-(The full report lists all nine: `devops-ops`, `hermes-coder`, `mimic-s25-phone`, `sales-crm`,
-`sec-code-audit`, `sec-log-watch`, `sec-recon`, `support-triage`, `website-builder`. Each has
-10 examples, 2 ABSTAIN examples and 2–3 eval cases, except `website-builder` with 42 examples;
-all nine are `"ok": true`.)
+- **Abstain first, in code.** Gates run in a fixed order and the first failure returns `abstain` with a specific reason. A prompt with no matching skill is refused before any model call, so the cheapest answer is also the safest one. The cost: a genuinely new task always escalates until it has been taught and trained.
+- **`reflex evaluate` is a dry run.** It never calls a model, so it is fast, deterministic and safe to run in CI or a pre-commit check. The model-backed path exists in the library and behind the hub's chat proxy; the CLI check is deliberately the cheap half.
+- **Installing never means mastered.** `packs install`, `packs create`, `hotload sync` and `reflex teach` all write `learning`. Promotion lives in one function, `register_training_result`, and requires both thresholds. This makes a pack a proposal, not a permission grant.
+- **One JSON ledger, written atomically.** It can be read with `jq`, diffed, and backed up. Temp file plus rename means another process never sees a half-written ledger. The cost: no query language and no concurrency control beyond that rename.
+- **Triggers come from the skill name only.** Reading trigger words out of description prose makes matching surprising and hard to audit. The cost: a skill whose name says little matches little until its triggers are set explicitly.
+- **The Python original is the oracle.** `golden/router_vectors.json` is captured from the Python, and `cargo test` fails on any field drift. The Python tree is never edited from here. When a rule changes, the vectors are re-captured first.
+- **Ownership is by pid and port, not by a healthy endpoint.** A foreign `llama-server` that answers `/health` on 11435 is reported `foreign` with its own alias, and `runtime start` refuses to displace it without `--force`; `runtime stop` only kills the recorded pid or an orphan whose `/proc/<pid>/exe` is `llama-server`. This avoids the classic "stopped someone else's model" failure.
+- **Fit flags are computed, not hand-tuned.** The tier decides `-ngl`, thread count, context, KV cache type, flash attention and repacking, so a new model does not need a new shell script. The cost: the estimate is a heuristic (`size + KV + reserve`) and is pinned to the Python's numbers rather than to a benchmark of every model.
+- **One Rust binary, SQLite bundled, no `unsafe`.** No Python, no Node, no server to keep alive for the CLI. The workspace sets `unsafe_code = "forbid"`. The hub is the only long-running piece, and it is opt-in.
+- **The hub has no authentication.** It binds `127.0.0.1` and is meant for loopback or a trusted network. Anyone who can reach it can install packs and start or stop the local server; that is a stated limit, not an oversight.
 
-Golden parity: `golden/router_vectors.json` holds the Python decisions — 18 reflex cases, 7
-chat cases, 27 skill-match cases, 34 pure checks — and `crates/littlebit-core/tests/golden.rs`
-asserts equality field for field. `crates/littlebit-hub/tests/fit.rs` pins `assess_model_fit`
-against numbers captured from `hub/hardware.py`.
+## Not done
 
-## Repository layout
+Not ported from the Python original (they need GPU training, Android tooling or a browser stack): Torch QAT/LoRA training, the compressor and trainer job management; Android APK build/deploy over adb, REA binary verification, the Hugging Face download catalog, media jobs and swarm presets; the LSP static-verification gate — `gates.lsp_verified` stays `true` while schema, allowlist and destructive-pattern checks still run; the Python console's full HTML page and MCP server; Python CLI wrappers, which stay in the Python repo and can call this binary.
 
-```
-crates/littlebit-core/   ledger, router, hotload, packs, datasets   (tests: golden, parity)
-crates/littlebit-hub/    hub HTTP server, llama-server lifecycle, hardware fit  (tests: fit)
-crates/littlebit-cli/    the `littlebit` binary                      (tests: cli)
-golden/                  router_vectors.json, curriculum.json (frozen vectors)
-packs/                   9 business skill packs (devops-ops .. website-builder)
-skills/autonomous-ai-agents/littlebit-hermes/SKILL.md   installed by install.sh
-docs/                    PARITY.md (Python -> Rust map), OPERATIONS.md (env, ports, routes)
-examples/demo.sh, tests/smoke.sh, install.sh
-.github/workflows/       ci.yml, audit.yml, release.yml
+Also absent in 0.1.0: a Windows binary or `install.ps1`; a CLI training command (promotion happens only through the library's `register_training_result`, driven by the Python trainer); authentication on the hub. The full parity map is in [`docs/PARITY.md`](docs/PARITY.md).
+
+## Requirements
+
+- Rust ≥ 1.80 to build (measured on 1.100.0); a prebuilt Linux x86_64 binary is published in releases. Linux x86_64 is the supported target.
+- No Python, Node, Go or C# and no runtime dependencies — SQLite is bundled via `rusqlite`.
+- `runtime start` needs a `llama-server` binary (`$LITTLEBIT_BIN` or `<root>/dist/linux-x86_64/llama-server`) and a model under `$LITTLEBIT_MODELS_DIR` (default `<root>/models`). `nvidia-smi` is used for VRAM when present.
+- `sh` and `curl` for `examples/demo.sh`, `install.sh` and `tests/smoke.sh`.
+
+## Tests
+
+```sh
+cargo test --workspace --locked
 ```
 
-Design notes and invariants: [`ARCHITECTURE.md`](ARCHITECTURE.md). Contributing guide:
-[`CONTRIBUTING.md`](CONTRIBUTING.md). Security policy: [`SECURITY.md`](SECURITY.md).
+The suite covers the golden vectors, core parity (ledger promotion, teach, cloud-capture scrubbing, profile-home resolution, pack create/verify, CLI round trips) and hardware-fit numbers. CI additionally runs `cargo fmt --check`, clippy with `-D warnings`, rustdoc with `-D warnings`, `sh -n` on the shell scripts, the example demo against the built binary, a guard against hardcoded home paths, and `cargo deny check` against `deny.toml`. A weekly `Audit` workflow runs `cargo audit` against the RustSec advisory database.
 
-## Scope
+Design notes and invariants: [`ARCHITECTURE.md`](ARCHITECTURE.md). Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md). Security policy: [`SECURITY.md`](SECURITY.md). Changes: [`CHANGELOG.md`](CHANGELOG.md), [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
-Ported: reflex gates and teach, ledger, pack verify/install/list/templates/create, SKILL.md
-hot-load and history matching, cloud capture with secret scrubbing, distillation dataset build
-and calibration traces, llama-server lifecycle (fit-based flags, ownership-aware status, stop,
-orphan reap, bench), hub core HTTP routes, doctor, Android hardware profile status.
+## License
 
-Not ported (needs GPU training, Android tooling or a browser stack): QAT/LoRA training,
-compressor, Android APK deploy over adb, REA verification, Hugging Face catalog/download,
-media jobs, LSP static verification (`gates.lsp_verified` stays `true`; schema/allowlist/
-destructive-pattern checks still run), the full Python console and MCP server.
-
-## Licence
-
-MIT — see [`LICENSE`](LICENSE).
+MIT — see [`LICENSE`](LICENSE). Your ledger, packs you create, datasets and model files are your own data and are not part of this repository.

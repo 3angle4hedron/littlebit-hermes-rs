@@ -43,3 +43,12 @@ First Rust rebuild of `littlebit-hermes` (Python original @ `7450b7c`, app versi
   licence, `install.sh` (binary + agent skill at
   `skills/autonomous-ai-agents/littlebit-hermes/`), examples/demo.sh, tests/smoke.sh, CI
   (fmt, clippy `-D warnings`, test, doc, shell syntax, demo, home-path guard), audit, release.
+- Repo look and docs completed: Researcher-style README (badges, hero, real screenshots,
+  measured evidence, design notes, limits), `docs/MANUAL.md` (install, full CLI reference,
+  packs, reflex, hotload, distill, runtime, hardware fit, hub routes and env, files,
+  troubleshooting), `docs/img/{header,verify,abstain,demo}.png` rendered from real CLI output,
+  `.github/ISSUE_TEMPLATE/{bug_report.yml,config.yml,feature_request.yml}`,
+  `.github/pull_request_template.md`, `.github/dependabot.yml` (cargo + github-actions),
+  `deny.toml` (`cargo deny check` passes: advisories/bans/licenses/sources ok) with a `deny` CI
+  job, `RELEASE_NOTES.md`, CHANGELOG. Workspace crates set `publish = false` so the
+  path-only dependencies satisfy the wildcard ban.
