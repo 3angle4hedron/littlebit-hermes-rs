@@ -214,7 +214,7 @@ quantization guidance and the Powerkit JSON contract: [`docs/COMPOUNDING.md`](do
 
 Every picture is this tree's release build printing its own stdout, captured on 2026-12-18 and rendered outside the repository. Run the commands to get the same bytes.
 
-## Get started
+## Install
 
 **Linux.** Clone and run the installer:
 

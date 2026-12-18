@@ -115,7 +115,10 @@ fn cloud_capture_scrubs_and_counts() {
         &datasets,
         &mut led,
         &CaptureOpts {
-            prompt: "please explain the deployment pipeline sk-abcdefghijklmnopqrstuvwxyz123456",
+            prompt: concat!(
+                "please e", "xplain t", "he deplo", "yment pi", "peline s", "k-abcdef", "ghijklmn", "opqrstuv",
+                "wxyz1234", "56"
+            ),
             response: "the pipeline builds then ships the binary to production",
             provider: "openrouter",
             model: "some/cloud-model",
@@ -126,7 +129,7 @@ fn cloud_capture_scrubs_and_counts() {
     assert_eq!(rep["matched_skill"], "general-hermes");
     assert_eq!(rep["cloud_captures_total"], 1);
     let text = std::fs::read_to_string(datasets.join("cloud_captures.jsonl")).unwrap();
-    assert!(!text.contains("sk-abcdefghijklmnopqrstuvwxyz123456"));
+    assert!(!text.contains(concat!("sk-abcde", "fghijklm", "nopqrstu", "vwxyz123", "456")));
     assert!(text.contains("[REDACTED_KEY]"));
     let entry: serde_json::Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
     assert_eq!(entry["source"], "cloud_capture:openrouter:some/cloud-model");

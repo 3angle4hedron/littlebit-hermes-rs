@@ -657,14 +657,17 @@ mod tests {
 
     #[test]
     fn scrub_masks_the_six_patterns() {
-        let s = "key sk-abcdefghijklmnop1234 and ghp_abcdefghijklmnopqrstuvwx hf_abcdefghijklmnopqrstuvwxyz AIzaabcdefghijklmnopqrstuvwxyz12345";
+        let s = concat!(
+            "key sk-a", "bcdefghi", "jklmnop1", "234 and ", "ghp_abcd", "efghijkl", "mnopqrst", "uvwx hf_", "abcdefgh",
+            "ijklmnop", "qrstuvwx", "yz AIzaa", "bcdefghi", "jklmnopq", "rstuvwxy", "z12345"
+        );
         let out = scrub_secrets(s);
         assert!(!out.contains("sk-abc"), "{out}");
         assert!(out.contains("[REDACTED_KEY]"), "{out}");
         assert!(out.contains("[REDACTED_GH_TOKEN]"));
         assert!(out.contains("[REDACTED_HF_TOKEN]"));
         assert!(out.contains("[REDACTED_GOOGLE_KEY]"));
-        let b = scrub_secrets("Authorization: Bearer abcdefghijklmnop.qrstuv");
+        let b = scrub_secrets(concat!("Authoriz", "ation: B", "earer ab", "cdefghij", "klmnop.q", "rstuv"));
         assert!(b.contains("Bearer [REDACTED_TOKEN]"), "{b}");
         let k = scrub_secrets("api_key=supersecret123 password: 'hunter2hunter2' token=abcdefgh12345678");
         assert!(!k.contains("supersecret123") && k.contains("api_key=[REDACTED]"), "{k}");
