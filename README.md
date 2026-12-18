@@ -466,17 +466,17 @@ The script starts its own `llama-server` on port 11439, waits for the model, run
 
 So 4B is the smallest untuned local model that reliably drives FreeHand here, and the 0.6B arm only works inside its own contract gate — do not expect it to behave as a general agent in a generic harness. FreeHand's own frontier route needs a provider key (OpenRouter was over its limit during this test); the local route needs none.
 
-**Does the phone arm need 4B?** No. The untuned 4B, sent the same 12 support tickets
-with the gate's system prompt, read the semantics better — 403 and the 3-hour
-dashboard outage came back `High`, SSO `Medium` — but in its own vocabulary:
-queues `Technical Support`, `IT Support`, `Customer Service`, `Contract Management`
-and severities `high`/`medium`/`low`. **0 of its 10 JSON replies pass the gate's
-allowlist** (queue ∈ `billing|engineering_bug|account_auth|feature_request`,
-severity P0..P3); of the 3 legal tickets it emitted one text `ABSTAIN:`, one
-`{"ABSTAIN": …}` object, and one `Contract Management` classification. A bigger
-model with better judgement still has to be trained into the contract — the 0.6B
-arm already is, at 396 MB against 2.5 GB, and the gate's rules cover the judgement
-it misses. That is why the phone target stays 0.6B.
+**Does the phone arm need 4B?** No — and the first answer here was wrong about
+why. With the gate's short prompt the untuned 4B answered in its own vocabulary
+(`Technical Support`, `High`) — 1/12 conforming. Spell the allowlist out in the
+prompt (queues, P0..P3, "reply with exactly `ABSTAIN: legal_or_contract`") and the
+same untuned 4B jumps to **9/12**: every queue right, two severity calls one step
+low (P1 for the org-wide 403 and the 3-hour outage — escalate true, so the gate
+policy holds), and the cancel-contract ticket still JSON, which the gate's regex
+catches. That is a prompt gap, not capacity. On the trained 0.6B arm the longer
+prompt goes 9/12 → 10/12 but moves which ticket breaks, so the phone keeps the
+shorter one: its vocabulary is trained in, and the gate covers the rest. Target
+stays 0.6B at 396 MB rather than 2.5 GB. Table: `docs/ANDROID.md`.
 
 ---
 
