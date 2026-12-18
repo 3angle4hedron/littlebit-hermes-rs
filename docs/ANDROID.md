@@ -91,6 +91,20 @@ The APK is signed with the standard debug key at `~/.android/debug.keystore`
 (created if absent; override with `ANDROID_DEBUG_KEYSTORE`), so `adb install -r`
 works across rebuilds.
 
+**The released APK is debug-signed** — signer `CN=Android Debug, O=Android, C=US`,
+certificate SHA-256 `5fc41d2ebac89c0a9bf58c7aa09ddd9e17201d6bf7782b084eb5bc4e2927f9ad`.
+That is fine to sideload and it is why `adb install -r` keeps working, but it is not
+a release key: Play would reject it, and only a build signed with that same debug key
+can update an installed copy. To sign with a key you keep:
+
+```sh
+ANDROID_KEYSTORE=/path/to/littlebit-release.keystore ANDROID_KEYSTORE_PASS=... \
+  ANDROID_KEY_ALIAS=littlebit ANDROID_KEY_PASS=... android-app/build-apk.sh
+```
+
+A different signer makes the debug-signed install refuse `-r` with a signature
+mismatch; uninstall once to switch. The key is never read from the repo.
+
 Environment overrides for other ABIs / test builds:
 
 ```sh

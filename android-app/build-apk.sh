@@ -64,6 +64,17 @@ cp "$BINARY" "$BUILD/native/lib/$ABI/libllamaserver.so"
 
 echo "== zipalign + sign"
 "$ZIPALIGN" -f 4 "$BUILD/unsigned.apk" "$BUILD/aligned.apk"
+if [ -n "${ANDROID_KEYSTORE:-}" ]; then
+  # Release key: pass ANDROID_KEYSTORE, ANDROID_KEYSTORE_PASS and (optionally)
+  # ANDROID_KEY_ALIAS / ANDROID_KEY_PASS. The key never lives in the repo.
+  # Changing the signer means the debug-signed build must be uninstalled once.
+  : "${ANDROID_KEYSTORE_PASS:?ANDROID_KEYSTORE_PASS required with ANDROID_KEYSTORE}"
+  KS_ALIAS="${ANDROID_KEY_ALIAS:-littlebit}"
+  "$APKSIGNER" sign --ks "$ANDROID_KEYSTORE" --ks-key-alias "$KS_ALIAS" \
+    --ks-pass "pass:$ANDROID_KEYSTORE_PASS" \
+    --key-pass "pass:${ANDROID_KEY_PASS:-$ANDROID_KEYSTORE_PASS}" \
+    --out "$OUT" "$BUILD/aligned.apk"
+else
 # One stable debug key (~/.android/debug.keystore, what Android Studio uses) so
 # "adb install -r" keeps working across rebuilds; a keystore inside build/ would
 # be wiped and every rebuild would demand an uninstall first.
@@ -76,6 +87,7 @@ if [ ! -f "$KEYSTORE" ]; then
 fi
 "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
   --out "$OUT" "$BUILD/aligned.apk"
+fi
 "$APKSIGNER" verify --print-certs "$OUT" >/dev/null
 
 echo "== done: $OUT ($(stat -c%s "$OUT") bytes, version $VERSION)"
