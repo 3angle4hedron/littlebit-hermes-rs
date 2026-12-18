@@ -230,9 +230,10 @@ the gate (all three refuse, with the reason and the escalation — no model need
 when a trained arm is on disk, grades it against the support-triage pack's own three
 cases with `scripts/eval_skills.py` on a throwaway port. `make demo --no-execute` is
 the refusal half alone; `make demo --fetch` downloads the 378 MiB support-triage arm
-and, if it is missing, the 15 MB prebuilt `llama-server` from the v0.1.3 release (both
-sha256 checked), so the executing half runs from a fresh clone that has never trained
-anything and has never run `make runtime`.
+(`fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf`, 396,704,608 B, sha256 `6033c7db…` —
+the fourth asset on the v0.1.3 release) and, if it is missing, the 15 MB prebuilt
+`llama-server` from the same release (both sha256 checked), so the executing half runs
+from a fresh clone that has never trained anything and has never run `make runtime`.
 
 **What the trained skills actually score.** On the six packs that have a trained arm in
 this checkout — 15 of their own eval cases, graded by `scripts/eval_arms.py` — **11 pass

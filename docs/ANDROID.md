@@ -48,9 +48,10 @@ adb shell am start -n com.littlebit.hermes/.MainActivity
 ```
 
 Or one command for all three steps plus the `/health` wait:
-`scripts/android-smoke.sh [path/to/littlebit-hermes.apk]` — it exits 2 with a
-line saying why when the phone is absent, unauthorized, or twice-attached, and
-only exits 0 when `http://127.0.0.1:8080/health` answers `{"status":"ok"}`.
+`scripts/android-smoke.sh [path/to/littlebit-hermes.apk] [--port N]` — it exits 2
+with a line saying why when the phone is absent, unauthorized, or twice-attached,
+picks a free host port for the forward unless `--port` is given, and only exits 0
+when `/health` on that port answers `{"status":"ok"}`.
 
 3. The first launch downloads the 378 MiB model with a progress bar and starts the
    server when the SHA-256 matches. To check from the computer without looking at the
@@ -67,7 +68,8 @@ then answers from whatever *other* process holds that port, not from the phone.
 Pick any free local port for the host side (`adb forward tcp:18081 tcp:8080`), and
 confirm the reply came from the phone's own server: a completion returns
 `model: littlebit` and `system_fingerprint: b12257-17701e48`. `scripts/android-smoke.sh`
-always binds host port 8080 and so needs that port free.
+asks the kernel for a free host port (or takes `--port N`) and prints it, so a busy
+8080 does not break it.
 
 The app is `com.littlebit.hermes`, one launcher activity (`.MainActivity`), one
 permission. A second launch re-checks the model hash instead of downloading again.

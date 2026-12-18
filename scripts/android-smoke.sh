@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the arm64 APK on a USB-attached phone, launch it, and wait for /health.
 #
-#   scripts/android-smoke.sh [path/to/littlebit-hermes.apk] [--timeout 120]
+#   scripts/android-smoke.sh [path/to/littlebit-hermes.apk] [--timeout 120] [--port N]
 #
 # The four commands this replaces are in docs/ANDROID.md under "Install on a
 # phone". It refuses to guess: no device, an "unauthorized" device (RSA prompt
@@ -12,10 +12,12 @@ set -euo pipefail
 
 APK="android-app/build/littlebit-hermes.apk"
 TIMEOUT=120
+PORT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --timeout) TIMEOUT="${2:-120}"; shift 2 ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --port) PORT="${2:?--port needs a number}"; shift 2 ;;
+    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) APK="$1"; shift ;;
   esac
 done
@@ -43,15 +45,26 @@ if [ "$STATE" != "device" ]; then
   exit 2
 fi
 
-echo "== device: $SERIALS"
+if [ -z "$PORT" ]; then
+  PORT=$(python3 - <<'PY'
+import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()
+PY
+)
+fi
+
+echo "== device: $SERIALS  |  host port $PORT -> phone 8080"
 adb install -r "$APK" | tail -1
 adb shell am start -n com.littlebit.hermes/.MainActivity >/dev/null
-adb forward tcp:8080 tcp:8080 >/dev/null
+adb forward "tcp:$PORT" tcp:8080 >/dev/null
 
-echo "== waiting up to ${TIMEOUT}s for http://127.0.0.1:8080/health"
+echo "== waiting up to ${TIMEOUT}s for http://127.0.0.1:$PORT/health"
 deadline=$(( $(date +%s) + TIMEOUT ))
 while [ "$(date +%s)" -lt "$deadline" ]; do
-  if body=$(curl -s -m 3 http://127.0.0.1:8080/health 2>/dev/null) && [ -n "$body" ]; then
+  if body=$(curl -s -m 3 "http://127.0.0.1:$PORT/health" 2>/dev/null) && [ -n "$body" ]; then
     echo "health: $body"
     case "$body" in
       *'"status":"ok"'*|*'"status": "ok"'*) echo "== android smoke: PASS"; exit 0 ;;
