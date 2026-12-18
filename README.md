@@ -21,6 +21,14 @@
 
 ---
 
+## What this part is
+
+**What:** Rust local skill runtime and tiny-model toolkit: matches prompts against a competence ledger, builds verified packs from Hermes profiles, distills datasets, compounds packs, serves a mission-control hub and runs several tiny models on auto-picked local ports.
+**Why:** Keeps repeat and cheap work local on verified models and abstains with a reason when a skill is untrained instead of inventing an answer.
+**Interfaces:** CLI `littlebit packs verify`, `littlebit packs from-profile PROFILE`, `littlebit packs create`, `littlebit reflex evaluate --prompt TEXT` ...; HTTP `http://127.0.0.1:11437/api/health`, `http://127.0.0.1:11437/api/status`, `http://127.0.0.1:11437/api/reflex/evaluate`, `http://127.0.0.1:11437/api/chat_proxy`; plugins agent skill littlebit-hermes
+**Health:** `littlebit --root ~/.local/share/littlebit packs verify; curl -fsS http://127.0.0.1:11437/api/health; littlebit --root ~/.local/share/littlebit multi status --json`
+**Depends on:** none · **Used by:** hermes-powerkit, researcher-loop-rs, powerkit-android, hermes-tui-rs · self-description: `stack-part.json`
+
 ## About
 
 Every local assistant wants to answer. That is the wrong default for a local skill runtime: a small model with a tool list will just as happily invent a refund decision as classify a ticket. littlebit starts from the other end. A prompt is matched against a **competence ledger**, and unless a skill has been trained and eval-verified, the runtime abstains and says exactly why — and how many examples the skill still needs.

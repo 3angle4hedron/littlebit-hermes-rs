@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "name": "littlebit-hermes-rs",
+  "tagline": "Abstain first. A local skill runtime that refuses until it is trained.",
+  "what_it_is": "Rust local skill runtime and tiny-model toolkit: matches prompts against a competence ledger, builds verified packs from Hermes profiles, distills datasets, compounds packs, serves a mission-control hub and runs several tiny models on auto-picked local ports.",
+  "why_it_exists": "Keeps repeat and cheap work local on verified models and abstains with a reason when a skill is untrained instead of inventing an answer.",
+  "who_uses_it": [
+    "Hermes profiles through the LittleBit seat alias",
+    "researcher-loop-rs (dataset target)",
+    "hermes-powerkit (packs and seat wiring)",
+    "powerkit-android and hermes-tui-rs (status and health)"
+  ],
+  "inputs": [
+    "Hermes profiles and focused skills folders",
+    "distillation datasets (ChatML JSONL)",
+    "verified model packs and GGUF files"
+  ],
+  "outputs": [
+    "verified packs under ~/.local/share/littlebit/packs",
+    "llama-server seats on 8081+ with seats.json",
+    "mission-control hub on 127.0.0.1:11437",
+    "distillation JSONL"
+  ],
+  "interfaces": {
+    "cli": [
+      "littlebit packs verify",
+      "littlebit packs from-profile PROFILE",
+      "littlebit packs create",
+      "littlebit reflex evaluate --prompt TEXT",
+      "littlebit ledger",
+      "littlebit compound build --name NAME --packs A,B",
+      "littlebit distill build --out FILE",
+      "littlebit distill traces",
+      "littlebit multi start|status|stop|plan",
+      "littlebit runtime start|stop|status",
+      "littlebit serve",
+      "littlebit doctor"
+    ],
+    "http": [
+      "http://127.0.0.1:11437/api/health",
+      "http://127.0.0.1:11437/api/status",
+      "http://127.0.0.1:11437/api/reflex/evaluate",
+      "http://127.0.0.1:11437/api/chat_proxy",
+      "http://127.0.0.1:8081/v1 (first multi seat, OpenAI-compatible)"
+    ],
+    "plugins": [
+      "agent skill littlebit-hermes"
+    ]
+  },
+  "health_check": "littlebit --root ~/.local/share/littlebit packs verify; curl -fsS http://127.0.0.1:11437/api/health; littlebit --root ~/.local/share/littlebit multi status --json",
+  "install": "./install.sh",
+  "depends_on": [],
+  "used_by": [
+    "hermes-powerkit",
+    "researcher-loop-rs",
+    "powerkit-android",
+    "hermes-tui-rs"
+  ],
+  "license": "MIT",
+  "repo": "https://github.com/hunterlaidlawwork/littlebit-hermes-rs"
+}
