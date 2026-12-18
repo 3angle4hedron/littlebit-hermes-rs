@@ -34,10 +34,14 @@ Optional, for the application-menu entry:
 Two experimental platform builds exist, and both are labelled with exactly what has been
 run, because neither has been run on the hardware its users actually own:
 
-- **Windows** — `packaging/windows/build-windows-zip.sh` produces a zip whose launcher
-  was exercised under **Wine 12** only, never on a real Windows machine. It ships the
-  stock upstream `llama-server` (standard GGUF; not the LittleBit format) plus a chat
-  page — no console, no gates.
+- **Windows** — two zips, both on the v0.1.3 release and both unsigned (SmartScreen
+  warns). `packaging/windows/build-windows-zip.sh` builds the chat-only one: a
+  LittleBit-patched `llama-server` (loads standard and LittleBit-format GGUFs) plus a
+  chat page — no console, no gate; its server and launcher ran on a GitHub
+  `windows-latest` runner (Windows Server) and the zip ran under **Wine 12** — no
+  physical Windows machine yet. `packaging/windows/build-console-zip.sh` builds the
+  console zip: embeddable CPython 3.12, `hub/ reflex/ packs/` and the same patched
+  server — that one carries the gate and has been exercised under **Wine 12** only.
 - **Android** — `android-app/` builds an arm64 APK without Gradle (`aapt2` → `javac` →
   `d8` → `zipalign` → `apksigner`). The debug keystore is `~/.android/debug.keystore`
   (override with `ANDROID_DEBUG_KEYSTORE`); rebuilding against a different keystore
