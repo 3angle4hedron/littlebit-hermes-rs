@@ -478,6 +478,18 @@ prompt goes 9/12 → 10/12 but moves which ticket breaks, so the phone keeps the
 shorter one: its vocabulary is trained in, and the gate covers the rest. Target
 stays 0.6B at 396 MB rather than 2.5 GB. Table: `docs/ANDROID.md`.
 
+**Where the contract text has to live inside FreeHand:** FreeHand loads an
+`AGENTS.md` (or `CLAUDE.md`) from the repo root down to the working directory
+into the session's first-message context (`session.py`, `PROJECT_FILES`). With
+the support-triage allowlist written into `AGENTS.md`, the same untuned 4B
+gave valid allowlist JSON on 4 of 5 test tickets (`account_auth P1` for the
+staff 403, `engineering_bug P1` for the outage, `billing P3` receipt,
+`feature_request P3` dark theme) and missed only the subpoena (JSON instead of
+`ABSTAIN`). Without `AGENTS.md` it did not stay on the task at all — prose
+answers, context overflows, one run wrote a placeholder receipt file. A
+`SKILL.md` in `.freehand/skills` is only a name/description the model is told
+about and did not bind the 4B; `AGENTS.md` did.
+
 ---
 
 ## Included Skill Packs (`packs/`, nine files)
