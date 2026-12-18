@@ -170,7 +170,7 @@
     if (!gateMatch(text)) {
       out.classList.remove('thinking');
       who.textContent = 'Hermes \u00b7 gate \u00b7 abstained';
-      body.textContent = 'ABSTAIN: no_matching_skill \u2014 this phone build carries one trained skill, support-triage (ticket, customer, support, refund, invoice, login broken, triage, sla, outage, billing). That request is not covered.';
+      body.textContent = 'ABSTAIN: no_matching_skill \u2014 this phone build carries one trained skill, support-triage (' + SKILL.triggers.join(', ') + '). That request is not covered.';
       log.scrollTop = log.scrollHeight;
       return;
     }

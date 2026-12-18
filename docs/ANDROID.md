@@ -327,3 +327,24 @@ The first arm gave 4 clean / 2 partial / 4 wrong on 1–10; v2 gets 1, 2, 4, 5, 
 9, 11, 12 right without the gate, and 3, 8, 10 are the gate's work
 (`ABSTAIN: legal_or_contract` before the model runs). One known wart remains:
 #6's summary still invents the word "duplicate" — the model's own bias, not the gate's.
+
+### On-device pass of the gate rules (same day)
+
+Ran on the S25 with the rebuilt APK, app in the foreground, through the chat
+screen itself (`adb shell input`, screenshots in the session; text below is
+what the screen showed):
+
+- `Our lawyer is filing a lawsuit...` (typed as `TOur lawyer...` by adb; still matched) → header `HERMES · GATE · ABSTAINED`,
+  body `ABSTAIN: legal_or_contract — legal threats, chargebacks, regulatory
+  demands and contract cancellations go to a human; this build will not
+  classify them.` No model tokens spent (Gate 1a fires before the call).
+- `All 120 staff get 403 invalid token when signing in` → header
+  `HERMES · SUPPORT-TRIAGE · JSON OK`, body `{"queue": "account_auth",
+  "severity": "P1", "summary": "Invalid token issued to 120 staff members",
+  "escalate": true}`. Queue and escalate right; **severity is P1 here, not P0**
+  — the shorter wording loses the org-wide outage cue that the ten-ticket
+  phrasing ("All 120 staff members get 403...") kept. The gate cannot fix a
+  severity; it only forces escalate for P0/P1. Recorded as an arm limit.
+- `Our` alone → `ABSTAIN: no_matching_skill` via Gate 1b; the message now
+  prints the trigger list from `SKILL.triggers` instead of a stale hardcoded
+  one.
