@@ -348,3 +348,22 @@ what the screen showed):
 - `Our` alone → `ABSTAIN: no_matching_skill` via Gate 1b; the message now
   prints the trigger list from `SKILL.triggers` instead of a stale hardcoded
   one.
+
+### Scope-cue retrain attempt (v3) — not shipped
+
+Tried gemeni's "more teacher labels" fix for the short-phrasing P1: v2's 59 rows
++ 12 scope-cue tickets (all/every/entire/whole -> P0; one/a single -> P1),
+71 rows, 130 steps, 165 s, loss 1.6635 -> 0.0713 (job
+`teacher_v3_support_triage.json`, arm `models/support-triage-teacher-v3/`).
+
+- Short 403 phrasing now returns **P0** (`All 120 staff get 403 invalid token
+  when signing in`) — the target wobble moved — but with `"queue": "auth"`,
+  which is not in the allowlist.
+- On the ten unseen tickets it is worse than v2: 4 clean vs 6, and `escalate`
+  went true on P3/P2 rows (1, 6, 9).
+- Not shipped. v2 stays the phone arm. The gate now enforces the escalation
+  policy symmetrically in `chat.html` (`escalate` must equal `severity is P0 or
+  P1`, so wrong-true is coerced to false as well as wrong-false to true), and
+  `tests/test_android_gate.py` covers P2/P3 `escalate:true` -> false — 355
+  tests. Symmetry would have repaired v3's escalation but not its queue name
+  or its worse ten-ticket score: at 0.6B, fixing one judgement costs another.

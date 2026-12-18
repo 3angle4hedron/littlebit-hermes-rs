@@ -82,7 +82,7 @@
            keeps the JSON shape on these but invents a queue (measured: 0/3 on
            unseen legal tickets), so the boundary is a rule, not a hope.
        2   after the model runs: the four keys, queue in the allowlist, severity
-           P0..P3, escalate a boolean, and P0/P1 must carry escalate:true
+           P0..P3, escalate a boolean, and escalate must equal (severity is P0 or P1)
            (policy is deterministic, so the gate sets it rather than trusting
            the arm's judgement). Anything else -> ABSTAIN invalid_tool_schema. */
   const SKILL = {
@@ -115,9 +115,10 @@
       const badSev = !SKILL.severities.includes(obj.severity);
       const badEsc = typeof obj.escalate !== 'boolean';
       if (!missing.length && !badQueue && !badSev && !badEsc) {
-        if (!obj.escalate && (obj.severity === 'P0' || obj.severity === 'P1')) {
-          obj.escalate = true; /* policy: P0/P1 always escalates */
-          return { kind: 'json', value: JSON.stringify(obj), obj: obj, corrected: 'escalate=true for ' + obj.severity };
+        const wantEsc = (obj.severity === 'P0' || obj.severity === 'P1');
+        if (obj.escalate !== wantEsc) {
+          obj.escalate = wantEsc; /* policy: escalate iff P0/P1 */
+          return { kind: 'json', value: JSON.stringify(obj), obj: obj, corrected: 'escalate=' + wantEsc + ' for ' + obj.severity };
         }
         return { kind: 'json', value: s, obj: obj };
       }

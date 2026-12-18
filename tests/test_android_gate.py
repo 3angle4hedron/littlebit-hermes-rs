@@ -98,6 +98,10 @@ for (const sev of ["P0","P1"]) {
   const v = gateCheck(JSON.stringify({queue:"billing",severity:sev,summary:"x",escalate:false}));
   out.coercions.push([sev, v.kind, v.obj && v.obj.escalate]);
 }
+for (const sev of ["P2","P3"]) {
+  const v = gateCheck(JSON.stringify({queue:"billing",severity:sev,summary:"x",escalate:true}));
+  out.coercions.push([sev, v.kind, v.obj && v.obj.escalate]);
+}
 console.log(JSON.stringify(out));
 """
 
@@ -118,7 +122,7 @@ class TestAndroidGateRules(unittest.TestCase):
         self.assertEqual(out["matched"], 12, "a ticket did not match the triggers")
         self.assertEqual(sorted(out["human"]), sorted(HUMAN))
         self.assertEqual(out["malformed_ok"], 5)
-        self.assertEqual(out["coercions"], [["P0", "json", True], ["P1", "json", True]])
+        self.assertEqual(out["coercions"], [["P0", "json", True], ["P1", "json", True], ["P2", "json", False], ["P3", "json", False]])
 
 
 if __name__ == "__main__":
