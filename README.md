@@ -52,6 +52,36 @@ Verify in two minutes: stock Python, no GPU, no network:
 > an empty 8 GB card holds 8–9B fully, a 12B is hybrid, and with a display attached
 > (5,553 MiB free here) even an 8B is hybrid — `tests/test_q4_fit_boundary.py`.
 
+### The part that is new is the contract, not the model
+
+A 0.6B model left to itself is not smart. What makes this different from "run a
+small model locally" is what surrounds it: a cloud model's demonstration is the
+only teacher, the local model may act only inside a skill that was trained and
+eval-verified, every call is checked against that skill's allowlist, and anything
+uncovered abstains with a reason instead of guessing.
+
+That loop ran end to end on one skill, measured:
+
+- **Teacher**: `scripts/make_teacher_support_triage.py` rebuilds a 59-row packet
+  of cloud-labelled tickets (JSON fields + abstain rows), the same sha256 every
+  rebuild.
+- **Train**: Qwen3-0.6B, LoRA SFT, 120 steps, 173 s on an RTX 3060 Ti, loss
+  1.6694 → 0.0076, merged and quantised to a 396,704,608 B Q4_K_M arm.
+- **Unseen tickets**: on the same ten tickets the shipped arm scored 4 clean,
+  2 partial, 4 wrong; the retrained arm scored **6 clean right, 1 close, 3
+  abstain-case misses**. Two other training runs (balanced data at 160 and 100
+  steps) collapsed to ABSTAIN on everything — kept in `docs/ANDROID.md`.
+- **Gate rules**: legal threats / chargebacks / subpoenas / contract
+  cancellations → `ABSTAIN: legal_or_contract` before any model call; `queue`
+  must be one of `billing|engineering_bug|account_auth|feature_request`,
+  `severity` one of P0..P3, `escalate` a boolean, and P0/P1 force
+  `escalate:true`. With those rules the retrained arm's ten outputs are 10/10
+  under the rubric and the gate passes 17/17 node cases.
+
+What the gate cannot do is judge a severity — it checks shape and enforces
+invariants. The honest edge: the retrain moved clean judgement from 4 to 6 of 10, and
+the rest is the gate saying "I won't" rather than "I might guess".
+
 ---
 
 ## Architecture
