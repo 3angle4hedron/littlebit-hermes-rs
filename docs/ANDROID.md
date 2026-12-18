@@ -61,6 +61,14 @@ adb forward tcp:8080 tcp:8080
 curl -s http://127.0.0.1:8080/health   # {"status":"ok"}
 ```
 
+If the host's port 8080 is already taken, `adb forward` fails with `cannot bind
+listener: Address already in use` — and a plain `curl http://127.0.0.1:8080/health`
+then answers from whatever *other* process holds that port, not from the phone.
+Pick any free local port for the host side (`adb forward tcp:18081 tcp:8080`), and
+confirm the reply came from the phone's own server: a completion returns
+`model: littlebit` and `system_fingerprint: b12257-17701e48`. `scripts/android-smoke.sh`
+always binds host port 8080 and so needs that port free.
+
 The app is `com.littlebit.hermes`, one launcher activity (`.MainActivity`), one
 permission. A second launch re-checks the model hash instead of downloading again.
 
