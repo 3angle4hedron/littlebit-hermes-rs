@@ -37,7 +37,7 @@ train = [
 ]
 
 [project.urls]
-Source = "https://github.com/hunterlaidlawwork/littlebit-hermes"
+Source = "https://github.com/Hermes-cli-rs/littlebit-hermes"
 
 [tool.setuptools]
 py-modules = ["littlebit_version"]

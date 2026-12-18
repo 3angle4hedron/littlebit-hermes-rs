@@ -60,7 +60,7 @@ until a phone or a Windows box says otherwise. See `docs/ANDROID.md` and
 ## Getting set up
 
 ```bash
-git clone https://github.com/hunterlaidlawwork/littlebit-hermes
+git clone https://github.com/Hermes-cli-rs/littlebit-hermes
 cd littlebit-hermes
 make setup      # checks Python, creates .venv, prints the preflight report
 make test       # stdlib unittest, no GPU, no network, no weights

@@ -52,7 +52,7 @@ DEMO_MODEL_GLOBS = (
 # see the executing half without training one first. 378 MiB, sha256 pinned: the
 # same file the demo key printed in the README was measured against.
 ARM_NAME = "fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf"
-ARM_URL = ("https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/"
+ARM_URL = ("https://github.com/Hermes-cli-rs/littlebit-hermes/releases/download/"
            "v0.1.3/" + ARM_NAME)
 ARM_SHA = "6033c7db7b65e60dc2fdbcd781aa757514078beb7c202d806cda60a93049619a"
 ARM_BYTES = 396704608
@@ -88,7 +88,7 @@ def fetch_arm(dest: Path = ARM_DEST, url: str = ARM_URL, sha: str = ARM_SHA) -> 
 # scripts/install.sh uses. Fetched by `make demo --fetch` when it is missing, so a
 # clean clone can go from `git clone` to a passing executing half in one command.
 RUNTIME_NAME = "llama-server-linux-x86_64.tar.gz"
-RUNTIME_URL = ("https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/"
+RUNTIME_URL = ("https://github.com/Hermes-cli-rs/littlebit-hermes/releases/download/"
                "v0.1.3/" + RUNTIME_NAME)
 RUNTIME_SHA = "596acc7713ac7ac26dc495a27c1e011094d5f2709a0a97b96b64f7f3a8ee9f34"
 RUNTIME_DIR = ROOT / "dist" / "linux-x86_64"
