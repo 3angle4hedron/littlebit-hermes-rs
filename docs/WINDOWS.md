@@ -1,21 +1,26 @@
 # Windows
 
 **Download:** [`littlebit-hermes-windows-x86_64.zip`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes-windows-x86_64.zip)
-from the v0.1.3 release — 19 MB, sha256 `5f3c507c5e966daf2a6770d0c470d9bff52c992a228377cc0c54b0ff74443cc5`.
-Exercised under Wine, and run once on a real Windows 11 image (tiny11 build 10.0.22000.708) in QEMU/KVM — not yet on physical Windows hardware.
+from the v0.1.3 release — 4.5 MB, sha256 `1becaee04019b5552fcce859f7d63696a46d84feb759a52d180dcc58eb26c79a`.
+Exercised under Wine 12, built and run on a GitHub `windows-latest` runner (Windows Server), and
+run once on a Windows 11 image (tiny11 build 10.0.22000.708) in QEMU/KVM — not yet on physical
+Windows hardware.
 
-**What this build is not.** The zip holds `llama-server.exe`, two batch files and a
-README — no Python, no Mission Control, no reflex router, no skill packs. The
-Abstain-First gate that refuses a skill it was never trained on is not in this build;
-it lives in the Linux console. A Windows user gets a private local chat model, not the
-skill runtime, and the stock server here does not load LittleBit-format GGUFs (hence
-the default Qwen3-0.6B Q4_K_M).
+**What this build is not.** The zip holds `llama-server.exe`, `ui/index.html`, two batch
+files, the llama.cpp licence and a README — no Python, no Mission Control, no reflex
+router, no skill packs. The Abstain-First gate that refuses a skill it was never trained
+on is not in this build; it lives in the Linux console. A Windows user gets a private
+local chat model, not the skill runtime. The server **is** the LittleBit-patched build,
+so it runs both standard GGUF models (the default Qwen3-0.6B) and LittleBit-format GGUFs.
 
 
-`packaging/windows/` builds two zips. The first is the chat one below: the official
-llama.cpp b12257 Windows CPU server, pruned to the files the server loads, plus a
-batch launcher that downloads the default model, verifies its SHA-256, starts the
-server and opens its built-in chat page.
+`packaging/windows/` builds two zips. The first is the chat one below: llama.cpp
+b12257 built from this repo's `runtime/` (LittleBit patch applied) by
+`.github/workflows/windows-server.yml` on `windows-latest`, static (no DLLs), plus the
+bundled chat page and a batch launcher that downloads the default model, verifies its
+SHA-256, starts the server with `--path ui` and opens that page. Without
+`LITTLEBIT_WIN_SERVER_DIR` the build script falls back to the stock upstream b12257
+Windows zip with its DLLs and built-in web UI.
 
 ## Mission Control console zip
 
@@ -99,8 +104,8 @@ Python, no cmake, no installer, no admin rights.
 2. `certutil -hashfile … SHA256` checks it against the hash in
    `scripts/get-model.sh`; the `.part` is moved into place only on a match.
 3. `llama-server.exe` starts on `http://127.0.0.1:8080/` (`--alias littlebit`,
-   `-c 4096`) and the browser opens the embedded chat page. Closing the console
-   window stops the server.
+   `-c 4096`, `--path ui` when `ui/index.html` is present) and the browser opens the
+   chat page. Closing the console window stops the server.
 
 Environment overrides: `LITTLEBIT_MODEL` (use a GGUF you already have, skipped
 if it hashes to a different file), `LITTLEBIT_PORT` (default 8080),
@@ -113,20 +118,35 @@ packaging/windows/build-windows-zip.sh
 # -> dist/windows-x86_64/littlebit-hermes-windows-x86_64.zip + SHA256SUMS
 ```
 
-The script downloads `llama-b12257-bin-win-cpu-x64.zip` from the llama.cpp
-releases (pinned SHA-256), keeps only the server binary, its DLLs, the CPU
-variant DLLs and the OpenMP runtime, writes both `.bat` files with CRLF line
-endings, zips, and prints the zip hash. `LLAMA_WIN_ZIP=/path/to/zip` reuses a
-local copy of the upstream zip instead of downloading it.
+For the patched build, point the script at the artifact from the `Windows server`
+workflow (job artifact `windows-server-x86_64`, which holds `llama-server.exe` and
+`llama-quantize.exe`):
+
+```sh
+gh run download <run-id> -n windows-server-x86_64 -D /tmp/lb-winsrv
+LITTLEBIT_WIN_SERVER_DIR=/tmp/lb-winsrv packaging/windows/build-windows-zip.sh
+```
+
+It stages `llama-server.exe`, `runtime/LICENSE`, `ui/index.html` (from
+`android-app/assets/chat.html`) and both `.bat` files with CRLF line endings.
+Without that variable it downloads `llama-b12257-bin-win-cpu-x64.zip` from the
+llama.cpp releases (pinned SHA-256), keeps only the server binary, its DLLs, the CPU
+variant DLLs and the OpenMP runtime. `LLAMA_WIN_ZIP=/path/to/zip` reuses a local copy
+of the upstream zip instead of downloading it.
 
 ## What the server is — and is not
 
-The zip ships the **stock upstream b12257** server (`system_fingerprint`
-`b12257-17701e48d`), because that is what upstream publishes for Windows.
-It runs standard GGUF models, including the default Qwen3-0.6B, and its web UI
-is the upstream chat page (gzip-compressed HTML at `/`). It does **not** carry
-this repo's LittleBit-format patch; a LittleBit GGUF needs the Linux prebuilt
-binary (`llama-server-linux-x86_64.tar.gz`) or a build from `runtime/`.
+The released zip ships **llama.cpp b12257 built from `runtime/`** with the LittleBit
+patch (MSVC 19.52 x64, static: `llama-server.exe` 10,913,280 bytes, sha256
+`27e19c41fea28cf64412d7ecf1ae79fda00c141b659558a6d19997a7bbf226ae`; version line
+`0.9.0-dev (build 12257, commit 17701e48)`, fingerprint `b12257-17701e48`). It runs
+standard GGUFs and LittleBit-format GGUFs.
+
+That runtime build sets `LLAMA_BUILD_UI=OFF`, so it has **no built-in web page** —
+`GET /` is a 404 — which is why the zip carries `ui/index.html` and the launcher
+passes `--path ui`. The artifact also contains `llama-quantize.exe`; the chat zip
+does not ship it. No gate, reflex router or skill pack is here: those are Python and
+live in the console zip / Linux console.
 
 ## What has been measured
 
@@ -136,23 +156,54 @@ extracting the built zip into an empty directory and running
 downloaded model and `LITTLEBIT_PORT=18080`:
 
 - `/health` returned `200` 3 seconds after the launcher started;
-- `GET /` returned `200`, 1,302 bytes of gzip HTML for the upstream chat page;
+- `GET /` returned `200`, 7,862 bytes — the bundled chat page (`<title>LittleBit Hermes`);
 - `POST /v1/chat/completions` (with `chat_template_kwargs.enable_thinking=false`)
-  answered `"content": "hello"` from model `littlebit`, fingerprint
-  `b12257-17701e48d`;
+  answered `"content": "Hello! 🌸"` from model `littlebit`, fingerprint
+  `b12257-17701e48`;
 - the launcher printed its start message and the server log, and did not delete
   the pre-existing model file when its hash check was unavailable.
 
-The released zip is 19,140,241 bytes (47,337,835 bytes / 26 files uncompressed,
-SHA-256 `5f3c507c5e966daf2a6770d0c470d9bff52c992a228377cc0c54b0ff74443cc5`).
-`tests/test_windows_zip.py` checks the contents (server exe, DLLs, CRLF batch
-files, model URL and SHA match `scripts/get-model.sh`, `SHA256SUMS` matches the
-zip); it skips when no built zip is present, as on CI.
+The released zip is 4,478,558 bytes, 7 files: `llama-server.exe`, `ui/index.html`,
+`start-littlebit.bat`, `open-browser.bat`, `README.txt`, `LICENSE-llama.cpp`, and
+SHA-256 `1becaee04019b5552fcce859f7d63696a46d84feb759a52d180dcc58eb26c79a`.
+`tests/test_windows_zip.py` checks the contents (server exe, no DLLs in the patched
+layout, ui page, `--path` in the launcher, CRLF batch files, model URL and SHA match
+`scripts/get-model.sh`, `SHA256SUMS` matches the zip); it skips when no built zip is
+present, as on CI.
+
+## Real Windows run (GitHub `windows-latest`)
+
+`.github/workflows/windows-server.yml` runs on a GitHub-hosted Windows runner (run
+50212743759, `aecb15c`, `success`). It does two things:
+
+1. **Builds and smokes the server.** `cmake -S runtime` applies the LittleBit patch to
+   llama.cpp b12257 (the `*.patch` rule in `.gitattributes` keeps the patch LF; the runner's default
+   `core.autocrlf=true` had made `git apply` fail on every hunk), builds static x64
+   `llama-server.exe` (10,913,280 B) and `llama-quantize.exe` with MSVC 19.52.37032.0.
+   `--version` prints `0.9.0-dev (build 12257, commit 17701e48)`. It downloads
+   Qwen3-0.6B with `Invoke-WebRequest`, checks SHA-256 `ac2d9771…`, starts the server
+   on `127.0.0.1:8080`, gets `/health` `{"status":"ok"}`, and posts one completion:
+   `content: "Hello! 🌸"`, `model: littlebit`, fingerprint `b12257-17701e48`.
+2. **Runs the launcher end to end, no pre-supplied model.** The step assembles the zip's
+   exact layout (patched `llama-server.exe`, `start-littlebit.bat`, `open-browser.bat`,
+   `ui/index.html`), sets only `LITTLEBIT_NO_BROWSER=1` and `LITTLEBIT_PORT=18300`, and
+   runs `cmd /c start-littlebit.bat`. The log shows the launcher's own words — `first
+   run: downloading Qwen3-0.6B (378 MB)` then `is starting on
+   http://127.0.0.1:18300/` — with no "certutil could not hash" line, i.e. `curl.exe`
+   completed the 378 MiB download, `certutil -hashfile` matched the pinned SHA-256, the
+   `.part` was moved into place and the server started with `--path ui`. Then `/health`
+   `200`, `GET /` `200` 8,037 bytes with `<title>LittleBit Hermes`, and a completion
+   `"Hello! 🌸"` from `model: littlebit`.
+
+That is a cloud Windows Server VM with an ordinary internet connection, not a physical
+laptop, and the browser was suppressed — but the launcher's download branch, the
+certutil match path and the bundled chat page are now observed on real Windows.
 
 ## Windows 11 run (QEMU/KVM, tiny11)
 
 Inside a running Windows 11 tiny11 guest with no route to the host except a
-read-only file share, using the released zip:
+read-only file share, using the earlier **stock** build of the zip (the current
+release ships the patched server and `ui/`, so file count differs):
 
 - the zip was fetched into the guest from the share (19,140,052 bytes, the pre-fix build before `--ssl-no-revoke`) and
   extracted with Windows' own `tar` — 26 files, the same list as the Wine run;
@@ -204,15 +255,15 @@ time on Windows:
 
 ## What has NOT been verified
 
-- **No physical Windows machine.** It has run on a Windows 11 guest in
-  QEMU/KVM (above) and under Wine; no laptop or desktop has run it, so the
-  README support line stays at Linux.
-- The **download branch** does not complete yet in the Windows 11 guest: curl
-  exited 35 on the certificate-revocation check (now fixed with
-  `--ssl-no-revoke`), and with the flag the 307 was not followed through the
-  guest's egress proxy. So a finished 378 MiB download and the **certutil
-  SHA-256 match path** are still unobserved on Windows — Wine's `curl.exe` and
-  `powershell.exe` do not exist, and its `certutil` is a stub that prints nothing.
+- **No physical Windows machine.** It has run on a GitHub `windows-latest` runner
+  (Windows Server VM), on a Windows 11 guest in QEMU/KVM (above) and under Wine; no
+  laptop or desktop has run it, so the README support line stays at Linux.
+- The **download branch through the QEMU guest's proxy** still does not complete: curl
+  exited 35 on the revocation check (fixed with `--ssl-no-revoke`), and with the flag
+  the 307 was not followed through the guest's egress proxy. On the real-connection
+  Windows runner, though, the launcher's `curl.exe` download and the **certutil
+  SHA-256 match path** both completed (above); Wine's `curl.exe`/`powershell.exe` do
+  not exist, and its `certutil` is a stub that prints nothing.
 - `open-browser.bat` (4 lines: wait, then open `http://127.0.0.1:%PORT%/`) has
   not been run under Wine; it was skipped with `LITTLEBIT_NO_BROWSER=1`.
 - The server has only been run with the default Qwen3-0.6B; other GGUFs are
