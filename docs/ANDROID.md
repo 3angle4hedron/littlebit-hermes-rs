@@ -1,7 +1,7 @@
 # Android app
 
 **Download:** [`littlebit-hermes.apk`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes.apk)
-from the v0.1.3 release — 5.1 MB, arm64, sha256 `a5e07f7882d68aa1b61e907ad152200206da4e9515c038319679df3494840f09`.
+from the v0.1.3 release — 5.1 MB, arm64, sha256 `39625f4f1dac1a8431c1eba73ec750283ed79041a215c4723504ca2ff84fe864`.
 Ran on a **Galaxy S25 Ultra (SM-S938W, Android 17, arm64-v8a)**: `adb install -r`
 → first launch download → `/health` ok → a ticket gets the skill's JSON, anything
 else gets `ABSTAIN: no_matching_skill`. Details below.
@@ -242,7 +242,7 @@ matched**. At `temperature: 0` the same ten gave one answer, ten times:
 
 `chat.html` now sends `temperature: 0` for the gated skill call, so "JSON OK"
 means the same thing twice on this phone. `tests/test_android_chat_temperature.py`
-pins it. The APK rebuilt from that (`5,141,223 B`, sha256 `a5e07f78…`, same debug
+pins it. The APK rebuilt from that (`5,141,223 B`, sha256 `39625f4f…`, same debug
 signer) installs over the previous one with `adb install -r` and passes
 `scripts/android-smoke.sh` on the S25.
 
