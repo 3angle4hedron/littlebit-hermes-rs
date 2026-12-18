@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the arm64 APK on a USB-attached phone, launch it, and wait for /health.
 #
-#   scripts/android-smoke.sh [path/to/littlebit-hermes.apk] [--timeout 120] [--port N]
+#   scripts/android-smoke.sh [path/to/littlebit-hermes.apk] [--timeout 180] [--port N]
 #
 # The four commands this replaces are in docs/ANDROID.md under "Install on a
 # phone". It refuses to guess: no device, an "unauthorized" device (RSA prompt
@@ -11,7 +11,7 @@
 set -euo pipefail
 
 APK="android-app/build/littlebit-hermes.apk"
-TIMEOUT=120
+TIMEOUT=180
 PORT=""
 while [ $# -gt 0 ]; do
   case "$1" in

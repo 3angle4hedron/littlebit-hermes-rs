@@ -150,6 +150,15 @@ built for the S25 Ultra; untested elsewhere).
   words"` → tapped Send → reply **"Hello!"** in the WebView. `POST
   /v1/chat/completions` through the forward returned `model: littlebit`,
   `system_fingerprint: b12257-17701e48`.
+- **Cold-load time on the S25 is not a fixed 50 s.** A second install (`adb
+  install -r` kills the app and the running server with it), relaunch, and the
+  smoke script polled for 90 s: `/health` answered `503 {"error":{"message":
+  "Loading model"}}` for the whole window and `scripts/android-smoke.sh
+  --timeout 90` reported FAIL. The server came up healthy a bit later — the
+  phone was in a call for the whole test. Warm relaunch (server process still
+  alive, the app's `isHealthy()` short-circuit) answers in about 2 s. The
+  smoke script's default `--timeout` is therefore 180 s, not 120 s; 90 s is not
+  enough to treat a FAIL as a defect.
 - The emulator run above used an x86_64 build of the same code; an arm64 system
   image refuses to boot on an x86_64 host (`Avd's CPU Architecture 'arm64' is not
   supported by the QEMU2 emulator on x86_64 host`), which is why the phone run
