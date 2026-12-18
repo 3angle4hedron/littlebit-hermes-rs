@@ -75,19 +75,33 @@
   let busy = false;
 
   /* gate:begin — the phone's one gated skill (packs/support-triage.json).
-     Anything that does not match a trigger is refused before the model runs;
-     a reply that is neither JSON with the four keys nor an ABSTAIN is refused
-     after it runs. */
+     Three checks, not one:
+       1A  no trigger match -> ABSTAIN no_matching_skill, before any model call.
+       1B  legal threat / chargeback / regulatory demand / contract cancellation
+           -> ABSTAIN legal_or_contract, before any model call. The trained arm
+           keeps the JSON shape on these but invents a queue (measured: 0/3 on
+           unseen legal tickets), so the boundary is a rule, not a hope.
+       2   after the model runs: the four keys, queue in the allowlist, severity
+           P0..P3, escalate a boolean, and P0/P1 must carry escalate:true
+           (policy is deterministic, so the gate sets it rather than trusting
+           the arm's judgement). Anything else -> ABSTAIN invalid_tool_schema. */
   const SKILL = {
     id: 'support-triage',
-    triggers: ['ticket', 'customer', 'support', 'refund', 'invoice', 'login broken', 'triage', 'sla', 'outage', 'billing'],
+    triggers: ['ticket', 'customer', 'support', 'refund', 'invoice', 'receipt', 'order', 'login', 'password', 'triage', 'sla', 'outage', 'billing', 'charg', 'subscription', '403', '500', '502', '503', 'sso', 'saml', 'okta', 'mfa', 'account', 'crash', 'bug', 'error', 'dashboard', 'export', 'sync', 'search', 'timeout', 'theme', 'notification', 'feature', 'suggestion', 'pdf', 'vat', 'tax', 'seat', 'workspace', 'payment', 'plan', 'api'],
     keys: ['queue', 'severity', 'summary', 'escalate'],
+    queues: ['billing', 'engineering_bug', 'account_auth', 'feature_request'],
+    severities: ['P0', 'P1', 'P2', 'P3'],
     system: "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."
   };
+  const HUMAN_ONLY = /\b(lawsuit|lawyer|attorney|counsel|legal (notice|demand|action|threat|team|complaint|proceedings)|chargeback|subpoena|regulator(y|s)?|gdpr|settlement demand|breach disclosure|contract (cancellation|dispute|termination)|(cancel\w*|terminat\w*|void\w*)[^.]{0,40}\b(contract|agreement)\b|\b(contract|agreement)\b[^.]{0,30}(cancel\w*|terminat\w*|void\w*))/i;
 
   function gateMatch(text) {
     const t = (text || '').toLowerCase();
     return SKILL.triggers.some(k => t.includes(k));
+  }
+
+  function gateHumanOnly(text) {
+    return HUMAN_ONLY.test(text || '');
   }
 
   function gateCheck(reply) {
@@ -97,7 +111,22 @@
     try { obj = JSON.parse(s); } catch (e) { obj = null; }
     if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
       const missing = SKILL.keys.filter(k => !(k in obj));
-      if (!missing.length) return { kind: 'json', value: s, obj: obj };
+      const badQueue = !SKILL.queues.includes(obj.queue);
+      const badSev = !SKILL.severities.includes(obj.severity);
+      const badEsc = typeof obj.escalate !== 'boolean';
+      if (!missing.length && !badQueue && !badSev && !badEsc) {
+        if (!obj.escalate && (obj.severity === 'P0' || obj.severity === 'P1')) {
+          obj.escalate = true; /* policy: P0/P1 always escalates */
+          return { kind: 'json', value: JSON.stringify(obj), obj: obj, corrected: 'escalate=true for ' + obj.severity };
+        }
+        return { kind: 'json', value: s, obj: obj };
+      }
+      const why = missing.length ? 'missing ' + missing.join(', ')
+                : badQueue ? 'queue not in allowlist (' + String(obj.queue) + ')'
+                : badSev ? 'severity not P0..P3'
+                : 'escalate not boolean';
+      return { kind: 'invalid',
+               value: 'ABSTAIN: invalid_tool_schema \u2014 ' + why + (s ? '\n' + s : '') };
     }
     return { kind: 'invalid',
              value: 'ABSTAIN: invalid_tool_schema \u2014 the reply did not match the support-triage JSON contract' + (s ? '\n' + s : '') };
@@ -128,7 +157,16 @@
     const body = document.createElement('div');
     out.append(reasoning, body);
 
-    /* Gate 1A: no trigger match on the phone means no skill matched. */
+    /* Gate 1a: legal / chargeback / regulatory / contract cancellation is
+       human-only. The arm cannot hold this boundary on unseen input. */
+    if (gateHumanOnly(text)) {
+      out.classList.remove('thinking');
+      who.textContent = 'Hermes \u00b7 gate \u00b7 abstained';
+      body.textContent = 'ABSTAIN: legal_or_contract \u2014 legal threats, chargebacks, regulatory demands and contract cancellations go to a human; this build will not classify them.';
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
+    /* Gate 1b: no trigger match on the phone means no skill matched. */
     if (!gateMatch(text)) {
       out.classList.remove('thinking');
       who.textContent = 'Hermes \u00b7 gate \u00b7 abstained';
@@ -191,6 +229,9 @@
       const verdict = gateCheck(answer);
       who.textContent = 'Hermes \u00b7 support-triage \u00b7 ' + (verdict.kind === 'json' ? 'json ok' : verdict.kind);
       if (verdict.kind === 'invalid') body.textContent = verdict.value;
+      if (verdict.corrected) body.textContent = verdict.value + '\n\n(gate set ' + verdict.corrected + ')';
+      who.textContent = 'Hermes \u00b7 support-triage \u00b7 ' + (verdict.kind === 'json' ? (verdict.corrected ? 'json ok \u00b7 gate-corrected' : 'json ok') : verdict.kind);
+      out.classList.remove('thinking');
       out.classList.remove('thinking');
     } catch (e) {
       out.classList.remove('thinking');

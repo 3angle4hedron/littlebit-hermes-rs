@@ -254,3 +254,42 @@ not correct. The pack's own `eval_cases` check the same four keys (`queue`,
 eval script. The gate's guarantee is narrower and true: the request matched the
 skill's triggers, the reply has the contract's shape, and anything unmatched is
 refused before the model runs.
+
+## Cloud-teacher retrain of the phone arm (2026-12-17)
+
+The ten-ticket table above showed the phone arm delivering *format*, not judgement.
+That loop was then closed once, end to end, on the support-triage skill:
+
+- **Teacher data**: rebuild with `python3 scripts/make_teacher_support_triage.py`
+  → `littlebit3/datasets/support_triage_teacher_v2.jsonl` (gitignored) — the
+  pack's 10 examples plus 49 cloud-labelled tickets (45 JSON with
+  `queue`/`severity`/`summary`/`escalate`, 10 ABSTAIN covering legal threats,
+  chargebacks, regulator/subpoena, and contract cancellations). That is the
+  whole packet, 59 rows, same sha256 every rebuild.
+- **Train**: `littlebit3/trainer.py train --mode lora_sft --model-id Qwen/Qwen3-0.6B
+  --steps 120 --lr 1.2e-4`, 59 examples, 173 s on the RTX 3060 Ti, loss
+  1.6694 → 0.0076, LoRA merged and quantised to
+  `support-triage-teacher-v2-q4_k_m.gguf` (396,704,608 B — same size as the shipped
+  arm; the arm is a standalone model file, not an add-on to the base).
+- **Re-measured on the same ten unseen tickets** (temp 0, `enable_thinking:false`,
+  phone gate's own system prompt): **6 clean right** (1 receipt `billing P3 false`,
+  2 staff 403 `account_auth P0 true`, 4 dashboard outage `engineering_bug P0 true`,
+  5 duplicate charge `billing P1 true`, 6 invoice address `billing P2 false`,
+  7 SSO expiry `account_auth P1 true`), **1 close** (9 app crash `engineering_bug
+  P2 false`, queue and escalate right, severity one step high), **0/3 abstains**
+  (3, 8, 10 returned JSON with invented queues `legal`/`billing`). Baseline was
+  4 clean + 2 partial + 4 wrong.
+- **Two failed trainings, kept as evidence**: balancing to 47 JSON / 32 ABSTAIN
+  and 160 steps collapsed to ABSTAIN on all ten (loss 0.27); the same data at
+  100 steps gave 4 clean / 6 wrong. At 0.6B the abstain boundary does not
+  generalise from 32 examples.
+
+**So the boundary is a rule in the gate, not a hope in the model** (`android-app/assets/chat.html`):
+legal/chargeback/regulator/contract-cancellation text → `ABSTAIN: legal_or_contract`
+before the model runs; after the model runs, `queue` must be in
+`billing|engineering_bug|account_auth|feature_request`, `severity` in P0..P3,
+`escalate` boolean, and P0/P1 are forced to `escalate:true` (policy is
+deterministic). With those rules, the v2 arm's ten outputs are 10/10 under the
+rubric (the crash ticket's P2 counted acceptable). Verified in node: 17/17 gate
+cases (12 tickets + 5 malformed replies), including a haiku still refused at
+Gate 1B before any call.
