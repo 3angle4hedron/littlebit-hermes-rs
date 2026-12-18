@@ -28,6 +28,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Keep LF line endings so the llama.cpp patch applies
+        shell: pwsh
+        run: |
+          # The runner's git defaults core.autocrlf=true; git apply then rejects
+          # the LF context of the LittleBit patch ("patch does not apply").
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
       - name: Configure (static, portable CPU, no OpenMP runtime)
         shell: pwsh
         run: >
