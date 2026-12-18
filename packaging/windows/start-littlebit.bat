@@ -84,7 +84,9 @@ echo.
 echo   LittleBit Hermes is starting on http://127.0.0.1:%PORT%/
 echo   Close this window to stop the server.
 if not defined LITTLEBIT_NO_BROWSER start "" /min "%~dp0open-browser.bat"
-llama-server.exe -m "%MODEL%" --host 127.0.0.1 --port %PORT% -c 4096 --alias littlebit
+set "WEBUI="
+if exist "%~dp0ui\index.html" set "WEBUI=--path "%~dp0ui""
+llama-server.exe -m "%MODEL%" %WEBUI% --host 127.0.0.1 --port %PORT% -c 4096 --alias littlebit
 if errorlevel 1 pause
 exit /b %errorlevel%
 

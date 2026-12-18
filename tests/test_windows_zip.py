@@ -23,13 +23,25 @@ class WindowsZip(unittest.TestCase):
     def test_contents(self):
         with zipfile.ZipFile(ZIP) as z:
             names = set(z.namelist())
-            for need in ("llama-server.exe", "llama-server-impl.dll", "llama.dll",
-                         "llama-common.dll", "ggml.dll", "ggml-base.dll", "libomp.dll",
-                         "mtmd.dll", "start-littlebit.bat", "open-browser.bat",
-                         "README.txt"):
-                self.assertIn(need, names)
-            self.assertTrue(any(n.startswith("ggml-cpu-") and n.endswith(".dll")
-                                for n in names))
+            patched = "ui/index.html" in names
+            common = ("llama-server.exe", "start-littlebit.bat", "open-browser.bat",
+                      "README.txt")
+            if patched:
+                # Static LittleBit-patched runtime build + bundled chat page.
+                for need in common + ("ui/index.html", "LICENSE-llama.cpp"):
+                    self.assertIn(need, names)
+                self.assertFalse(any(n.endswith(".dll") for n in names),
+                                 "the patched build is static; no DLLs should ship")
+                readme = z.read("README.txt").decode("utf-8")
+                self.assertIn("LittleBit-patched", readme)
+                self.assertIn("ui/index.html", readme)
+            else:
+                for need in common + ("llama-server-impl.dll", "llama.dll",
+                                      "llama-common.dll", "ggml.dll", "ggml-base.dll",
+                                      "libomp.dll", "mtmd.dll"):
+                    self.assertIn(need, names)
+                self.assertTrue(any(n.startswith("ggml-cpu-") and n.endswith(".dll")
+                                    for n in names))
             self.assertFalse(any(n.startswith(("llama-bench", "llama-quantize"))
                                  for n in names), "dev tools should not ship")
             for bat in ("start-littlebit.bat", "open-browser.bat"):
@@ -40,8 +52,13 @@ class WindowsZip(unittest.TestCase):
             self.assertIn(_model_sha(), starter)
             self.assertIn("huggingface.co/unsloth/Qwen3-0.6B-GGUF", starter)
             self.assertIn("certutil -hashfile", starter)
-            self.assertEqual(z.read("llama-server-impl.dll")[:2], b"MZ")
+            self.assertEqual(z.read("llama-server.exe")[:2], b"MZ")
             self.assertGreater(z.getinfo("llama-server.exe").file_size, 1024)
+            if patched:
+                self.assertIn("--path", starter)
+                self.assertIn("ui\\index.html", starter)
+            else:
+                self.assertEqual(z.read("llama-server-impl.dll")[:2], b"MZ")
 
     def test_no_python_or_linux_binaries(self):
         with zipfile.ZipFile(ZIP) as z:
