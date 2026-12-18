@@ -67,7 +67,33 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   if body=$(curl -s -m 3 "http://127.0.0.1:$PORT/health" 2>/dev/null) && [ -n "$body" ]; then
     echo "health: $body"
     case "$body" in
-      *'"status":"ok"'*|*'"status": "ok"'*) echo "== android smoke: PASS"; exit 0 ;;
+      *'"status":"ok"'*|*'"status": "ok"'*)
+        echo "== chat probe: POST /v1/chat/completions"
+        # Same as the phone's own chat page: Qwen3 spends its budget in
+        # reasoning_content unless enable_thinking is false, which leaves
+        # content empty and finish_reason=length. Retry without the kwarg at a
+        # larger cap for servers that ignore chat_template_kwargs.
+        content=""
+        for PROBE in \
+          '{"model":"littlebit","messages":[{"role":"user","content":"Say hello in three words"}],"max_tokens":64,"chat_template_kwargs":{"enable_thinking":false}}' \
+          '{"model":"littlebit","messages":[{"role":"user","content":"Say hello in three words"}],"max_tokens":512}'; do
+          if reply=$(curl -s -m 120 "http://127.0.0.1:$PORT/v1/chat/completions" \
+              -H "Content-Type: application/json" -d "$PROBE" 2>/dev/null); then
+            content=$(printf "%s" "$reply" | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+print((((d.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip())' 2>/dev/null || true)
+            [ -n "$content" ] && break
+          fi
+        done
+        if [ -n "$content" ]; then
+          echo "chat: $content"
+          echo "== android smoke: PASS"
+          exit 0
+        fi
+        echo "chat: empty or unparseable reply from /v1/chat/completions" >&2
+        echo "== android smoke: FAIL — /health was ok but the server did not answer a completion" >&2
+        exit 1
+        ;;
     esac
   fi
   sleep 2

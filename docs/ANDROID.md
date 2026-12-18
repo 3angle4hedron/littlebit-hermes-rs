@@ -47,11 +47,18 @@ adb install -r littlebit-hermes.apk
 adb shell am start -n com.littlebit.hermes/.MainActivity
 ```
 
-Or one command for all three steps plus the `/health` wait:
+Or one command for all three steps plus the `/health` wait and a chat probe:
 `scripts/android-smoke.sh [path/to/littlebit-hermes.apk] [--port N]` — it exits 2
 with a line saying why when the phone is absent, unauthorized, or twice-attached,
-picks a free host port for the forward unless `--port` is given, and only exits 0
-when `/health` on that port answers `{"status":"ok"}`.
+picks a free host port for the forward unless `--port` is given, waits for
+`/health` to answer `{"status":"ok"}`, then posts one tiny completion
+(`"Say hello in three words"`, `max_tokens 64`, `chat_template_kwargs.
+enable_thinking=false` — the same pair the phone's chat page sends; without it
+Qwen3 spends the budget in `reasoning_content` and `content` comes back empty
+with `finish_reason=length`) to `/v1/chat/completions`, retries once without the
+kwarg at 512 tokens for servers that ignore it, and exits 0 only if the reply
+is non-empty. A healthy server that cannot answer a completion is a FAIL, not a
+PASS. Measured on the released APK on an S25 Ultra: `chat: Hi! 🌟`, PASS.
 
 3. The first launch downloads the 378 MiB model with a progress bar and starts the
    server when the SHA-256 matches. To check from the computer without looking at the

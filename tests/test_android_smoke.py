@@ -43,5 +43,12 @@ class TestAndroidSmoke(unittest.TestCase):
         self.assertIn("unauthorized", r.stderr)
 
 
+
+    def test_script_probes_a_completion_after_health(self) -> None:
+        src = SCRIPT.read_text()
+        self.assertIn("/v1/chat/completions", src)
+        self.assertIn("chat probe", src)
+
+
 if __name__ == "__main__":
     unittest.main()
