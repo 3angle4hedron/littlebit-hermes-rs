@@ -25,6 +25,11 @@ the trainer and the `media/` job store / Media Studio, on the official CPython 3
 rights. Everything the console imports is stdlib-only, so the embeddable interpreter is
 the whole Python dependency (see Media Studio below for what it cannot do).
 
+Published as a v0.1.3 release asset — download it, no build:
+`littlebit-hermes-console-windows-x86_64.zip` (33,579,793 bytes, sha256
+`fbda7e439f30dd1f72ac5d5080c8ec8ec5f781e90b1fdab7154958a45fb0514a`). To rebuild
+from the tree:
+
 ```sh
 packaging/windows/build-console-zip.sh
 # -> dist/windows-x86_64/littlebit-hermes-console-windows-x86_64.zip
@@ -32,8 +37,8 @@ packaging/windows/build-console-zip.sh
 
 Both downloads are SHA-256 pinned in the script (`python-3.12.10-embed-amd64.zip`,
 `4acbed6d…`; `llama-b12257-bin-win-cpu-x64.zip`, `9dbb472a…`); `PYTHON_EMBED_ZIP` /
-`LLAMA_WIN_ZIP` reuse local copies. The built zip is 30,966,166 bytes (164 files,
-74,150,560 bytes uncompressed, sha256 `8e9e817d73522fc954eb0c5404ade8b5608cd227c3a8391453f3befa259feff5`):
+`LLAMA_WIN_ZIP` reuse local copies. The built zip is 33,579,793 bytes (204 files,
+77,179,726 bytes uncompressed, sha256 `fbda7e439f30dd1f72ac5d5080c8ec8ec5f781e90b1fdab7154958a45fb0514a`), which is the asset on the v0.1.3 release:
 
 ```
 python\            CPython 3.12.10 embeddable-amd64 (python.exe, python312.dll, python312.zip)
@@ -60,8 +65,9 @@ starts the console alone.
 directory, `LITTLEBIT_HUB_PORT=11458 LITTLEBIT_NO_LLAMA=1 LITTLEBIT_NO_BROWSER=1
 wine cmd /c start-console.bat`:
 
-- `GET /` returned `200`, 63,415 bytes — the Mission Control HTML, including the PWA
-  manifest link (69,699 bytes after Media Studio);
+- `GET /` returned `200`, 70,817 bytes — the Mission Control HTML, including the PWA
+  manifest link (re-run on the rebuilt 33,579,793-byte asset: `GET /` 200 70,817,
+  `/api/status` 200, `/api/media/catalog` 200);
 - `GET /api/status`, `/api/models` and `/api/hardware` returned `200` JSON;
 - the console printed `A LittleBit Of Hermes Mission Control running at
   http://127.0.0.1:11458`;

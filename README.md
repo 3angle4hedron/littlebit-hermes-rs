@@ -246,10 +246,12 @@ in an `ABSTAIN:` line. The cases are the packs' own smoke tests, not a benchmark
 with "not measured".
 
 Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Windows
-x86_64 has two zips (`packaging/windows/`): a chat-only one (llama-server + chat
-page) and a console one (embeddable CPython 3.12 + `hub/ reflex/ packs/` + the
-same stock server) exercised under Wine 12, not yet on a physical Windows machine —
-see `docs/WINDOWS.md`. Android has a buildable APK (`android-app/`, run on an
+x86_64 has two zips, both on the [v0.1.3 release](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/tag/v0.1.3):
+a chat-only one (`littlebit-hermes-windows-x86_64.zip`, llama-server + chat page) and a
+**console** one (`littlebit-hermes-console-windows-x86_64.zip`, embeddable CPython 3.12 +
+`hub/ reflex/ packs/` + the same stock server) exercised under Wine 12, not yet on a
+physical Windows machine — see `docs/WINDOWS.md`. Build inputs and scripts are in
+`packaging/windows/`. Android has a buildable APK (`android-app/`, run on an
 Android 13 emulator and on a Galaxy S25 Ultra, Android 17); the ADB shell deploy stays in
 `android-bundle/`, and the APK is **chat-only** — no gate, no skill runtime.
 macOS is untested.
