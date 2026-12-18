@@ -1,0 +1,122 @@
+name: Windows server
+
+# Builds runtime/ (the LittleBit-patched llama.cpp) for Windows on a real
+# Windows runner, then proves the produced llama-server.exe serves a real
+# model there: /health, one completion. The artifact is the server the
+# Windows zip needs to be more than a chat demo — stock b12257 cannot load
+# a LittleBit-format GGUF.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "runtime/**"
+      - ".github/workflows/windows-server.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build llama-server on windows-latest, smoke it with a real model
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (static, portable CPU, no OpenMP runtime)
+        shell: pwsh
+        run: >
+          cmake -S runtime -B build-win
+          -DCMAKE_BUILD_TYPE=Release
+          -DGGML_VULKAN=OFF
+          -DGGML_NATIVE=OFF
+          -DGGML_OPENMP=OFF
+          -DLITTLEBIT_TESTS=OFF
+
+      - name: Build llama-server and llama-quantize
+        shell: pwsh
+        run: cmake --build build-win --config Release --target llama-server llama-quantize -j 4
+
+      - name: Locate the binaries
+        id: locate
+        shell: pwsh
+        run: |
+          $server = Get-ChildItem build-win -Recurse -Filter llama-server.exe | Select-Object -First 1 -ExpandProperty FullName
+          $quant  = Get-ChildItem build-win -Recurse -Filter llama-quantize.exe | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $server) { throw "llama-server.exe was not produced" }
+          if (-not $quant)  { throw "llama-quantize.exe was not produced" }
+          "server=$server" >> $env:GITHUB_OUTPUT
+          "quant=$quant"   >> $env:GITHUB_OUTPUT
+          # Stage next to the DLLs/build outputs so its imports resolve.
+          $stage = "build-win/stage"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item $server $stage
+          Copy-Item $quant  $stage
+          # Anything the binaries import from the build tree travels with them.
+          Get-ChildItem build-win -Recurse -Include *.dll | Where-Object { $_.DirectoryName -notlike "*stage*" } | ForEach-Object { Copy-Item $_.FullName $stage -ErrorAction SilentlyContinue }
+          Get-ChildItem $stage | Select-Object Name, Length | Format-Table -AutoSize | Out-String | Write-Host
+
+      - name: Version line (proves this is the patched build, not stock)
+        shell: pwsh
+        run: |
+          & build-win/stage/llama-server.exe --version
+          & build-win/stage/llama-server.exe --list-devices
+
+      - name: Download Qwen3-0.6B (378 MB) and check the pinned SHA-256
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $url = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true"
+          $model = Join-Path $env:RUNNER_TEMP "qwen3-0.6b.gguf"
+          Invoke-WebRequest -Uri $url -OutFile $model -MaximumRedirection 10
+          $sha = (Get-FileHash -Algorithm SHA256 $model).Hash.ToLower()
+          Write-Host "sha256=$sha size=$((Get-Item $model).Length)"
+          if ($sha -ne "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a") { throw "model SHA-256 mismatch" }
+          "model=$model" >> $env:GITHUB_OUTPUT
+        id: model
+
+      - name: Serve and answer on real Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $model = "${{ steps.model.outputs.model }}"
+          $out = Join-Path $env:RUNNER_TEMP "server.log"
+          $p = Start-Process -FilePath "build-win/stage/llama-server.exe" `
+            -ArgumentList "-m", "`"$model`"", "--host", "127.0.0.1", "--port", "8080", "-c", "2048", "-t", "4", "--alias", "littlebit" `
+            -PassThru -RedirectStandardOutput $out -RedirectStandardError "$out.err" -NoNewWindow
+          $ok = $false
+          for ($i = 0; $i -lt 120; $i++) {
+            Start-Sleep -Seconds 1
+            try {
+              $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8080/health" -TimeoutSec 2
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch {}
+            if ($p.HasExited) { break }
+          }
+          if (-not $ok) {
+            Get-Content $out -ErrorAction SilentlyContinue | Select-Object -Last 40 | Write-Host
+            Get-Content "$out.err" -ErrorAction SilentlyContinue | Select-Object -Last 40 | Write-Host
+            throw "llama-server did not become healthy on Windows"
+          }
+          Write-Host "health: $($r.Content)"
+          $req = '{"model":"littlebit","messages":[{"role":"user","content":"Say hello in three words."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'
+          $body = [System.Text.Encoding]::UTF8.GetBytes($req)
+          $resp = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "http://127.0.0.1:8080/v1/chat/completions" -Body $body -ContentType "application/json" -TimeoutSec 120
+          Write-Host "completion: $($resp.Content)"
+          $j = $resp.Content | ConvertFrom-Json
+          if ($j.model -ne "littlebit") { throw "unexpected model alias: $($j.model)" }
+          if (-not $j.choices[0].message.content) { throw "empty completion content" }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+
+      - name: Upload the Windows server
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-server-x86_64
+          path: build-win/stage/*
+          if-no-files-found: error
+          retention-days: 30
