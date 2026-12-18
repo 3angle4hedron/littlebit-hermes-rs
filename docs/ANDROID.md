@@ -196,6 +196,19 @@ built for the S25 Ultra; untested elsewhere).
   volcanoes` → `HERMES · GATE · ABSTAINED` and `ABSTAIN: no_matching_skill`
   before any model call. `tests/test_android_gate.py` runs the same two
   functions under node (trigger match, JSON keys, missing key, abstain).
+- **Driving the gate from adb** (no accessibility service, no JS bridge):
+  `adb shell input tap` on the input box, `adb shell input text`, tap Send,
+  `adb exec-out screencap`. Re-run independently on the same phone and the
+  released `f9137561…` APK: `Triage this ticket: card charged twice on
+  subscription 4419` → `HERMES · SUPPORT-TRIAGE · JSON OK` with `{"queue":
+  "billing", "severity": "P2", "summary": "Duplicate card charge reported on
+  subscription 4419", "escalate": false}`; `Write a haiku about volcanoes` →
+  `HERMES · GATE · ABSTAINED` and `ABSTAIN: no_matching_skill` naming the ten
+  triggers. `uiautomator dump` cannot see WebView DOM nodes, so taps are the
+  only scripted route — coordinates differ per device.
+  ![Support-triage reply on the S25 Ultra](media/android-gate-triage.png)
+  ![ABSTAIN reply on the S25 Ultra](media/android-gate-abstain.png)
+
 - The emulator run above used an x86_64 build of the same code; an arm64 system
   image refuses to boot on an x86_64 host (`Avd's CPU Architecture 'arm64' is not
   supported by the QEMU2 emulator on x86_64 host`), which is why the phone run
