@@ -25,6 +25,25 @@ LOG_DIR = PROJECT_ROOT / "hub" / "logs"
 # LITTLEBIT_BIN points at a llama-server built anywhere; its directory wins.
 _env_bin = os.environ.get("LITTLEBIT_BIN", "").strip()
 LINUX_BIN_DIR = Path(_env_bin).expanduser().parent if _env_bin else PROJECT_ROOT / "dist" / "linux-x86_64"
+IS_WINDOWS = os.name == "nt"
+
+
+def server_binary() -> Path:
+    """The llama-server this installation should launch.
+
+    On Windows the console zip keeps the server beside app/ as llama\llama-server.exe
+    and ships no dist/linux-x86_64, so those locations are checked before the Linux one.
+    """
+    env_bin = os.environ.get("LITTLEBIT_BIN", "").strip()
+    if env_bin:
+        return Path(env_bin).expanduser()
+    if IS_WINDOWS:
+        for cand in (PROJECT_ROOT.parent / "llama" / "llama-server.exe",
+                     PROJECT_ROOT / "llama" / "llama-server.exe",
+                     PROJECT_ROOT / "dist" / "windows-x86_64" / "llama-server.exe"):
+            if cand.is_file():
+                return cand
+    return LINUX_BIN_DIR / "llama-server"
 
 def default_linux_port() -> int:
     """The local API port, read at call time ($LITTLEBIT_API_PORT, else 11435).
@@ -66,6 +85,18 @@ def _save_state(state: dict[str, Any]) -> None:
 def _pid_alive(pid: int | None) -> bool:
     if not pid or pid <= 0:
         return False
+    if IS_WINDOWS:
+        # os.kill(pid, 0) is NOT a probe on Windows: it calls TerminateProcess and
+        # would kill the very server /api/status was asked about.
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
     try:
         os.kill(pid, 0)
         return True
@@ -107,6 +138,8 @@ def _reap_port(port: int) -> bool:
     Identity is checked against the resolved executable path, never against the
     raw command line, so an unrelated shell is not collateral damage.
     """
+    if IS_WINDOWS:
+        return False  # no pgrep, no /proc; stop_server terminates the recorded pid
     try:
         out = subprocess.run(["pgrep", "-f", "--", f"--port {port}"],
                              capture_output=True, text=True, timeout=10).stdout
@@ -129,7 +162,7 @@ def _reap_port(port: int) -> bool:
             time.sleep(0.1)
         if _pid_alive(pid):
             try:
-                os.kill(pid, signal.SIGKILL)
+                os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
             except OSError:
                 pass
         killed = True
@@ -210,7 +243,7 @@ def stop_server(port: int | None = None) -> dict[str, Any]:
                     break
                 time.sleep(0.1)
             if _pid_alive(pid):
-                os.kill(pid, signal.SIGKILL)
+                os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
             stopped = True
         except Exception as e:
             return {"ok": False, "error": str(e)}
@@ -251,7 +284,7 @@ def start_server(
     if not model_path:
         return {"ok": False, "error": f"Model not found locally: {model}. Download it first with littlebit_download."}
 
-    server_bin = LINUX_BIN_DIR / "llama-server"
+    server_bin = server_binary()
     if not server_bin.is_file():
         return {"ok": False, "error": f"Runtime binary missing: {server_bin}"}
 
@@ -281,6 +314,8 @@ def start_server(
 
     use_ngl = (99 if is_massive_moe else rec["ngl"]) if ngl is None else ngl
     use_threads = rec["threads"] if threads is None else threads
+    if use_threads < 1:  # Windows: the /proc-based host probe reports 0 cores
+        use_threads = os.cpu_count() or 4
     use_ctx = rec["ctx"] if ctx is None else ctx
     use_kv = cache_type or rec["cache_type_k"]
     model_alias = alias or model_path.stem
@@ -315,15 +350,24 @@ def start_server(
             draft_path_str = str(dp)
             cmd.extend(["--model-draft", draft_path_str, "--draft-max", "8", "-ngld", str(use_ngl)])
 
+    if IS_WINDOWS:
+        # CPU-only portable build: the Vulkan/KV-cache/repack flags above are
+        # Linux-only. Keep the command to what the Windows server accepts.
+        cmd = [
+            str(server_bin), "-m", str(model_path), "--alias", model_alias,
+            "--host", host, "--port", str(port),
+            "-t", str(use_threads), "-c", str(use_ctx),
+        ]
+
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log_file = LOG_DIR / f"llama-server-{port}.log"
     fh = open(log_file, "wb")
-    proc = subprocess.Popen(
-        cmd,
-        stdout=fh,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-    )
+    popen_kwargs: dict[str, Any] = {"stdout": fh, "stderr": subprocess.STDOUT}
+    if IS_WINDOWS:
+        popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    else:
+        popen_kwargs["start_new_session"] = True
+    proc = subprocess.Popen(cmd, **popen_kwargs)
     fh.close()
 
     st = _load_state()

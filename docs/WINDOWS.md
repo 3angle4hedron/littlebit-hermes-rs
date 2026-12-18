@@ -31,8 +31,8 @@ rights. Everything the console imports is stdlib-only, so the embeddable interpr
 the whole Python dependency (see Media Studio below for what it cannot do).
 
 Published as a v0.1.3 release asset — download it, no build:
-`littlebit-hermes-console-windows-x86_64.zip` (15,807,156 bytes, sha256
-`65e15f712879d8bf996712e9fdadb04cf3083059e273bd43d3ed30a182ef3256`). Its
+`littlebit-hermes-console-windows-x86_64.zip` (15,830,225 bytes, sha256
+`56a754881637a0b8604bf93cb3203fbc658f52bfff4b79ee5bf6c875ac0c8601`). Its
 `llama\` is the LittleBit-patched `llama-server.exe` from the Windows server CI
 job, so it loads LittleBit-format GGUFs as well as standard ones; pass the build
 directory as `LITTLEBIT_WIN_SERVER_DIR` to ship that binary. Without it the script
@@ -46,8 +46,8 @@ packaging/windows/build-console-zip.sh
 Both downloads are SHA-256 pinned in the script (`python-3.12.10-embed-amd64.zip`,
 `4acbed6d…`; `llama-b12257-bin-win-cpu-x64.zip`, `9dbb472a…`); `PYTHON_EMBED_ZIP` /
 `LLAMA_WIN_ZIP` reuse local copies. With `LITTLEBIT_WIN_SERVER_DIR` set (the
-released asset) the zip is 15,807,156 bytes, 100 files, 34,317,990 bytes
-uncompressed, sha256 `65e15f712879d8bf996712e9fdadb04cf3083059e273bd43d3ed30a182ef3256`:
+released asset) the zip is 15,830,225 bytes, 104 files, 34,567,398 bytes
+uncompressed, sha256 `56a754881637a0b8604bf93cb3203fbc658f52bfff4b79ee5bf6c875ac0c8601`:
 
 ```
 python\            CPython 3.12.10 embeddable-amd64 (python.exe, python312.dll, python312.zip)
@@ -77,7 +77,7 @@ wine cmd /c start-console.bat`:
 - `GET /` returned `200`, 70,817 bytes — the Mission Control HTML, including the PWA
   manifest link (an earlier 33,579,793-byte stock-server build of the zip answered the
   same three routes — `GET /` 200 70,817, `/api/status` 200, `/api/media/catalog` 200;
-  the released zip is the 15,807,156-byte one with the patched server);
+  the released zip is the 15,830,225-byte one with the patched server and the Windows runtime_mgr);
 - `GET /api/status`, `/api/models` and `/api/hardware` returned `200` JSON;
 - the console printed `A LittleBit Of Hermes Mission Control running at
   http://127.0.0.1:11458`;
@@ -101,9 +101,18 @@ point `LITTLEBIT_MEDIA_PYTHON` at an interpreter with the generator packages (se
 Windows 11 guest image has not been re-tested with this zip. The llama branch
 (`start-console.bat` starting `llama\start-littlebit.bat`) was not exercised under
 Wine — it reuses the chat launcher that was, but the port hand-off is untested. The
-console's own Start/Stop buttons resolve `dist\linux-x86_64\llama-server` and Linux
-`/proc` paths, so on Windows start the model server with the batch file, not from the
-panel. The zip is unsigned, so SmartScreen will warn on first run.
+zip is unsigned, so SmartScreen will warn on first run.
+
+**The console's own Start/Stop on Windows (measured under Wine 12).** `runtime_mgr`
+now looks for `llama\llama-server.exe` beside `app\`, reads pids with
+`OpenProcess`/`GetExitCodeProcess` instead of `os.kill(pid, 0)` (which on Windows
+calls `TerminateProcess` — polling `/api/status` would have killed the server), skips
+the `pgrep`/`/proc` port reap, and launches with `CREATE_NO_WINDOW` and CPU-only flags.
+Run: console started with `LITTLEBIT_NO_LLAMA=1` on `:11458`, then
+`POST /api/serve {"model": "Z:\\...\\qwen3-0.6b-hermes-lb3-q4_k.gguf"}` →
+`{"ok": true, "pid": 620}`, `GET :18500/health` `{"status":"ok"}`, `/api/status`
+`running: true` and the server still healthy after, `POST /api/stop` →
+`{"ok": true, "stopped": true}`, port refuses afterwards.
 
 ## What the user does
 
