@@ -48,7 +48,9 @@ run, because neither has been run on the hardware its users actually own:
   fails `adb install -r` with a signature mismatch. It ran on an **Android 13 x86_64
   emulator** and on a **Galaxy S25 Ultra (SM-S938W, Android 17, arm64-v8a)** from
   the release APK (see `docs/ANDROID.md`); the emulator cannot stand in for a phone
-  (an arm64 AVD refuses to boot on an x86_64 host).
+  (an arm64 AVD refuses to boot on an x86_64 host). The APK downloads the
+  support-triage arm and its WebView carries one gate for that pack — one skill,
+  no ledger, no console.
 
 Never add a platform claim to the README or a doc until the hardware named in the claim
 has run it — "emulator-tested" and "Wine-tested" are the whole of what may be said

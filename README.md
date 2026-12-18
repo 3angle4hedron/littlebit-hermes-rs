@@ -254,7 +254,10 @@ and, for the chat server and launcher, on a GitHub `windows-latest` runner — n
 physical Windows machine; see `docs/WINDOWS.md`. Build inputs and scripts are in
 `packaging/windows/`. Android has a buildable APK (`android-app/`, run on an
 Android 13 emulator and on a Galaxy S25 Ultra, Android 17); the ADB shell deploy stays in
-`android-bundle/`, and the APK is **chat-only** — no gate, no skill runtime.
+`android-bundle/`. The APK carries **one gated skill** — support-triage, the same
+`packs/support-triage.json` triggers and JSON contract enforced in the WebView page;
+anything else returns `ABSTAIN: no_matching_skill`. It ships the trained arm instead
+of the base model; no ledger, no other skill, no console.
 macOS is untested.
 
 A per-user desktop entry: `./scripts/install-desktop.sh` adds **LittleBit Hermes** to

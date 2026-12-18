@@ -54,14 +54,14 @@
     </svg>
     <div>
       <h1>LittleBit Hermes</h1>
-      <div class="sub" id="sub">on this phone &middot; Qwen3-0.6B</div>
+      <div class="sub" id="sub">on this phone &middot; support-triage arm &middot; gated</div>
     </div>
   </header>
   <div id="log">
-    <div class="hint" id="hint">The model runs on this device. No account, no cloud.<br>Ask something to begin.</div>
+    <div class="hint" id="hint">The model runs on this device. No account, no cloud.<br>This build carries one gated skill: support-triage (tickets, billing, outages).<br>Anything else abstains.</div>
   </div>
   <div id="composer">
-    <textarea id="box" rows="1" placeholder="Ask anything" autocomplete="off"
+    <textarea id="box" rows="1" placeholder="Describe a ticket, or ask anything" autocomplete="off"
               autocapitalize="sentences" spellcheck="true"></textarea>
     <button id="send" type="button">Send</button>
   </div>
@@ -72,9 +72,37 @@
   const box = document.getElementById('box');
   const send = document.getElementById('send');
   const hint = document.getElementById('hint');
-  const messages = [{ role: 'system',
-    content: 'You are Hermes, a concise, friendly local assistant running on this phone. Reply in plain text.' }];
   let busy = false;
+
+  /* gate:begin — the phone's one gated skill (packs/support-triage.json).
+     Anything that does not match a trigger is refused before the model runs;
+     a reply that is neither JSON with the four keys nor an ABSTAIN is refused
+     after it runs. */
+  const SKILL = {
+    id: 'support-triage',
+    triggers: ['ticket', 'customer', 'support', 'refund', 'invoice', 'login broken', 'triage', 'sla', 'outage', 'billing'],
+    keys: ['queue', 'severity', 'summary', 'escalate'],
+    system: "You are executing the verified local Hermes skill 'Support Ticket Classification & Routing' (support). Output concise valid JSON with keys: queue, severity, summary, escalate. Start with 'ABSTAIN:' on legal threats, chargebacks, regulatory subpoenas, or contract cancellations."
+  };
+
+  function gateMatch(text) {
+    const t = (text || '').toLowerCase();
+    return SKILL.triggers.some(k => t.includes(k));
+  }
+
+  function gateCheck(reply) {
+    const s = (reply || '').trim();
+    if (/^ABSTAIN/i.test(s)) return { kind: 'abstain', value: s };
+    let obj = null;
+    try { obj = JSON.parse(s); } catch (e) { obj = null; }
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      const missing = SKILL.keys.filter(k => !(k in obj));
+      if (!missing.length) return { kind: 'json', value: s, obj: obj };
+    }
+    return { kind: 'invalid',
+             value: 'ABSTAIN: invalid_tool_schema \u2014 the reply did not match the support-triage JSON contract' + (s ? '\n' + s : '') };
+  }
+  /* gate:end */
 
   function bubble(cls, text) {
     const el = document.createElement('div');
@@ -91,7 +119,6 @@
     if (busy || !text.trim()) return;
     if (hint) hint.remove();
     bubble('user', text);
-    messages.push({ role: 'user', content: text });
     const out = bubble('bot thinking', '');
     const who = document.createElement('div');
     who.className = 'who'; who.textContent = 'Hermes';
@@ -100,6 +127,16 @@
     reasoning.className = 'reasoning'; reasoning.style.display = 'none';
     const body = document.createElement('div');
     out.append(reasoning, body);
+
+    /* Gate 1A: no trigger match on the phone means no skill matched. */
+    if (!gateMatch(text)) {
+      out.classList.remove('thinking');
+      who.textContent = 'Hermes \u00b7 gate \u00b7 abstained';
+      body.textContent = 'ABSTAIN: no_matching_skill \u2014 this phone build carries one trained skill, support-triage (ticket, customer, support, refund, invoice, login broken, triage, sla, outage, billing). That request is not covered.';
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
+    const messages = [{ role: 'system', content: SKILL.system }, { role: 'user', content: text }];
     setBusy(true);
     let answer = '', thought = '';
     try {
@@ -151,7 +188,9 @@
       }
       if (!answer) body.textContent = thought ? thought : '(the model returned nothing)';
       body.textContent = answer || body.textContent;
-      messages.push({ role: 'assistant', content: answer || thought });
+      const verdict = gateCheck(answer);
+      who.textContent = 'Hermes \u00b7 support-triage \u00b7 ' + (verdict.kind === 'json' ? 'json ok' : verdict.kind);
+      if (verdict.kind === 'invalid') body.textContent = verdict.value;
       out.classList.remove('thinking');
     } catch (e) {
       out.classList.remove('thinking');

@@ -28,11 +28,14 @@ import java.security.MessageDigest;
  * No Python, no console server, no network after the download.
  */
 public class MainActivity extends Activity {
+    // The trained support-triage arm (v0.1.3 asset) — a standalone Qwen3-0.6B
+    // fine-tune, the same 378 MiB class as the base model, not an extra file.
+    // The gate in assets/chat.html is written for this pack.
     private static final String MODEL_URL =
-            "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true";
+            "https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf";
     private static final String MODEL_SHA =
-            "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a";
-    private static final String MODEL_NAME = "qwen3-0.6b-base-q4_k_m.gguf";
+            "6033c7db7b65e60dc2fdbcd781aa757514078beb7c202d806cda60a93049619a";
+    private static final String MODEL_NAME = "fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf";
     private static final String HOST = "127.0.0.1";
     private static final int PORT = 8080;
 

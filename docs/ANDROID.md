@@ -1,14 +1,21 @@
 # Android app
 
 **Download:** [`littlebit-hermes.apk`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes.apk)
-from the v0.1.3 release — 5.1 MB, arm64, sha256 `99dfe89a4eb7bfbd417cfdb4d7c2eb1c00510e1b0116c59c5ddfaf87869fcad2`.
+from the v0.1.3 release — 5.1 MB, arm64, sha256 `f913756120424e7848c30fd49693ab85087e0008b7b9e96b2f465d8c2223bdb6`.
 Ran on a **Galaxy S25 Ultra (SM-S938W, Android 17, arm64-v8a)**: `adb install -r`
-→ first launch download → `/health` ok → chat reply "Hello!". Details below.
+→ first launch download → `/health` ok → a ticket gets the skill's JSON, anything
+else gets `ABSTAIN: no_matching_skill`. Details below.
 
-**What this build is not.** Same shape as the Windows zip: the APK bundles an arm64
-`llama-server` and a WebView chat page. There is no gate, no ledger, no skill pack in
-it — those run in the Linux Python console. The phone gets a private local chat model;
-the abstain-first runtime is not in this APK.
+**What this build is.** An arm64 `llama-server`, the trained support-triage arm as
+the model, and `assets/chat.html` carrying one gate for one pack — the same
+`packs/support-triage.json` rules the console runs: a trigger match
+(ticket, customer, support, refund, invoice, login broken, triage, sla, outage,
+billing) sends the pack's system prompt and the reply must be JSON with
+`queue`/`severity`/`summary`/`escalate` (or start with `ABSTAIN:`); no trigger match
+returns `ABSTAIN: no_matching_skill` before the model is called; a reply that is
+neither JSON nor an abstain returns `ABSTAIN: invalid_tool_schema`. That is one
+pack, in ~50 lines of JS — there is no ledger, no second skill, no console, no
+Python in the APK.
 
 
 `android-app/` is a one-screen Android client for the local runtime. It is a
@@ -17,8 +24,9 @@ project, no dependency downloads.
 
 What the app does, in order:
 
-1. Downloads `Qwen3-0.6B-Q4_K_M.gguf` (378 MiB, from the same URL and SHA-256
-   as `scripts/get-model.sh`) into `files/models/` on first launch, with a
+1. Downloads `fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf` (396,704,608 B,
+   the support-triage arm, sha256 `6033c7db…` — the same v0.1.3 asset
+   `make demo --fetch` pulls) into `files/models/` on first launch, with a
    progress bar. The hash is re-checked on every launch; a mismatch deletes the
    partial file and fails loudly. A dropped connection auto-retries three times,
    and the retry resumes from the `.part` file with a `Range` header instead of
@@ -29,8 +37,10 @@ What the app does, in order:
 3. Loads `assets/chat.html` into a full-screen `WebView` (base URL
    `http://127.0.0.1:8080/`), which streams replies from
    `/v1/chat/completions` with `chat_template_kwargs: {enable_thinking: false}`.
-   There is no Python and no Mission Control server on the phone; the chat page
-   talks to `llama-server` directly.
+   Before calling the model the page checks the pack's triggers; after the reply
+   it checks the JSON contract (`gateMatch` / `gateCheck`, marked `gate:begin` ..
+   `gate:end` in the file). There is no Python and no Mission Control server on
+   the phone; the chat page talks to `llama-server` directly.
 
 Cleartext HTTP is permitted only for `127.0.0.1` and `localhost`; the only
 requested permission is `INTERNET`.
@@ -129,7 +139,7 @@ built for the S25 Ultra; untested elsewhere).
   `native-code: 'arm64-v8a'`, min SDK 28, target SDK 33, launcher activity,
   `lib/arm64-v8a/libllamaserver.so` is a 64-bit aarch64 ELF, `assets/chat.html`
   talks to `/v1/chat/completions`, `apksigner verify` passes, and the model
-  hash/URL matches `scripts/get-model.sh`. Skipped where no SDK is installed.
+  name/sha/URL match `scripts/demo.py`'s pinned arm. Skipped where no SDK is installed.
 - Arm64 APK: 5,141,223 bytes, version 0.1.3 (compresses to about 5 MB: stripped
   `llama-server`, chat page, manifest).
 - **Run on an Android 13 (API 33) x86_64 emulator** with an x86_64
@@ -176,6 +186,16 @@ built for the S25 Ultra; untested elsewhere).
   (`model: littlebit`, `system_fingerprint: b12257-17701e48`). The 503 window
   was measured with the phone in a call; a cold start after force-stop is ~1 s.
   Treat 180 s as the safe ceiling, not the expected time.
+- **Phone gate on the S25 (arm APK, `f9137561…`)**: installed over the previous
+  build, launched — the app fetched the 396,704,608 B support-triage arm itself
+  (progress bar; no `adb push`), then the WebView headed "on this phone ·
+  support-triage arm · gated". Typed a ticket (`Triage this ticket: card charged
+  twice on subscription 4419`) → header `HERMES · SUPPORT-TRIAGE · JSON OK` and
+  `{"queue": "billing", "severity": "P3", "summary": "Duplicate charge reported
+  on subscription 4419", "escalate": true}`. Typed `Write a haiku about
+  volcanoes` → `HERMES · GATE · ABSTAINED` and `ABSTAIN: no_matching_skill`
+  before any model call. `tests/test_android_gate.py` runs the same two
+  functions under node (trigger match, JSON keys, missing key, abstain).
 - The emulator run above used an x86_64 build of the same code; an arm64 system
   image refuses to boot on an x86_64 host (`Avd's CPU Architecture 'arm64' is not
   supported by the QEMU2 emulator on x86_64 host`), which is why the phone run

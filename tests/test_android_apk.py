@@ -104,14 +104,21 @@ class TestAndroidApk(unittest.TestCase):
         )
         self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
 
-    def test_model_identity_matches_the_model_fetcher(self):
-        """The APK downloads its own copy; it must be the same file get-model.sh fetches."""
+    def test_model_identity_matches_the_pinned_arm(self):
+        """The APK downloads the support-triage arm: same name, sha and URL as make demo --fetch.
+
+        The phone build carries one gated skill (assets/chat.html), so the model
+        it fetches is the arm that skill was trained against — not the base
+        Qwen3 get-model.sh pulls for the desktop path.
+        """
         java = (ROOT / "android-app" / "src" / "com" / "littlebit" / "hermes" / "MainActivity.java").read_text()
-        matcher = (ROOT / "scripts" / "get-model.sh").read_text()
-        self.assertIn("ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a", java)
-        self.assertIn("ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a", matcher)
-        self.assertIn("https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf", java)
-        self.assertIn("https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/", matcher)
+        demo = (ROOT / "scripts" / "demo.py").read_text()
+        sha = "6033c7db7b65e60dc2fdbcd781aa757514078beb7c202d806cda60a93049619a"
+        name = "fast-local-customer-suppor-qwen3-06b-q4_k_m.gguf"
+        for text in (java, demo):
+            self.assertIn(sha, text)
+            self.assertIn(name, text)
+        self.assertIn("releases/download/v0.1.3/" + name, java)
 
 
 if __name__ == "__main__":
