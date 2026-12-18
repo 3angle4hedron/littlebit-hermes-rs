@@ -44,7 +44,7 @@ llama-server lifecycle (`runtime start|stop|status|bench`), the mission-control 
 ## Install
 
 ```sh
-git clone https://github.com/hunterlaidlawwork/littlebit-hermes-rs && cd littlebit-hermes-rs
+git clone https://github.com/Hermes-cli-rs/littlebit-hermes-rs && cd littlebit-hermes-rs
 ./install.sh            # binary -> ~/.local/bin/littlebit, skill -> ~/.agents/skills/autonomous-ai-agents/littlebit-hermes
 ```
 
