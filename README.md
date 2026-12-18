@@ -466,6 +466,18 @@ The script starts its own `llama-server` on port 11439, waits for the model, run
 
 So 4B is the smallest untuned local model that reliably drives FreeHand here, and the 0.6B arm only works inside its own contract gate — do not expect it to behave as a general agent in a generic harness. FreeHand's own frontier route needs a provider key (OpenRouter was over its limit during this test); the local route needs none.
 
+**Does the phone arm need 4B?** No. The untuned 4B, sent the same 12 support tickets
+with the gate's system prompt, read the semantics better — 403 and the 3-hour
+dashboard outage came back `High`, SSO `Medium` — but in its own vocabulary:
+queues `Technical Support`, `IT Support`, `Customer Service`, `Contract Management`
+and severities `high`/`medium`/`low`. **0 of its 10 JSON replies pass the gate's
+allowlist** (queue ∈ `billing|engineering_bug|account_auth|feature_request`,
+severity P0..P3); of the 3 legal tickets it emitted one text `ABSTAIN:`, one
+`{"ABSTAIN": …}` object, and one `Contract Management` classification. A bigger
+model with better judgement still has to be trained into the contract — the 0.6B
+arm already is, at 396 MB against 2.5 GB, and the gate's rules cover the judgement
+it misses. That is why the phone target stays 0.6B.
+
 ---
 
 ## Included Skill Packs (`packs/`, nine files)
