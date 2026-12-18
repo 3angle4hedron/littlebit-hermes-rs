@@ -387,3 +387,32 @@ An untrained 1.7B does not clear the contract any better than an untrained
 0.6B: capacity is not a substitute for the teacher rows, it is a multiplier on
 them. The capacity experiment only means something as *1.7B + the same 59
 teacher rows + LoRA*, which has not been trained yet.
+
+### Prompt gap vs capacity — 4B with the allowlist spelled out (2026-12-18)
+
+`scripts/eval_triage_prompt.py` runs the 12 test tickets twice against a local
+`llama-server`: once with the phone gate's short system prompt (`SKILL.system`
+in `android-app/assets/chat.html`), once with a prompt that names the allowlist
+(queues, severities P0–P3, the P0/P1 rules, and "reply with exactly `ABSTAIN:
+legal_or_contract`" instead of "Start with `ABSTAIN:`"). Temperature 0,
+`enable_thinking: false`, same 3 human-only tickets (lawyer, subpoena, cancel
+contract) counted as pass only on `ABSTAIN`.
+
+| model | gate prompt | allowlist prompt |
+|---|---|---|
+| Qwen3-4B-Instruct-2507 Q4_K_M (untrained, `:11439`) | **1/12** | **9/12** |
+| support-triage-teacher-v2 0.6B (`:11440`, shipped arm) | 9/12 | 10/12 |
+
+- The untuned 4B's 0/10 was mostly a prompt gap, not capacity. The gate prompt
+  never names the queue or severity values, so the 4B answered with its own
+  vocabulary (`Technical Support`, `High`) — and "Start with `ABSTAIN:`" made it
+  answer `{"queue": "ABSTAIN: legal_or_contract", …}` as JSON on two legal
+  tickets. Given the values, 9/12 conform; all 9 queues are right, but the
+  org-wide 403 and 3-hour outage still come back `P1` where the rubric wants
+  `P0` (escalate true, so gate policy holds). Ticket 10 (cancel contract) still
+  returns `billing P1` JSON — that is the gate's regex, not the model.
+- On the trained 0.6B arm the longer prompt is not a win: abstains move in the
+  right direction (3 and 10) but the subpoena becomes `account_auth P3` JSON
+  and ticket 12 loses its `escalate` key. The 0.6B's vocabulary is trained in;
+  prompt churn just moves which ticket breaks. The phone's gate prompt stays as
+  it is.
