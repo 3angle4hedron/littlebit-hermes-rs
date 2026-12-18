@@ -1,7 +1,7 @@
 # Android app
 
 **Download:** [`littlebit-hermes.apk`](https://github.com/hunterlaidlawwork/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes.apk)
-from the v0.1.3 release — 5.1 MB, arm64, sha256 `f913756120424e7848c30fd49693ab85087e0008b7b9e96b2f465d8c2223bdb6`.
+from the v0.1.3 release — 5.1 MB, arm64, sha256 `689294c3d79cf680409d572643ab5fdbb3e54f1f80b90673222cc3b23e3391ee`.
 Ran on a **Galaxy S25 Ultra (SM-S938W, Android 17, arm64-v8a)**: `adb install -r`
 → first launch download → `/health` ok → a ticket gets the skill's JSON, anything
 else gets `ABSTAIN: no_matching_skill`. Details below.
@@ -213,3 +213,19 @@ built for the S25 Ultra; untested elsewhere).
   image refuses to boot on an x86_64 host (`Avd's CPU Architecture 'arm64' is not
   supported by the QEMU2 emulator on x86_64 host`), which is why the phone run
   was needed to retire "emulator-only".
+
+### One ticket, ten runs: why the phone call is greedy
+
+The gated call in `chat.html` sent `temperature: 0.7`. Ten identical requests on
+the S25 against the support-triage arm (same pack system prompt, ticket *"card
+charged twice on subscription 4419"*) at 0.7 gave **six distinct answers** —
+queue always `billing`, severity `P0`/`P2`/`P3`, escalate `true`/`false` — and
+**one of ten returned an `ABSTAIN:` line for a billing ticket the gate had
+matched**. At `temperature: 0` the same ten gave one answer, ten times:
+`{"queue":"billing","severity":"P3","escalate":true}`.
+
+`chat.html` now sends `temperature: 0` for the gated skill call, so "JSON OK"
+means the same thing twice on this phone. `tests/test_android_chat_temperature.py`
+pins it. The APK rebuilt from that (`5,141,223 B`, sha256 `689294c3…`, same debug
+signer) installs over the previous one with `adb install -r` and passes
+`scripts/android-smoke.sh` on the S25.
