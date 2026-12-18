@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+- `littlebit compound build --name <slug> --packs a,b,c [--force] [--dry-run]`,
+  `compound list [--json]`, `compound verify`, `compound quant-estimate <slug> [--bits 4] [--json]`:
+  data-level compound packs that verify 2+ source packs, merge skills (identical dedupe,
+  differing duplicate ids suffixed `-<sourcepack>` with example/eval skill refs remapped),
+  union triggers, dedupe examples by normalized prompt+expected and eval cases by
+  prompt+expectations, copy/merge `<slug>/skills/`, write `compound` metadata and
+  `review.status = needs_review`, report before/after counts and size reduction, and archive
+  old compounds to `attic/compound-<slug>-<epoch>/` on `--force`. Single pack, missing or
+  failing sources and existing packs without `--force` are refused.
+- `littlebit-core::model`: transparent token (`ceil(chars/4)`) and GGUF size
+  (`params * bits/8 * 1.10`) estimates; `compound quant-estimate` prints a 4/5/8-bit size
+  table for candidate tiny parameter counts and dataset/eval token counts, labelled estimates
+  only.
+- `littlebit multi start --seat NAME=MODEL[:PORT] [...] [--host] [--vram-mb N] [--wait-ready S]
+  [--dry-run] [--state-dir DIR]`, `multi status [--json]`, `multi stop [--name]`,
+  `multi plan [...]`: concurrent tiny-model seats on auto-free ports from `8081`, state in
+  `seats.json` (default `~/.local/share/littlebit/seats.json`, `$LITTLEBIT_DATA_DIR` or
+  `--state-dir`), spawned through `runtime.rs`'s shared spawn path (`spawn_seat_server`),
+  refuses busy ports/duplicate names, best-effort `--vram-mb` check against `nvidia-smi` VRAM
+  or `/proc/meminfo`, graceful stop with state cleanup. Tests use a fake runtime executable via
+  `$LITTLEBIT_BIN` and `--wait-ready 0`.
+- Docs: `docs/COMPOUNDING.md` (benefits, limits, quantization guidance, Powerkit JSON
+  contract), README section, MANUAL sections 13–14 and command/env/file rows, ARCHITECTURE
+  notes, agent skill updated.
+- Tests: compound merge/dedupe/verify/archive/error/quant-estimate with temp fixtures; multi
+  plan/ports/busy/duplicate/start/status/stop/state with fake runtime and process guard.
+
 ## 0.1.0 (18 Dec 2026)
 
 First Rust rebuild of `littlebit-hermes` (Python original @ `7450b7c`, app version `0.1.3`,

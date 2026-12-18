@@ -3,13 +3,14 @@
 //! datasets, the local runtime (status/start/stop/bench), the hub server, doctor.
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use littlebit_core::compound::{self, CompoundOpts};
 use littlebit_core::dataset::{self, DatasetOpts};
 use littlebit_core::hotload::{self, HotloadOpts};
 use littlebit_core::ledger::Ledger;
 use littlebit_core::packs::{self, CreatePackOpts};
 use littlebit_core::profile_pack::{self, FromProfileOpts};
 use littlebit_core::router::{evaluate_reflex, record_mastery_example, ReflexOpts, TeachOpts};
-use littlebit_hub::{runtime, Hub};
+use littlebit_hub::{multi, runtime, Hub};
 use serde_json::{json, Value as Json};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -51,6 +52,16 @@ enum Cmd {
     Distill {
         #[command(subcommand)]
         cmd: DistillCmd,
+    },
+    /// Compound packs: compile 2+ verified packs into one tiny-model training/eval package
+    Compound {
+        #[command(subcommand)]
+        cmd: CompoundCmd,
+    },
+    /// Multi-seat runtime: run several tiny models at once on auto-free ports
+    Multi {
+        #[command(subcommand)]
+        cmd: MultiCmd,
     },
     /// Local llama-server runtime: status, start, stop, bench, android-status
     Runtime {
@@ -241,6 +252,102 @@ enum DistillCmd {
 }
 
 #[derive(Subcommand)]
+enum CompoundCmd {
+    /// Merge 2+ verified packs into one compound pack (dedupe + savings; data-level only)
+    Build(CompoundBuildArgs),
+    /// List compound packs with sources, counts and dedupe savings
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify compound packs: normal pack checks plus compound metadata invariants
+    Verify,
+    /// Estimate dataset tokens and GGUF size for candidate tiny models
+    QuantEstimate {
+        pack_id: String,
+        #[arg(long, default_value_t = 4)]
+        bits: u32,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[derive(Args)]
+struct CompoundBuildArgs {
+    /// Output compound pack slug
+    #[arg(long)]
+    name: String,
+    /// Comma separated source pack ids (at least two)
+    #[arg(long, value_delimiter = ',')]
+    packs: Vec<String>,
+    /// Archive an existing compound pack to `<root>/attic/compound-<slug>-<ts>/` first
+    #[arg(long)]
+    force: bool,
+    /// Print before/after counts and archive plan; write nothing
+    #[arg(long)]
+    dry_run: bool,
+}
+
+#[derive(Subcommand)]
+enum MultiCmd {
+    /// Start several tiny models on free ports (state in seats.json)
+    Start(MultiStartArgs),
+    /// Table or JSON of recorded seats and whether each process is up
+    Status {
+        #[arg(long)]
+        json: bool,
+        /// Directory holding seats.json (default: $LITTLEBIT_DATA_DIR or ~/.local/share/littlebit)
+        #[arg(long)]
+        state_dir: Option<String>,
+    },
+    /// Stop one seat or all seats gracefully and clean seats.json
+    Stop {
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        state_dir: Option<String>,
+    },
+    /// Plan port assignment and memory budget without spawning anything
+    Plan(MultiPlanArgs),
+}
+
+#[derive(Args)]
+struct MultiStartArgs {
+    /// Seat as `NAME=MODEL[:PORT]`; repeat for multiple seats
+    #[arg(long = "seat")]
+    seat: Vec<String>,
+    #[arg(long, default_value = "127.0.0.1")]
+    host: String,
+    /// Memory budget for all seats in MiB (checked against nvidia-smi VRAM or /proc/meminfo)
+    #[arg(long)]
+    vram_mb: Option<u64>,
+    /// Print the plan without spawning or writing state
+    #[arg(long)]
+    dry_run: bool,
+    /// Seconds to wait for /health per seat; 0 = spawn and check alive only (fake runtime tests)
+    #[arg(long, default_value_t = 30.0)]
+    wait_ready: f64,
+    #[arg(long)]
+    state_dir: Option<String>,
+}
+
+#[derive(Args)]
+struct MultiPlanArgs {
+    /// Seat as `NAME=MODEL[:PORT]`; repeat for multiple seats
+    #[arg(long = "seat")]
+    seat: Vec<String>,
+    #[arg(long, default_value = "127.0.0.1")]
+    host: String,
+    #[arg(long)]
+    vram_mb: Option<u64>,
+    /// Accepted for symmetry; plan never spawns anything
+    #[arg(long)]
+    dry_run: bool,
+    #[arg(long)]
+    state_dir: Option<String>,
+}
+
+#[derive(Subcommand)]
 enum RuntimeCmd {
     /// What this installation started, and separately what is listening on the port
     Status {
@@ -320,6 +427,94 @@ fn resolve_root(cli: &Cli) -> PathBuf {
 
 fn print(v: &Json) {
     println!("{}", serde_json::to_string_pretty(v).unwrap_or_default());
+}
+
+fn resolve_state_dir(arg: Option<String>) -> PathBuf {
+    arg.map(PathBuf::from).unwrap_or_else(multi::default_state_dir)
+}
+
+fn print_compound_list(items: &[Json], packs_dir: &std::path::Path) {
+    if items.is_empty() {
+        println!("no compound packs in {}", packs_dir.display());
+        return;
+    }
+    println!(
+        "{:<24} {:<8} {:<7} {:<8} {:<6} {:<18} {:<12} SOURCES_LIST",
+        "COMPOUND", "SOURCES", "SKILLS", "EXAMPLES", "EVALS", "SAVED(skill/ex/ev)", "REVIEW"
+    );
+    for c in items {
+        let s = &c["savings"];
+        println!(
+            "{:<24} {:<8} {:<7} {:<8} {:<6} {:<18} {:<12} {}",
+            c["pack_id"].as_str().unwrap_or(""),
+            c["source_count"].as_u64().unwrap_or(0),
+            c["skill_count"].as_u64().unwrap_or(0),
+            c["example_count"].as_u64().unwrap_or(0),
+            c["eval_case_count"].as_u64().unwrap_or(0),
+            format!(
+                "{}/{}/{}",
+                s["skills"].as_u64().unwrap_or(0),
+                s["examples"].as_u64().unwrap_or(0),
+                s["eval_cases"].as_u64().unwrap_or(0)
+            ),
+            c["review_status"].as_str().unwrap_or(""),
+            c["sources"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(","))
+                .unwrap_or_default(),
+        );
+    }
+}
+
+fn print_quant_estimate(rep: &Json, bits: u32) {
+    println!(
+        "{}  dataset_tokens ~ {}  (examples {}, chars {})  eval_tokens ~ {} (eval cases {})  bits {}",
+        rep["pack_id"].as_str().unwrap_or(""),
+        rep["dataset_tokens"].as_u64().unwrap_or(0),
+        rep["examples"].as_u64().unwrap_or(0),
+        rep["dataset_chars"].as_u64().unwrap_or(0),
+        rep["eval_tokens"].as_u64().unwrap_or(0),
+        rep["eval_cases"].as_u64().unwrap_or(0),
+        bits
+    );
+    println!("{:<10} {:>12} {:>12} {:>12}", "params", "est 4-bit MB", "est 5-bit MB", "est 8-bit MB");
+    if let Some(rows) = rep["table"].as_array() {
+        for r in rows {
+            let m = &r["est_gguf_mb"];
+            let mark = |b: u32| if b == bits { "*" } else { "" };
+            println!(
+                "{:<10} {:>11}{} {:>11}{} {:>11}{}",
+                r["params_label"].as_str().unwrap_or(""),
+                m["4"].as_f64().unwrap_or(0.0),
+                mark(4),
+                m["5"].as_f64().unwrap_or(0.0),
+                mark(5),
+                m["8"].as_f64().unwrap_or(0.0),
+                mark(8),
+            );
+        }
+    }
+    println!("note: {}", rep["note"].as_str().unwrap_or(""));
+}
+
+fn print_multi_status(rep: &Json) {
+    let seats = rep["seats"].as_array().cloned().unwrap_or_default();
+    if seats.is_empty() {
+        println!("no seats recorded in {}", rep["state_file"].as_str().unwrap_or("seats.json"));
+        return;
+    }
+    println!("{:<16} {:<7} {:<8} {:<7} {:<28} MODEL", "SEAT", "STATUS", "PID", "PORT", "URL");
+    for s in seats {
+        println!(
+            "{:<16} {:<7} {:<8} {:<7} {:<28} {}",
+            s["name"].as_str().unwrap_or(""),
+            s["status"].as_str().unwrap_or(""),
+            s["pid"].as_i64().map(|p| p.to_string()).unwrap_or_else(|| "-".into()),
+            s["port"].as_u64().unwrap_or(0),
+            s["url"].as_str().unwrap_or(""),
+            s["model"].as_str().unwrap_or(""),
+        );
+    }
 }
 
 fn main() {
@@ -612,6 +807,104 @@ fn main() {
                 let db_path = db.map(PathBuf::from).unwrap_or_else(|| hermes_home().join("state.db"));
                 let rep =
                     dataset::export_hermes_calibration_traces(&PathBuf::from(&out), &db_path, max_samples, min_chars);
+                print(&rep);
+                if rep["ok"] == json!(true) {
+                    0
+                } else {
+                    1
+                }
+            }
+        },
+        Cmd::Compound { cmd } => {
+            let packs_dir = root.join("packs");
+            match cmd {
+                CompoundCmd::Build(a) => {
+                    let rep = compound::build_compound(&CompoundOpts {
+                        name: a.name,
+                        packs: a.packs,
+                        packs_dir,
+                        attic_dir: root.join("attic"),
+                        dry_run: a.dry_run,
+                        force: a.force,
+                    });
+                    print(&rep);
+                    if rep["ok"] == json!(true) {
+                        0
+                    } else {
+                        1
+                    }
+                }
+                CompoundCmd::List { json } => {
+                    let items = compound::list_compounds(&packs_dir);
+                    if json {
+                        print(&json!({"compounds": items, "packs_dir": packs_dir.to_string_lossy()}));
+                    } else {
+                        print_compound_list(&items, &packs_dir);
+                    }
+                    0
+                }
+                CompoundCmd::Verify => {
+                    let tmp = std::env::temp_dir().join(format!("littlebit-compound-verify-{}", std::process::id()));
+                    let rep = compound::verify_compounds(&packs_dir, &tmp);
+                    let _ = std::fs::remove_dir_all(&tmp);
+                    print(&rep);
+                    if rep["ok"] == json!(true) {
+                        0
+                    } else {
+                        1
+                    }
+                }
+                CompoundCmd::QuantEstimate { pack_id, bits, json } => {
+                    let rep = compound::quant_estimate(&packs_dir, &pack_id, bits);
+                    if json {
+                        print(&rep);
+                    } else if rep["ok"] == json!(true) {
+                        print_quant_estimate(&rep, bits);
+                    } else {
+                        eprintln!("{}", rep["error"].as_str().unwrap_or("quant estimate failed"));
+                    }
+                    if rep["ok"] == json!(true) {
+                        0
+                    } else {
+                        1
+                    }
+                }
+            }
+        }
+        Cmd::Multi { cmd } => match cmd {
+            MultiCmd::Start(a) => {
+                let sd = resolve_state_dir(a.state_dir);
+                let rep = multi::start(&sd, &root, &a.seat, &a.host, a.vram_mb, a.dry_run, a.wait_ready);
+                print(&rep);
+                if rep["ok"] == json!(true) {
+                    0
+                } else {
+                    1
+                }
+            }
+            MultiCmd::Status { json, state_dir } => {
+                let sd = resolve_state_dir(state_dir);
+                let rep = multi::status(&sd);
+                if json {
+                    print(&rep);
+                } else {
+                    print_multi_status(&rep);
+                }
+                0
+            }
+            MultiCmd::Stop { name, state_dir } => {
+                let sd = resolve_state_dir(state_dir);
+                let rep = multi::stop(&sd, name.as_deref());
+                print(&rep);
+                if rep["ok"] == json!(true) {
+                    0
+                } else {
+                    1
+                }
+            }
+            MultiCmd::Plan(a) => {
+                let sd = resolve_state_dir(a.state_dir);
+                let rep = multi::plan(&sd, &root, &a.seat, &a.host, a.vram_mb);
                 print(&rep);
                 if rep["ok"] == json!(true) {
                     0

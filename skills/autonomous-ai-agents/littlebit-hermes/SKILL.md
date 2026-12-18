@@ -1,6 +1,6 @@
 ---
 name: littlebit-hermes
-description: "Use when installing, running or extending the Rust littlebit-hermes runtime: reflex gates, competence ledger, business packs, hotload, distillation data, hub."
+description: "Use when installing, running or extending the Rust littlebit-hermes runtime: reflex gates, competence ledger, business packs, compound packs, multi-seat tiny models, hotload, distillation data, hub."
 version: 0.1.0
 author: Hunter Laidlaw
 license: MIT
@@ -23,6 +23,16 @@ llama-server lifecycle (`runtime start|stop|status|bench`), the mission-control 
   model is allowed to act: `littlebit reflex evaluate --prompt "..."`.
 - You are installing or verifying business skill packs: `littlebit packs verify`,
   `littlebit packs install <id>`, `littlebit packs create`.
+- You want to compound 2+ verified packs into one tiny-model training/eval package:
+  `littlebit compound build --name <slug> --packs a,b,c`, then `compound verify`,
+  `compound list --json`, `compound quant-estimate <slug> [--bits 4] [--json]`.
+  Compounding is data-level only (no GGUF weight merging); always run eval gates before
+  replacing per-task models.
+- You need several tiny models running at once:
+  `littlebit multi plan --seat a=m.gguf --seat b=m.gguf`,
+  `littlebit multi start --seat a=m.gguf --seat b=m.gguf [--vram-mb N]`,
+  `littlebit multi status [--json]`, `littlebit multi stop [--name a]`.
+  State is `seats.json` under `$LITTLEBIT_DATA_DIR` (default `~/.local/share/littlebit`).
 - You want SKILL.md files hot-loaded into the competence ledger: `littlebit hotload sync`,
   `littlebit hotload status`, `littlebit hotload capture`.
 - You are building ChatML distillation data: `littlebit distill build --out <file>`,
@@ -70,6 +80,14 @@ littlebit hotload status
 littlebit hotload capture --prompt TEXT --response TEXT [--provider P] [--model M]
 littlebit distill build --out FILE [--db PATH] [--scope all|parts|focused] [--packs a,b] [--skills a,b] [--shop a,b] [--no-curriculum]
 littlebit distill traces --out FILE [--db PATH] [--max-samples N] [--min-chars N]
+littlebit compound build --name SLUG --packs a,b,c [--force] [--dry-run]
+littlebit compound list [--json]
+littlebit compound verify
+littlebit compound quant-estimate SLUG [--bits 4] [--json]
+littlebit multi plan --seat NAME=MODEL[:PORT] [...] [--host H] [--vram-mb N] [--dry-run] [--state-dir DIR]
+littlebit multi start --seat NAME=MODEL[:PORT] [...] [--host H] [--vram-mb N] [--wait-ready S] [--dry-run] [--state-dir DIR]
+littlebit multi status [--json] [--state-dir DIR]
+littlebit multi stop [--name NAME] [--state-dir DIR]
 littlebit runtime status [--port P]
 littlebit runtime start MODEL [--port P] [--host H] [--alias A] [--ngl N] [--threads N] [--ctx N] [--cache-type T] [--draft-model M] [--wait-ready S] [--force]
 littlebit runtime stop [--port P]

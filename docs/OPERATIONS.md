@@ -10,9 +10,10 @@ How `littlebit` finds its files, which ports it uses, and what it refuses to do.
 |---|---|
 | `reflex/competence_ledger.json` | competence ledger (created on first save) |
 | `reflex/hotload_state.json` | SKILL.md sha256 hashes + sync timestamp + capture count |
-| `packs/*.json` | business skill packs |
-| `packs/<slug>/skills/` | profile skills copied by `packs from-profile` (hidden dirs `.dupes`, `.hub` skipped) |
+| `packs/*.json` | business skill packs, including compound packs (`compound` metadata) |
+| `packs/<slug>/skills/` | profile skills copied by `packs from-profile` or compound skills merged by `compound build` |
 | `attic/from-profile-<slug>-<epoch>/` | old pack archived by `packs from-profile --force` (`<slug>.json` + `<slug>/skills/`) |
+| `attic/compound-<slug>-<epoch>/` | old compound pack archived by `compound build --force` |
 | `littlebit3/datasets/` | staged pack/hotload/feedback/cloud-capture JSONL, `curriculum.json` shipped in `golden/` |
 | `hub/runtime_state.json` | recorded llama-server pid/port/cmd/flags |
 | `hub/logs/llama-server-<port>.log` | server stdout/stderr |
@@ -28,6 +29,7 @@ Read at call time; an unset or unparseable value falls back to the default.
 | `LITTLEBIT_ANDROID_PORT` | `11436` | `s25_ultra_bridge` status |
 | `LITTLEBIT_BIN` | `<root>/dist/linux-x86_64/llama-server` | runtime server binary |
 | `LITTLEBIT_MODELS_DIR` | `<root>/models` | model lookup |
+| `LITTLEBIT_DATA_DIR` | `~/.local/share/littlebit` (else `$XDG_DATA_HOME/littlebit`) | `seats.json` for `multi` seats |
 | `HERMES_HOME` | the single dir under `~/.hermes/profiles`, else `~/.hermes` | `skills/`, `state.db` for hotload and distill; `$HERMES_HOME/profiles` for `packs from-profile` when that dir exists |
 | `HOME` | — | `~/.agents/skills`, profile-home fallback |
 
@@ -39,6 +41,9 @@ A bad port value (`LITTLEBIT_API_PORT=abc`) is ignored, never fatal.
 - `11436` — reserved for an ADB-forwarded S25 Ultra bridge; created on demand, never by a
   daemon, so its absence is not a fault.
 - `11437` — hub (`littlebit serve`).
+- `8081+` — multi-seat tiny models (`littlebit multi start`), each seat auto-picks the first
+  free port from `8081` upward unless an explicit `:PORT` is given; `seats.json` records them
+  under `$LITTLEBIT_DATA_DIR` (default `~/.local/share/littlebit/seats.json`).
 
 ## Hermes profile packs (`packs from-profile`)
 

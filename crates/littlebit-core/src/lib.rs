@@ -15,19 +15,25 @@
 //! Parity rule: golden/router_vectors.json holds the Python decision for every case; the tests
 //! assert field-for-field equality.
 
+pub mod compound;
 pub mod dataset;
 pub mod hotload;
 pub mod ledger;
+pub mod model;
 pub mod packs;
 pub mod profile_pack;
 pub mod router;
 
+pub use compound::{build_compound, list_compounds, quant_estimate, verify_compounds, CompoundOpts};
 pub use hotload::{
     capture_cloud_turn, default_hermes_profile_home, extract_triggers, hotload_status, sync_existing_skills,
     CaptureOpts, HotloadOpts,
 };
 pub use ledger::{has_phrase, round_to, tokenize, Ledger, SkillRecord};
-pub use packs::{create_custom_pack, install_pack, list_pack_templates, list_packs, verify_all_packs, CreatePackOpts};
+pub use model::{estimate_tokens, gguf_estimate_mb};
+pub use packs::{
+    create_custom_pack, install_pack, list_pack_templates, list_packs, verify_all_packs, verify_pack, CreatePackOpts,
+};
 pub use profile_pack::{from_profile, resolve_profile_home, FromProfileOpts};
 pub use router::{
     evaluate_chat, evaluate_reflex, extract_tool_call, is_dangerous, is_degenerate, is_question, local_api_base,

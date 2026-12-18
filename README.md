@@ -76,6 +76,43 @@ littlebit --root . distill build --out train.jsonl --packs web-builder          
 # train the local model, then `littlebit runtime start MODEL` + the hub chat proxy
 ```
 
+## Compounding and multi-seat
+
+Two ways to shrink a fleet of small models:
+
+- **Compound packs (`littlebit compound …`)** compile two or more verified packs into one pack
+  and one training/eval package for a single tiny student model. Skills, triggers, examples
+  and eval cases are merged with deterministic dedupe and savings reported; `--force` archives
+  the old compound to `attic/compound-<slug>-<epoch>/` first. `--json` on `compound list` and
+  `compound quant-estimate` gives Powerkit a stable machine-readable contract.
+- **Multi-seat runtime (`littlebit multi …`)** runs several tiny models at once, each on its
+  own auto-picked free port from `8081` upward, recorded in `seats.json` under
+  `$LITTLEBIT_DATA_DIR` (default `~/.local/share/littlebit/seats.json`). `multi plan` is a dry
+  run, `multi start` spawns through the runtime's own serve path, `multi status --json` drives
+  Powerkit's seat table, and `multi stop [--name]` cleans up.
+
+```sh
+littlebit --root ~/.local/share/littlebit compound build --name compound-smoke --packs pack-a,pack-b
+littlebit --root ~/.local/share/littlebit compound verify
+littlebit --root ~/.local/share/littlebit compound quant-estimate compound-smoke   # 4/5/8-bit size estimates
+littlebit --root ~/.local/share/littlebit packs install compound-smoke
+littlebit --root ~/.local/share/littlebit distill build --out train.jsonl --packs compound-smoke
+littlebit multi plan --seat a=a.gguf --seat b=b.gguf --dry-run
+littlebit multi start --seat a=a.gguf --seat b=b.gguf --vram-mb 6144
+littlebit multi status --json
+littlebit multi stop --name a
+```
+
+**What compounding is:** data-level merging. One tiny student model distilled from the merged
+dataset replaces 2+ task models: less free RAM/VRAM held, one process and port instead of N,
+faster cold start, shared patterns on overlapping tasks, and a repeatable build-2 → verify →
+compound → `distill build --packs <compound>` → train/quantize tiny GGUF → eval-gate loop.
+**What it is not:** weight merging. LittleBit packs are data; compounding does not merge GGUF
+weights (adapter/model merging is a training-side technique). Conflicting tasks can interfere
+in one student model, so always run the merged eval set before replacing per-task models.
+Estimates from `compound quant-estimate` are arithmetic, not benchmarks. Details, limits,
+quantization guidance and the Powerkit JSON contract: [`docs/COMPOUNDING.md`](docs/COMPOUNDING.md).
+
 ## What it carries
 
 - **An abstain-first ledger.** One JSON file, `<root>/reflex/competence_ledger.json`, with each skill's triggers, allowed tools, collected and trained example counts, eval pass rate and status. Skills are sorted, written atomically, and a missing file is an empty ledger rather than an error. `littlebit ledger` prints it; `--json` prints the full records.
@@ -148,6 +185,9 @@ There is no prebuilt `.exe` and no `install.ps1` yet: the release workflow ships
 | `littlebit ledger [--json]` | Table or JSON of the competence ledger | [Reflex](docs/MANUAL.md#5-reflex-evaluate-teach-ledger) |
 | `littlebit hotload sync\|status\|capture` | Hot-load skills, inspect, capture | [Hot-load](docs/MANUAL.md#6-hot-load-sync-status-capture) |
 | `littlebit distill build --out FILE` | ChatML JSONL dataset with secrets scrubbed | [Distill](docs/MANUAL.md#7-distillation-data-build-traces) |
+| `littlebit compound build --name SLUG --packs a,b,c` | Merge 2+ verified packs into one compound pack (`--force`, `--dry-run`) | [Compounding](docs/COMPOUNDING.md) |
+| `littlebit compound list\|verify\|quant-estimate` | List/verify compound packs, estimate tokens and GGUF MB (`--json`) | [Compounding](docs/COMPOUNDING.md) |
+| `littlebit multi plan\|start\|status\|stop` | Run several tiny models at once on auto-free ports (`--json`) | [Compounding](docs/COMPOUNDING.md) |
 | `littlebit runtime status\|start\|stop\|bench` | Local llama-server lifecycle | [Runtime](docs/MANUAL.md#8-runtime-start-stop-bench) |
 | `littlebit serve` | Mission-control hub on `127.0.0.1:11437` | [Hub](docs/MANUAL.md#10-the-hub-routes-ports-environment) |
 | `littlebit doctor` | Root, ledger, packs, runtime, hardware | [Troubleshooting](docs/MANUAL.md#12-troubleshooting) |
@@ -156,22 +196,46 @@ Every flag, environment variable, route and file path is in the **[user manual](
 
 ## Measured evidence
 
-All output below is from this tree on 2026-12-18, Rust 1.100.0 (`rustc 1.100.0`, `cargo 1.100.0`), Linux x86_64. The release binary is **4,487,672 bytes**, `littlebit 0.1.0`, sha256 `3d56a25bd26f184057676659a29d3f3253fd031276e46c80bf5c51a50a756502`.
+All output below is from this tree on 2026-12-18, Rust 1.100.0 (`rustc 1.100.0`, `cargo 1.100.0`), Linux x86_64. The release binary is **4,924,024 bytes**, `littlebit 0.1.0`, sha256 `52042f24ffed63c45758261cc416812b5f822b2fa0e9bb52b0443aad03eafc12`.
 
 | Gate | Result |
 |---|---|
 | `cargo fmt --all -- --check` | exit 0 |
 | `cargo clippy --locked --workspace --all-targets -- -D warnings` | exit 0 |
-| `cargo test --workspace --locked` | exit 0 — 20 passed, 0 failed |
+| `cargo test --workspace --locked` | exit 0 — 37 passed, 0 failed |
 | `RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps --document-private-items` | exit 0 |
-| `cargo build --release --locked` | exit 0 — binary 4,487,672 bytes |
+| `cargo build --release --locked` | exit 0 — binary 4,924,024 bytes |
 | `cargo deny check` (cargo-deny 0.22.3, `deny.toml`) | `advisories ok, bans ok, licenses ok, sources ok` |
 | `./target/release/littlebit --root . packs verify` | `"ok": true`, `"pack_count": 9` |
 | `sh examples/demo.sh` | `demo done`; hub `{"ok":true,"service":"littlebit-hub","version":"0.1.0"}`; `packs via API: 10` |
 | `sh -n install.sh` | exit 0 |
 | `sh tests/smoke.sh` | `smoke ok: packs=9 templates ok doctor ok` |
 
-The 20 tests are `tests/cli.rs` (3), `littlebit-core` unit tests (3), `tests/golden.rs` (5), `tests/parity.rs` (6), `tests/fit.rs` (3). Doc-tests: 0. The golden vectors hold 18 reflex cases, 7 chat cases, 27 skill-match cases and 34 pure checks captured from the Python original; the five golden tests assert equality field for field. The fit tests pin `assess_model_fit` (tier, `ngl`, KV cache type, `ctx`, repack, `est_total_mib`) against numbers captured from `hub/hardware.py`.
+The 37 tests are `tests/cli.rs` (4), `tests/multi.rs` (2), `littlebit-core` unit tests (10), `tests/compound.rs` (4), `tests/from_profile.rs` (3), `tests/golden.rs` (5), `tests/parity.rs` (6), `tests/fit.rs` (3). Doc-tests: 0. The golden vectors hold 18 reflex cases, 7 chat cases, 27 skill-match cases and 34 pure checks captured from the Python original; the five golden tests assert equality field for field. The fit tests pin `assess_model_fit` (tier, `ngl`, KV cache type, `ctx`, repack, `est_total_mib`) against numbers captured from `hub/hardware.py`. The compound tests exercise merge/dedupe, verify, `--force` archive, error cases and quant estimates on temporary pack fixtures; the multi tests exercise plan/port/state/start/status/stop with a fake runtime binary (`$LITTLEBIT_BIN`, `--wait-ready 0`) and a process guard so nothing leaks.
+
+Measured compound and multi-seat commands (real data root `~/.local/share/littlebit`):
+
+```
+littlebit --root ~/.local/share/littlebit compound build --name compound-smoke --packs 3d-print-lab,career
+  ok: true; skills 88 -> 87 (-1); examples 20 -> 20; eval_cases 6 -> 6; triggers 165 -> 163 (-2);
+  size 81,494 -> 82,378 bytes (-884, -1.1%; the compound metadata/triggers made the JSON slightly
+  larger; dedupe savings are reported honestly, not promised positive);
+
+littlebit --root ~/.local/share/littlebit compound verify
+  ok: true, compound_count: 1, compound-smoke: skills 87, examples 20, abstain_examples 4,
+  eval_cases 6, ok: true;
+
+littlebit --root ~/.local/share/littlebit compound quant-estimate compound-smoke
+  dataset_tokens ~ 5704 (examples 20, chars 22733), eval_tokens ~ 180 (eval cases 6);
+  0.5B est 262.3/327.8/524.5 MB at 4/5/8 bits; 1B est 524.5/655.7/1049.0 MB (estimates only);
+
+littlebit multi plan --seat a=x.gguf --seat b=y.gguf --dry-run
+  ok: true, ports 8081 and 8082, model_exists: false, binary_present: false, warnings list
+  exactly what is missing;
+
+littlebit multi status --json
+  ok: true, seats: [], count: 0, up_count: 0 (no seats running).
+```
 
 `./target/release/littlebit --root . packs verify`:
 

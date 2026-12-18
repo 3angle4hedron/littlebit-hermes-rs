@@ -16,6 +16,8 @@ Version 0.1.0. This manual is for using the program day to day. The [README](../
 10. [The hub: routes, ports, environment](#10-the-hub-routes-ports-environment)
 11. [Files and paths](#11-files-and-paths)
 12. [Troubleshooting](#12-troubleshooting)
+13. [Compound packs: build, list, verify, quant-estimate](#13-compound-packs-build-list-verify-quant-estimate)
+14. [Multi-seat runtime: start, status, stop, plan](#14-multi-seat-runtime-start-status-stop-plan)
 
 ---
 
@@ -90,6 +92,14 @@ Run `littlebit <command> --help` for the exact flags. Output is pretty-printed J
 | `hotload capture --prompt TEXT --response TEXT [--provider P] [--model M]` | Store one scrubbed cloud-teacher turn. |
 | `distill build --out FILE [--scope all\|parts\|focused] [--packs a,b] [--skills a,b] [--shop a,b] [--no-curriculum] [--max-conversations N]` | Build the ChatML JSONL dataset. |
 | `distill traces --out FILE [--max-samples N] [--min-chars N]` | Export scrubbed `{"role","text"}` calibration turns. |
+| `compound build --name SLUG --packs a,b,c [--force] [--dry-run]` | Merge 2+ verified packs into one compound pack (data-level; dedupe + savings). |
+| `compound list [--json]` | List compound packs with sources, counts and savings. |
+| `compound verify` | Verify compound packs: normal pack checks + compound metadata invariants. |
+| `compound quant-estimate SLUG [--bits 4] [--json]` | Estimate dataset tokens and GGUF MB at 4/5/8 bits for candidate tiny models. |
+| `multi start --seat NAME=MODEL[:PORT] ... [--host H] [--vram-mb N] [--wait-ready S] [--dry-run] [--state-dir DIR]` | Start several tiny models at once on auto-free ports from 8081. |
+| `multi status [--json] [--state-dir DIR]` | Table or JSON of recorded seats and up/down status. |
+| `multi stop [--name NAME] [--state-dir DIR]` | Stop one seat or all seats and clean `seats.json`. |
+| `multi plan --seat NAME=MODEL[:PORT] ... [--vram-mb N] [--dry-run] [--state-dir DIR]` | Dry-run port assignment and memory budget check. |
 | `runtime status [--port P]` | What this installation started, and separately what listens on the port. |
 | `runtime start MODEL [--port P] [--host H] [--alias A] [--ngl N] [--threads N] [--ctx N] [--cache-type T] [--draft-model M] [--wait-ready S] [--force]` | Start `llama-server` with fit-based flags. |
 | `runtime stop [--port P]` | Stop the recorded server on this port; reap an orphaned `llama-server`. |
@@ -98,9 +108,9 @@ Run `littlebit <command> --help` for the exact flags. Output is pretty-printed J
 | `serve [--port 11437] [--host 127.0.0.1]` | Serve the mission-control hub. |
 | `doctor` | Root, ledger, packs, runtime binary/status, hardware profiles, Hermes home. |
 
-Defaults: `packs` at `<root>/packs`, `from-profile` profile home at `$HERMES_HOME/profiles` else `~/.hermes/profiles`, directory scanning in `hotload` at `~/.agents/skills` plus `$HERMES_HOME/skills` (and its profiles), `runtime` port `11435`, hub port `11437`, `--max-history-pairs 250`, `--max-conversations 300`, `--max-samples 256`, `--min-chars 60`, `--wait-ready 30`.
+Defaults: `packs` at `<root>/packs`, `from-profile` profile home at `$HERMES_HOME/profiles` else `~/.hermes/profiles`, directory scanning in `hotload` at `~/.agents/skills` plus `$HERMES_HOME/skills` (and its profiles), `runtime` port `11435`, hub port `11437`, multi-seat auto ports from `8081`, `seats.json` at `$LITTLEBIT_DATA_DIR/seats.json` else `~/.local/share/littlebit/seats.json`, `--max-history-pairs 250`, `--max-conversations 300`, `--max-samples 256`, `--min-chars 60`, `--wait-ready 30`.
 
-`packs verify` exits 1 when its report is not `ok`. The other commands print JSON and exit 0 on success; a missing pack or a failed ledger save prints an error on stderr and exits 1.
+`packs verify` and `compound verify` exit 1 when their report is not `ok`. The other commands print JSON and exit 0 on success; a missing pack, a refused compound build, a refused multi start/stop or a failed ledger save prints an error on stderr or an `ok: false` JSON and exits 1. `compound list`, `compound quant-estimate` and `multi status` print a readable table by default and machine-readable JSON with `--json`.
 
 ## 4. Packs: verify, install, create
 
@@ -441,6 +451,7 @@ Environment variables are read at call time; an unset or unparseable value falls
 | `LITTLEBIT_ANDROID_PORT` | `11436` | `s25_ultra_bridge` status |
 | `LITTLEBIT_BIN` | `<root>/dist/linux-x86_64/llama-server` | runtime server binary |
 | `LITTLEBIT_MODELS_DIR` | `<root>/models` | model lookup |
+| `LITTLEBIT_DATA_DIR` | `~/.local/share/littlebit` | `seats.json` for `multi` (override per command with `--state-dir`) |
 | `HERMES_HOME` | the single directory under `~/.hermes/profiles`, else `~/.hermes` | `skills/`, `state.db` for hotload and distill |
 | `HOME` | — | `~/.agents/skills`, profile-home fallback |
 
@@ -452,7 +463,9 @@ Under the project root:
 |---|---|
 | `reflex/competence_ledger.json` | competence ledger (created on first save) |
 | `reflex/hotload_state.json` | SKILL.md sha256 hashes, sync timestamp, capture count |
-| `packs/*.json` | business skill packs |
+| `packs/*.json` | business skill packs, including compound packs (`compound` metadata) |
+| `packs/<slug>/skills/` | profile skills copied by `packs from-profile` or compound skills merged by `compound build` |
+| `attic/compound-<slug>-<epoch>/` | old compound pack archived by `compound build --force` |
 | `littlebit3/datasets/` | staged `pack_<id>.jsonl`, `hotload_skills.jsonl`, `hermes_feedback.jsonl`, `cloud_captures.jsonl` |
 | `hub/runtime_state.json` | recorded llama-server pid, port, command, flags |
 | `hub/logs/llama-server-<port>.log` | server stdout and stderr |
@@ -465,6 +478,7 @@ Elsewhere:
 - `~/.agents/skills/**/SKILL.md` and `$HERMES_HOME/skills/**/SKILL.md` are read by `hotload sync`.
 - `$HERMES_HOME/state.db` is read read-only by `hotload sync` and `distill`.
 - `$HERMES_HOME/profiles/*/skills` are scanned when a profiles directory exists.
+- `$LITTLEBIT_DATA_DIR/seats.json` (else `$XDG_DATA_HOME/littlebit/seats.json`, else `~/.local/share/littlebit/seats.json`, or `--state-dir DIR`) records multi-seat `name, model, model_path, port, host, pid, url, started_at, log_file`.
 
 The repository layout: `crates/littlebit-core` (ledger, router, hotload, packs, datasets), `crates/littlebit-hub` (HTTP hub, runtime, hardware), `crates/littlebit-cli` (the binary), `packs/` (nine packs), `golden/` (frozen vectors), `skills/` (the agent skill `install.sh` copies), `docs/`, `examples/`, `tests/`.
 
@@ -493,3 +507,37 @@ The repository layout: `crates/littlebit-core` (ledger, router, hotload, packs, 
 **A bad port environment variable.** Unparseable values are ignored and fall back to defaults; nothing is fatal.
 
 **Nothing works and the build is odd.** Run the gates from `CONTRIBUTING.md`: `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --workspace --locked`, `cargo build --release --locked`, `sh tests/smoke.sh`, `sh examples/demo.sh`. For dependency policy, `cargo deny check` uses `deny.toml`.
+
+## 13. Compound packs: build, list, verify, quant-estimate
+
+See [`docs/COMPOUNDING.md`](COMPOUNDING.md) for the benefits, limits and the Powerkit JSON contract.
+
+```sh
+littlebit --root ~/.local/share/littlebit compound build --name compound-smoke --packs pack-a,pack-b
+littlebit --root ~/.local/share/littlebit compound list --json
+littlebit --root ~/.local/share/littlebit compound verify
+littlebit --root ~/.local/share/littlebit compound quant-estimate compound-smoke
+```
+
+- **Data-level only.** A compound pack is one training/eval package for one tiny student model. It merges skills/triggers/examples/eval cases; it does **not** merge GGUF weights. Always run eval gates before replacing per-task models, and expect conflicting tasks to interfere.
+- **Build rules:** 2+ distinct source packs, each existing and passing `packs verify`; single pack refused; duplicate differing `skill_id` gets `-<sourcepack>` (examples remapped); identical skills, normalized prompt+expected examples and prompt+expectation eval cases dedupe; top-level `triggers` is the union; `compound` metadata has `sources`, `built_at` and `dedupe` before/after counts; `review.status` is `needs_review`.
+- **Force:** `--force` archives the old `<slug>.json` + `<slug>/skills/` to `<root>/attic/compound-<slug>-<epoch>/` first.
+- **Quant estimate:** `compound quant-estimate SLUG [--bits 4]` prints `dataset_tokens`, `eval_tokens` and a table of candidate params (`0.5B`, `1B`, `1.5B`, `3B`) with estimated GGUF MB at 4/5/8 bits. Arithmetic estimates only (`ceil(chars/4)` tokens; `params * bits/8 * 1.10`), no benchmark claims. A 4-bit (`Q4_K_M`) tiny model is the intended target.
+- **Next step:** `packs install compound-smoke`, then `distill build --out train.jsonl --packs compound-smoke`; train, quantize and run the merged eval set.
+
+## 14. Multi-seat runtime: start, status, stop, plan
+
+```sh
+littlebit multi plan --seat a=models/a.gguf --seat b=models/b.gguf --dry-run
+littlebit multi start --seat a=models/a.gguf --seat b=models/b.gguf --vram-mb 6144
+littlebit multi status          # or --json
+littlebit multi stop --name a   # or no --name to stop all
+```
+
+- **Seats:** `NAME=MODEL[:PORT]`, repeatable `--seat`. Existing seat name, busy port, duplicate name/port or a duplicate recorded name are refused.
+- **Ports:** explicit `:PORT` must be free; otherwise auto-picked from `8081` upward skipping busy sockets and recorded ports.
+- **State:** `seats.json` in `$LITTLEBIT_DATA_DIR`, else `~/.local/share/littlebit/seats.json`; override with `--state-dir DIR`. Each seat stores pid, port, model path, started_at and `url: http://127.0.0.1:PORT/v1`.
+- **Spawning:** reuses `runtime.rs`'s serve path (`spawn_seat_server`: fit flags, process group, log file). `--wait-ready` defaults to 30 s per seat; `0` spawns and checks alive only (for a fake runtime binary in tests via `$LITTLEBIT_BIN`).
+- **Memory budget:** `--vram-mb N` is compared against `nvidia-smi` free VRAM when present, else `/proc/meminfo` `MemAvailable`; if neither is readable the report says `unavailable` and leaves the budget unverified. Start refuses when the budget exceeds the readable source.
+- **Stop:** SIGTERM, wait up to 2.5 s, then SIGKILL; removes the seat record and removes `seats.json` when no seats remain.
+- **JSON contract:** `multi status --json` returns `{ok, state_file, seats:[{name, model, model_path, port, pid, url, up, status, alias, started_at, health, log_file}], count, up_count}` for Powerkit to render and drive start/stop buttons.

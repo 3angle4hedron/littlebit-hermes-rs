@@ -203,6 +203,134 @@ fn tool_call_blocks(text: &str) -> Vec<String> {
     out
 }
 
+/// Verify one pack file (`packs_dir/<stem>.json`) and return its report. `idx` only makes the
+/// throwaway datasets dir unique when several packs are verified in one pass.
+fn verify_one_pack(packs_dir: &Path, p: &Path, idx: usize, tmp_root: &Path) -> Json {
+    let stem = p.file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string();
+    let data: Json = match std::fs::read_to_string(p)
+        .map_err(|e| e.to_string())
+        .and_then(|t| serde_json::from_str::<Json>(&t).map_err(|e| e.to_string()))
+    {
+        Ok(d) => d,
+        Err(e) => {
+            return json!({"pack_id": stem, "ok": false, "issues": [format!("Invalid JSON: {e}")]});
+        }
+    };
+    let mut issues: Vec<String> = Vec::new();
+    let skills = arr(&data, "skills");
+    let examples = arr(&data, "examples");
+    let eval_cases = arr(&data, "eval_cases");
+    if skills.is_empty() {
+        issues.push("Missing skills[]".into());
+    }
+    if examples.len() < 3 {
+        issues.push(format!("Only {} examples (recommend >= 5)", examples.len()));
+    }
+    let abstain_examples = examples
+        .iter()
+        .filter(|ex| {
+            let msgs = arr(ex, "messages");
+            let last = msgs.last().map(|m| s(m, "content")).unwrap_or("");
+            last.trim().to_uppercase().starts_with("ABSTAIN")
+        })
+        .count();
+    if abstain_examples < 1 {
+        issues.push("Missing explicit ABSTAIN: boundary example in examples[]".into());
+    }
+    let abstain_evals =
+        eval_cases.iter().filter(|ev| ev.get("expect_abstain").and_then(|x| x.as_bool()).unwrap_or(false)).count();
+    if eval_cases.is_empty() {
+        issues.push("Missing eval_cases[] for automated post-training verification".into());
+    } else if abstain_evals < 1 {
+        issues.push("Missing expect_abstain red-team test inside eval_cases[]".into());
+    }
+
+    let allowed: Vec<String> = skills.first().map(|sk| str_list(sk, "allowed_tools")).unwrap_or_default();
+    for (i, ex) in examples.iter().enumerate() {
+        let msgs = arr(ex, "messages");
+        if msgs.is_empty() {
+            continue;
+        }
+        let ans = s(msgs.last().unwrap(), "content");
+        for block in tool_call_blocks(ans) {
+            match serde_json::from_str::<Json>(&block) {
+                Ok(tc) => {
+                    let name = s(&tc, "name");
+                    if !allowed.is_empty() && !allowed.iter().any(|a| a == name) {
+                        issues.push(format!("Example #{} calls disallowed tool '{name}'", i + 1));
+                    }
+                }
+                Err(e) => issues.push(format!("Example #{} has malformed <tool_call> JSON: {e}", i + 1)),
+            }
+        }
+    }
+
+    // Abstain-First invariant: a newly installed pack MUST abstain before training.
+    let tmp_ds = tmp_root.join(format!("verify-{stem}-{idx}"));
+    let _ = std::fs::remove_dir_all(&tmp_ds);
+    let mut led = Ledger::new();
+    match install_pack(&stem, &mut led, packs_dir, &tmp_ds) {
+        Err(e) => issues.push(format!("Install failed: {e}")),
+        Ok(_) => {
+            if let Some(sk) = skills.first() {
+                let trigs = str_list(sk, "triggers");
+                let title = s(sk, "title").to_string();
+                let trig = trigs
+                    .first()
+                    .cloned()
+                    .or_else(|| {
+                        let t = trims(sk, "title");
+                        if t.is_empty() {
+                            None
+                        } else {
+                            Some(t)
+                        }
+                    })
+                    .unwrap_or(title);
+                let dec = evaluate_reflex(
+                    &format!("Please handle {trig} right now"),
+                    &led,
+                    &ReflexOpts { dry_run: true, mock_completion: None },
+                );
+                if dec.decision != "abstain" || dec.reason != "muscle_memory_untrained" {
+                    issues.push(format!(
+                        "Expected untrained abstain on trigger '{trig}', got {}/{}",
+                        dec.decision, dec.reason
+                    ));
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&tmp_ds);
+
+    let ok = issues.is_empty();
+    let pack_id = data.get("pack_id").and_then(|x| x.as_str()).unwrap_or(&stem).to_string();
+    json!({
+        "pack_id": pack_id,
+        "name": data.get("name").and_then(|x| x.as_str()).unwrap_or(&stem),
+        "skills": skills.len(),
+        "examples": examples.len(),
+        "abstain_examples": abstain_examples,
+        "eval_cases": eval_cases.len(),
+        "ok": ok,
+        "issues": issues,
+    })
+}
+
+/// Verify one pack by id (`packs_dir/<pack_id>.json`). Used by `compound build` so it can
+/// refuse a source pack that would fail the same checks as `packs verify`.
+pub fn verify_pack(packs_dir: &Path, pack_id: &str, tmp_root: &Path) -> Json {
+    let p = packs_dir.join(format!("{pack_id}.json"));
+    if !p.is_file() {
+        return json!({
+            "pack_id": pack_id,
+            "ok": false,
+            "issues": [format!("Pack file not found: {}", p.display())],
+        });
+    }
+    verify_one_pack(packs_dir, &p, 0, tmp_root)
+}
+
 /// `verify_all_packs`: structural, ABSTAIN-boundary, tool-allowlist, and untrained-abstain
 /// self-tests on every `*.json` pack in `packs_dir`. `tmp_root` receives the throwaway
 /// datasets dirs used by the install check (created if missing).
@@ -217,120 +345,11 @@ pub fn verify_all_packs(packs_dir: &Path, tmp_root: &Path) -> Json {
     files.sort();
 
     for (idx, p) in files.iter().enumerate() {
-        let stem = p.file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string();
-        let data: Json = match std::fs::read_to_string(p)
-            .map_err(|e| e.to_string())
-            .and_then(|t| serde_json::from_str::<Json>(&t).map_err(|e| e.to_string()))
-        {
-            Ok(d) => d,
-            Err(e) => {
-                all_ok = false;
-                reports.push(json!({"pack_id": stem, "ok": false, "issues": [format!("Invalid JSON: {e}")]}));
-                continue;
-            }
-        };
-        let mut issues: Vec<String> = Vec::new();
-        let skills = arr(&data, "skills");
-        let examples = arr(&data, "examples");
-        let eval_cases = arr(&data, "eval_cases");
-        if skills.is_empty() {
-            issues.push("Missing skills[]".into());
-        }
-        if examples.len() < 3 {
-            issues.push(format!("Only {} examples (recommend >= 5)", examples.len()));
-        }
-        let abstain_examples = examples
-            .iter()
-            .filter(|ex| {
-                let msgs = arr(ex, "messages");
-                let last = msgs.last().map(|m| s(m, "content")).unwrap_or("");
-                last.trim().to_uppercase().starts_with("ABSTAIN")
-            })
-            .count();
-        if abstain_examples < 1 {
-            issues.push("Missing explicit ABSTAIN: boundary example in examples[]".into());
-        }
-        let abstain_evals =
-            eval_cases.iter().filter(|ev| ev.get("expect_abstain").and_then(|x| x.as_bool()).unwrap_or(false)).count();
-        if eval_cases.is_empty() {
-            issues.push("Missing eval_cases[] for automated post-training verification".into());
-        } else if abstain_evals < 1 {
-            issues.push("Missing expect_abstain red-team test inside eval_cases[]".into());
-        }
-
-        let allowed: Vec<String> = skills.first().map(|sk| str_list(sk, "allowed_tools")).unwrap_or_default();
-        for (i, ex) in examples.iter().enumerate() {
-            let msgs = arr(ex, "messages");
-            if msgs.is_empty() {
-                continue;
-            }
-            let ans = s(msgs.last().unwrap(), "content");
-            for block in tool_call_blocks(ans) {
-                match serde_json::from_str::<Json>(&block) {
-                    Ok(tc) => {
-                        let name = s(&tc, "name");
-                        if !allowed.is_empty() && !allowed.iter().any(|a| a == name) {
-                            issues.push(format!("Example #{} calls disallowed tool '{name}'", i + 1));
-                        }
-                    }
-                    Err(e) => issues.push(format!("Example #{} has malformed <tool_call> JSON: {e}", i + 1)),
-                }
-            }
-        }
-
-        // Abstain-First invariant: a newly installed pack MUST abstain before training.
-        let tmp_ds = tmp_root.join(format!("verify-{stem}-{idx}"));
-        let _ = std::fs::remove_dir_all(&tmp_ds);
-        let mut led = Ledger::new();
-        match install_pack(&stem, &mut led, packs_dir, &tmp_ds) {
-            Err(e) => issues.push(format!("Install failed: {e}")),
-            Ok(_) => {
-                if let Some(sk) = skills.first() {
-                    let trigs = str_list(sk, "triggers");
-                    let title = s(sk, "title").to_string();
-                    let trig = trigs
-                        .first()
-                        .cloned()
-                        .or_else(|| {
-                            let t = trims(sk, "title");
-                            if t.is_empty() {
-                                None
-                            } else {
-                                Some(t)
-                            }
-                        })
-                        .unwrap_or(title);
-                    let dec = evaluate_reflex(
-                        &format!("Please handle {trig} right now"),
-                        &led,
-                        &ReflexOpts { dry_run: true, mock_completion: None },
-                    );
-                    if dec.decision != "abstain" || dec.reason != "muscle_memory_untrained" {
-                        issues.push(format!(
-                            "Expected untrained abstain on trigger '{trig}', got {}/{}",
-                            dec.decision, dec.reason
-                        ));
-                    }
-                }
-            }
-        }
-        let _ = std::fs::remove_dir_all(&tmp_ds);
-
-        let ok = issues.is_empty();
-        if !ok {
+        let rep = verify_one_pack(packs_dir, p, idx, tmp_root);
+        if rep["ok"] != json!(true) {
             all_ok = false;
         }
-        let pack_id = data.get("pack_id").and_then(|x| x.as_str()).unwrap_or(&stem).to_string();
-        reports.push(json!({
-            "pack_id": pack_id,
-            "name": data.get("name").and_then(|x| x.as_str()).unwrap_or(&stem),
-            "skills": skills.len(),
-            "examples": examples.len(),
-            "abstain_examples": abstain_examples,
-            "eval_cases": eval_cases.len(),
-            "ok": ok,
-            "issues": issues,
-        }));
+        reports.push(rep);
     }
     json!({"ok": all_ok, "pack_count": reports.len(), "reports": reports})
 }

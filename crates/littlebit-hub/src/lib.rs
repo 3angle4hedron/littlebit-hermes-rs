@@ -4,11 +4,12 @@
 
 pub mod hardware;
 pub mod http;
+pub mod multi;
 pub mod runtime;
 
 pub use hardware::{assess_model_fit, detect_all_devices, detect_linux_host, detect_s25_ultra, DeviceProfile};
 pub use http::{serve, Hub};
-pub use runtime::{get_server_status, start_server, stop_server, StartOpts};
+pub use runtime::{get_server_status, spawn_seat_server, start_server, stop_server, StartOpts};
 
 /// Python's `round(x)` (ties to even) for the launch-flag arithmetic.
 pub fn round_half_even(x: f64) -> f64 {

@@ -135,6 +135,17 @@ displace a foreign listener unless `--force`; `stop_server` only kills the recor
 recorded port matches, then reaps an orphan `llama-server` bound to that port after confirming
 `/proc/<pid>/exe` is `llama-server`.
 
+`compound.rs` (core) compiles two or more verified packs into one pack: union of skills with
+duplicate differing ids suffixed `-<sourcepack>`, deduped triggers/examples/eval cases, merged
+`<slug>/skills/` tree, `compound` metadata and `review.status = needs_review`. It is data-level
+compounding only; no GGUF weights are merged. `model.rs` holds the transparent token / GGUF size
+estimates used by `compound quant-estimate`. `multi.rs` (hub) runs several tiny models at once:
+it validates seats, auto-picks free ports from 8081 upward, reuses `runtime::spawn_seat_server`
+(the same spawn path as `start_server` without the single-server state), records
+`seats.json` under `$LITTLEBIT_DATA_DIR` / `~/.local/share/littlebit`, and reports/stops seats.
+Tests use a fake runtime executable via `$LITTLEBIT_BIN` and `wait_ready_s = 0` so no
+`llama-server` or GGUF is needed.
+
 `http.rs` serves the hub on `tiny_http`: the page at `/`, `GET /api/health`, `/api/status`,
 `/api/hardware`, `/api/reflex/ledger`, `/api/reflex/packs`, `/api/reflex/hotload_status`; `POST
 /api/reflex/evaluate`, `/api/reflex/hotload_sync`, `/api/reflex/install_pack`, `/api/packs/verify`,
@@ -148,7 +159,7 @@ recorded port matches, then reaps an orphan `llama-server` bound to that port af
 - **Golden parity.** `golden/router_vectors.json` is captured from the Python original;
   `cargo test` asserts field-for-field equality.
 - **Env at call time.** `LITTLEBIT_ROOT`, `LITTLEBIT_API_PORT`, `LITTLEBIT_ANDROID_PORT`,
-  `LITTLEBIT_BIN`, `LITTLEBIT_MODELS_DIR`, `HERMES_HOME` are read when used, never frozen at
+  `LITTLEBIT_BIN`, `LITTLEBIT_MODELS_DIR`, `LITTLEBIT_DATA_DIR`, `HERMES_HOME` are read when used, never frozen at
   startup, and unreadable/unset values fall back to documented defaults
   (`~/.agents/skills`, one profile under `~/.hermes/profiles`, else `~/.hermes`).
 - **No unsafe code.** The workspace forbids `unsafe_code`.

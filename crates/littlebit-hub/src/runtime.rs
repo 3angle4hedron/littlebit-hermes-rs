@@ -380,35 +380,13 @@ fn model_total_bytes(model_path: &Path) -> u64 {
     fs::metadata(model_path).map(|m| m.len()).unwrap_or(0)
 }
 
-pub fn start_server(project: &Path, opts: &StartOpts) -> Json {
-    let port = opts.port.unwrap_or_else(default_port);
-    let Some(model_path) = resolve_model(project, &opts.model) else {
-        return json!({"ok": false, "error": format!("Model not found locally: {}. Download it first with littlebit_download.", opts.model)});
-    };
-    let bin = server_binary(project);
-    if !bin.is_file() {
-        return json!({"ok": false, "error": format!("Runtime binary missing: {}", bin.display())});
-    }
-    if !opts.force && probe_http(port, "/health", 2000).is_some() && !owns_port(project, port) {
-        let other = {
-            let a = get_server_status(project, Some(port))["linux"]["foreign_alias"].as_str().unwrap_or("").to_string();
-            if a.is_empty() {
-                "an unidentified process".to_string()
-            } else {
-                a
-            }
-        };
-        return json!({
-            "ok": false,
-            "error": format!("Port {port} is already served by {other}, which this installation did not start."),
-            "hint": "Stop it first, choose another port (--port), or pass --force to replace it.",
-            "port": port
-        });
-    }
-    let _ = stop_server(project, Some(port));
-
+/// Shared spawn path used by `start_server` and the multi-seat runtime: fit flags, process
+/// group spawn, log file, optional single-server state record, readiness poll. `wait_ready_s
+/// <= 0` spawns and checks only that the process is still alive after 50 ms (for fake runtimes
+/// in tests, which do not serve `/health`).
+fn spawn_core(project: &Path, model_path: &Path, opts: &StartOpts, port: u16, record_state: bool) -> Json {
     let linux_dev = hardware::detect_linux_host();
-    let total_bytes = model_total_bytes(&model_path);
+    let total_bytes = model_total_bytes(model_path);
     let lname = model_path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_lowercase();
     let is_lb = lname.contains("littlebit");
     let fit = hardware::assess_model_fit(total_bytes, &linux_dev, is_lb, 0.0, 4096);
@@ -483,6 +461,7 @@ pub fn start_server(project: &Path, opts: &StartOpts) -> Json {
             ]);
         }
     }
+    let bin = server_binary(project);
     let mut cmd = Command::new(&bin);
     cmd.args(&args).stdin(Stdio::null());
     let log_dir = project.join("hub/logs");
@@ -515,45 +494,58 @@ pub fn start_server(project: &Path, opts: &StartOpts) -> Json {
     drop(child);
     let mut full_cmd: Vec<String> = vec![bin.to_string_lossy().to_string()];
     full_cmd.extend(args.iter().cloned());
-    let mut st = load_state(project);
-    if let Some(o) = st.as_object_mut() {
-        o.insert(
-            "linux_server".into(),
-            json!({
-                "pid": pid, "port": port, "host": opts.host,
-                "model_path": model_path.to_string_lossy(),
-                "draft_model_path": draft_path_str,
-                "alias": model_alias,
-                "cmd": full_cmd,
-                "flags": {
-                    "ngl": use_ngl, "threads": use_threads, "ctx": use_ctx,
-                    "kv_cache": use_kv, "flash_attn": true, "repack": rec_repack,
-                },
-                "fit_tier": fit_tier,
-                "log_file": log_file.to_string_lossy(),
-                "started_at": littlebit_core::now_epoch(),
-            }),
-        );
-    }
-    save_state(project, &st);
-
-    let deadline = Instant::now() + Duration::from_secs_f64(wait_ready_s.max(1.0));
-    let mut health: Option<Json> = None;
-    loop {
-        if Instant::now() >= deadline {
-            break;
+    let started_at = littlebit_core::now_epoch();
+    let flags = json!({
+        "ngl": use_ngl, "threads": use_threads, "ctx": use_ctx,
+        "kv_cache": use_kv, "flash_attn": true, "repack": rec_repack,
+    });
+    if record_state {
+        let mut st = load_state(project);
+        if let Some(o) = st.as_object_mut() {
+            o.insert(
+                "linux_server".into(),
+                json!({
+                    "pid": pid, "port": port, "host": opts.host,
+                    "model_path": model_path.to_string_lossy(),
+                    "draft_model_path": draft_path_str,
+                    "alias": model_alias,
+                    "cmd": full_cmd,
+                    "flags": flags,
+                    "fit_tier": fit_tier,
+                    "log_file": log_file.to_string_lossy(),
+                    "started_at": started_at,
+                }),
+            );
         }
+        save_state(project, &st);
+    }
+
+    let mut health: Option<Json> = None;
+    let ready = if wait_ready_s <= 0.0 {
+        std::thread::sleep(Duration::from_millis(50));
         if !pid_alive(Some(pid)) {
             let tail = log_tail(&log_file);
             return json!({"ok": false, "error": "llama-server exited early", "log_tail": tail});
         }
-        health = probe_http(port, "/health", 1500);
-        if health.as_ref().and_then(|h| h["status"].as_str()) == Some("ok") {
-            break;
+        true
+    } else {
+        let deadline = Instant::now() + Duration::from_secs_f64(wait_ready_s.max(1.0));
+        loop {
+            if Instant::now() >= deadline {
+                break;
+            }
+            if !pid_alive(Some(pid)) {
+                let tail = log_tail(&log_file);
+                return json!({"ok": false, "error": "llama-server exited early", "log_tail": tail});
+            }
+            health = probe_http(port, "/health", 1500);
+            if health.as_ref().and_then(|h| h["status"].as_str()) == Some("ok") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(400));
         }
-        std::thread::sleep(Duration::from_millis(400));
-    }
-    let ready = health.as_ref().and_then(|h| h["status"].as_str()) == Some("ok");
+        health.as_ref().and_then(|h| h["status"].as_str()) == Some("ok")
+    };
     if !ready {
         return json!({
             "ok": false,
@@ -571,7 +563,85 @@ pub fn start_server(project: &Path, opts: &StartOpts) -> Json {
         "fit": fit,
         "health": health.unwrap_or(Json::Null),
         "log_file": log_file.to_string_lossy(),
+        "port": port,
+        "host": opts.host,
+        "started_at": started_at,
+        "cmd": full_cmd,
+        "flags": flags,
+        "fit_tier": fit_tier,
     })
+}
+
+pub fn start_server(project: &Path, opts: &StartOpts) -> Json {
+    let port = opts.port.unwrap_or_else(default_port);
+    let Some(model_path) = resolve_model(project, &opts.model) else {
+        return json!({"ok": false, "error": format!("Model not found locally: {}. Download it first with littlebit_download.", opts.model)});
+    };
+    let bin = server_binary(project);
+    if !bin.is_file() {
+        return json!({"ok": false, "error": format!("Runtime binary missing: {}", bin.display())});
+    }
+    if !opts.force && probe_http(port, "/health", 2000).is_some() && !owns_port(project, port) {
+        let other = {
+            let a = get_server_status(project, Some(port))["linux"]["foreign_alias"].as_str().unwrap_or("").to_string();
+            if a.is_empty() {
+                "an unidentified process".to_string()
+            } else {
+                a
+            }
+        };
+        return json!({
+            "ok": false,
+            "error": format!("Port {port} is already served by {other}, which this installation did not start."),
+            "hint": "Stop it first, choose another port (--port), or pass --force to replace it.",
+            "port": port
+        });
+    }
+    let _ = stop_server(project, Some(port));
+    let res = spawn_core(project, &model_path, opts, port, true);
+    if res["ok"] != json!(true) {
+        return res;
+    }
+    json!({
+        "ok": true,
+        "pid": res["pid"],
+        "base_url": res["base_url"],
+        "alias": res["alias"],
+        "model_path": res["model_path"],
+        "draft_model_path": res["draft_model_path"],
+        "fit": res["fit"],
+        "health": res["health"],
+        "log_file": res["log_file"],
+    })
+}
+
+/// Spawn one server for the multi-seat runtime through the same spawn path as `start_server`,
+/// without touching the single-server runtime state. `wait_ready_s <= 0` skips the `/health`
+/// probe and only checks the child is alive (fake runtime binary in tests via `$LITTLEBIT_BIN`).
+pub fn spawn_seat_server(
+    project: &Path,
+    model: &str,
+    port: u16,
+    host: &str,
+    alias: Option<String>,
+    wait_ready_s: f64,
+) -> Json {
+    let Some(model_path) = resolve_model(project, model) else {
+        return json!({"ok": false, "error": format!("Model not found locally: {model}")});
+    };
+    let bin = server_binary(project);
+    if !bin.is_file() {
+        return json!({"ok": false, "error": format!("Runtime binary missing: {}", bin.display())});
+    }
+    let opts = StartOpts {
+        model: model.to_string(),
+        port: Some(port),
+        host: host.to_string(),
+        alias,
+        wait_ready_s,
+        ..Default::default()
+    };
+    spawn_core(project, &model_path, &opts, port, false)
 }
 
 fn log_tail(p: &Path) -> String {
