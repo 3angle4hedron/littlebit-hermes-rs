@@ -1,0 +1,25 @@
+[package]
+name = "littlebit-cli"
+description = "littlebit binary: reflex gate and teach, ledger, packs, hotload, distillation datasets, runtime, hub server, doctor."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "../../README.md"
+keywords = ["hermes", "cli", "littlebit", "skills", "abstain-first"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "littlebit"
+path = "src/main.rs"
+
+[dependencies]
+littlebit-core = { path = "../littlebit-core" }
+littlebit-hub = { path = "../littlebit-hub" }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+
+[lints]
+workspace = true

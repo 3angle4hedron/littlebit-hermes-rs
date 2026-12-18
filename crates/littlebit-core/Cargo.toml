@@ -1,0 +1,23 @@
+[package]
+name = "littlebit-core"
+description = "Rust port of the LittleBit-Hermes abstain-first kernel: competence ledger, skill matching, three-gate reflex router, hotload, packs, distillation datasets."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "../../README.md"
+keywords = ["hermes", "skills", "abstain-first", "littlebit", "router"]
+categories = ["command-line-utilities", "text-processing"]
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

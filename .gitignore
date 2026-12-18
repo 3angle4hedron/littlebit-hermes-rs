@@ -1,0 +1,14 @@
+/target/
+*~
+*.tmp
+*.swp
+.DS_Store
+__pycache__/
+# Runtime state written by the binary when it runs against this checkout
+/reflex/competence_ledger.json
+/reflex/hotload_state.json
+/littlebit3/datasets/
+/hub/runtime_state.json
+/hub/logs/
+# The Python golden generator is kept for provenance but not run by CI
+!golden/gen_router_vectors.py

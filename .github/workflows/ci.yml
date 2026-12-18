@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo doc --locked --no-deps --document-private-items
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - name: Golden vectors present and non-empty
+        run: |
+          test -s golden/router_vectors.json
+          test -s golden/curriculum.json
+          cargo test --locked -p littlebit-core --test golden
+      - name: Pack JSON files present
+        run: test "$(ls packs/*.json | wc -l)" -ge 9
+      - name: install.sh is valid shell
+        run: sh -n install.sh
+      - name: examples/demo.sh is valid shell
+        run: sh -n examples/demo.sh
+      - name: Run the example demo against the built binary
+        run: |
+          cargo build --locked --bin littlebit
+          LITTLEBIT_BIN="$PWD/target/debug/littlebit" sh examples/demo.sh
+      - name: No hardcoded home paths
+        run: |
+          NEEDLE="/home/""hunter"
+          if git grep -n -e "$NEEDLE" -- . ':!:.github/workflows/ci.yml'; then
+            echo "hardcoded home path found: use the project root / LITTLEBIT_ROOT"; exit 1
+          fi
