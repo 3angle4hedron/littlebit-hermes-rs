@@ -17,6 +17,15 @@ whether or not it knows anything, so the system never lets it decide. The router
 decides, and the model only gets to act inside a skill that has been trained and
 evaluated.
 
+That ordering is the one Microsoft's Freehand harness (MIT, arXiv 2612.02442)
+puts a number on from the other side. Freehand leaves every decision to the model
+and wins with frontier models; its own results page shows the order reversing
+below the top tier — on Terminal-Bench 4, Codex 34.9% vs Freehand 29.2% with
+GPT-6 Sol, Claude Code 41.6% vs 34.9% with Sonnet 5.5, DeepSeek Harness 28.9% vs
+23.8% with V4.1 Flash. Its README's line is "for weaker models these presets are
+a crutch; for frontier models they become a cage." LittleBit runs the weak end of
+that table on purpose: the presets — gate, ledger, allowlist — are the product.
+
 ---
 
 ## The request path
@@ -140,8 +149,8 @@ Benchmark claims in this repository are checked rather than asserted:
   eval-verified against its own cases, and stayed inside its tool allowlist.
 - **No macOS support.** `start.sh` is bash and `make` is GNU make, so the supported
   path is Linux x86_64. Two other platforms have code and partial evidence but no
-  support claim: `packaging/windows/` builds a zip that ran under Wine and once
-  inside a Windows 11 guest in QEMU/KVM — not on physical Windows hardware — and
-  `android-app/` builds an APK that ran on an Android 13 x86_64 emulator, not on a
-  physical phone. The README support line stays at Linux until one of them runs
-  on real hardware.
+  support claim: `packaging/windows/` builds two zips that ran under Wine and on a
+  GitHub `windows-latest` runner (Windows Server) — not on physical Windows
+  hardware — and `android-app/` builds an APK that ran on an Android 13 x86_64
+  emulator and on a Galaxy S25 Ultra (Android 17, arm64-v8a). The README support
+  line stays at Linux until one of them runs on a physical Windows machine.
