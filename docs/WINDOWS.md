@@ -75,8 +75,9 @@ directory, `LITTLEBIT_HUB_PORT=11458 LITTLEBIT_NO_LLAMA=1 LITTLEBIT_NO_BROWSER=1
 wine cmd /c start-console.bat`:
 
 - `GET /` returned `200`, 70,817 bytes — the Mission Control HTML, including the PWA
-  manifest link (re-run on the rebuilt 33,579,793-byte asset: `GET /` 200 70,817,
-  `/api/status` 200, `/api/media/catalog` 200);
+  manifest link (an earlier 33,579,793-byte stock-server build of the zip answered the
+  same three routes — `GET /` 200 70,817, `/api/status` 200, `/api/media/catalog` 200;
+  the released zip is the 15,807,156-byte one with the patched server);
 - `GET /api/status`, `/api/models` and `/api/hardware` returned `200` JSON;
 - the console printed `A LittleBit Of Hermes Mission Control running at
   http://127.0.0.1:11458`;
