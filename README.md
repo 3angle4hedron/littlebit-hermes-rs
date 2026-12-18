@@ -202,7 +202,7 @@ against numbers captured from `hub/hardware.py`.
 crates/littlebit-core/   ledger, router, hotload, packs, datasets   (tests: golden, parity)
 crates/littlebit-hub/    hub HTTP server, llama-server lifecycle, hardware fit  (tests: fit)
 crates/littlebit-cli/    the `littlebit` binary                      (tests: cli)
-golden/                  router_vectors.json, curriculum.json, gen_router_vectors.py (provenance)
+golden/                  router_vectors.json, curriculum.json (frozen vectors)
 packs/                   9 business skill packs (devops-ops .. website-builder)
 skills/autonomous-ai-agents/littlebit-hermes/SKILL.md   installed by install.sh
 docs/                    PARITY.md (Python -> Rust map), OPERATIONS.md (env, ports, routes)

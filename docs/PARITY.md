@@ -37,8 +37,8 @@ out of scope for the binary:
 
 ## Golden vectors
 
-`golden/router_vectors.json` is the Python's decision for every case, captured by
-`golden/gen_router_vectors.py` (kept for provenance; not run by CI). It holds:
+`golden/router_vectors.json` is the Python's decision for every case, captured from the Python
+implementation (frozen fixtures; reference generator archived outside the repo). It holds:
 
 | group | cases | what is pinned |
 |---|---:|---|
