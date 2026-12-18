@@ -490,6 +490,17 @@ answers, context overflows, one run wrote a placeholder receipt file. A
 `SKILL.md` in `.freehand/skills` is only a name/description the model is told
 about and did not bind the 4B; `AGENTS.md` did.
 
+The three channels, measured on the same untuned Qwen3-4B:
+
+| where the contract text sits | 4B result |
+|---|---|
+| prompt, allowlist named | 9/12 conform; every queue right, two severity calls one step low |
+| `AGENTS.md` (or `CLAUDE.md`) in the repo root | 4/5 valid JSON; with the abstain rule added, 2/3 legal tickets abstain — the **cancel-contract ticket still returns `account_auth P1` JSON** |
+| `.freehand/skills/<name>/SKILL.md` | 0 — the model is told the skill exists, and is not bound by it |
+
+That cancel-contract boundary is the one thing no prompt or file held at 0.6–4B —
+it is the job of a deterministic rule, which is what the phone gate's regex is.
+
 ---
 
 ## Included Skill Packs (`packs/`, nine files)

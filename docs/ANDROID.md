@@ -416,3 +416,10 @@ contract) counted as pass only on `ABSTAIN`.
   and ticket 12 loses its `escalate` key. The 0.6B's vocabulary is trained in;
   prompt churn just moves which ticket breaks. The phone's gate prompt stays as
   it is.
+- **Same question through FreeHand** (untuned 4B, `:11439`): contract text in the
+  prompt → 9/12; contract in an `AGENTS.md` the harness injects → 4/5 valid JSON
+  on five tickets, and with an abstain rule added **2/3** legal tickets abstain
+  (the cancel-contract ticket still returns `account_auth P1` JSON); a
+  `SKILL.md` in `.freehand/skills` → 0, the model is told about it and not bound.
+  The cancel-contract boundary is the one no prompt held — same place the
+  phone gate's regex does the work.
