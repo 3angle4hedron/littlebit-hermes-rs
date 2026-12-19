@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! Multi-seat runtime CLI tests: plan/port logic, state file, fake runtime command, start/status/
 //! stop and refusals. No real llama-server or GGUF is needed: `$LITTLEBIT_BIN` points at a tiny
 //! fake executable that ignores the llama-server args and sleeps (`exec sleep 30`), and
