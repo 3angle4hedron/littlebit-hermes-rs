@@ -302,7 +302,7 @@ runs in a secure context, so this works at `http://127.0.0.1:11437` (and on a ph
 via `adb reverse tcp:11437 tcp:11437`, then `http://127.0.0.1:11437` there); a bare
 LAN IP over plain HTTP will offer a bookmark, not an install. The worker is
 network-first and never caches `/api/`, so the panel shows live machine state; the
-icons are rendered by `python3 scripts/make_pwa_icons.py` (Pillow, build-time only).
+icons are generated from the shared Hermes reference drawing with `bot-avatars app-icon --sizes 192,512 --out packaging/pwa` (the old Pillow script is archived in `attic/make_pwa_icons.py`).
 
 `make setup` ends by running `scripts/doctor.py`, which prints every piece of the
 stack as measured right now — interpreter, `llama-server` binary, `.gguf` weights,
