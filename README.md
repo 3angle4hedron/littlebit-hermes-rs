@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/hero.svg" width="1200" alt="littlebit-hermes-rs — abstain-first local skill runtime">
+
 <pre>
 █░░ █ ▀█▀ ▀█▀ █░░ █▀▀ █▀▄ █ ▀█▀
 █▄▄ █ ░█░ ░█░ █▄▄ ██▄ █▄█ █ ░█░
