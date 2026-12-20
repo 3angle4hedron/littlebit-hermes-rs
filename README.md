@@ -535,6 +535,17 @@ it is the job of a deterministic rule, which is what the phone gate's regex is.
 * [Media layer — image/speech/music/video jobs, what ran and what is manifest-only](docs/MEDIA.md)
 * [Contributing](CONTRIBUTING.md)
 
+## Rattle core
+
+The pure decisions live in a Rattle core (`rattle/core/src/main.rt`, Rust dialect, `--unproved`) with a Rust twin,
+golden vectors and a differential sweep; `rattle/check.sh` builds the core and runs the vectors and
+the sweep against the twin. See [rattle/README.md](rattle/README.md).
+
+```sh
+bash rattle/build.sh
+bash rattle/check.sh
+```
+
 ## License
 
 Apache-2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
