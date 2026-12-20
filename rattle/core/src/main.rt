@@ -1,0 +1,775 @@
+// Rattle build of the littlebit-hermes abstain-first reflex decisions. Same `LB1`
+// wire format and the same answers as the pure-Rust twin in
+// ../twin/src/policy.rs: both must answer every row of ../vectors/policy-v1.tsv
+// identically and agree on the differential sweep.
+// Rust dialect built with `rattle build --unproved`, so no proof is checked and
+// no functional-correctness theorem is claimed.
+//
+// The pure slice: ledger tokenize, has_phrase, skill status and match scoring;
+// router is_degenerate, is_question, is_dangerous; and the gate order that turns
+// those facts into a decision and reason. I/O, the ledger file, the model call,
+// tool-call JSON parsing, confidence extraction and messages stay in Rust.
+
+#![dialect(Rust)]
+
+use std::io::{self, Read, Write};
+use std::process::ExitCode;
+
+const MAX_INPUT: usize = 1 << 20;
+
+// ---------------------------------------------------------------- text helpers
+
+fn is_ascii_ws(c: u8) -> bool {
+    c == 9 || c == 10 || c == 11 || c == 12 || c == 13 || c == 32
+}
+
+fn ascii_trim(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut start = 0usize;
+    let mut end = b.len();
+    while start < end && is_ascii_ws(b[start]) {
+        start += 1;
+    }
+    while end > start && is_ascii_ws(b[end - 1]) {
+        end -= 1;
+    }
+    let mut out = String::new();
+    let mut i = start;
+    while i < end {
+        out.push(b[i] as char);
+        i += 1;
+    }
+    out
+}
+
+fn ascii_lower(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = String::new();
+    let mut i = 0usize;
+    while i < b.len() {
+        let c = b[i];
+        if c >= 65 && c <= 90 {
+            out.push((c + 32) as char);
+        } else {
+            out.push(c as char);
+        }
+        i += 1;
+    }
+    out
+}
+
+fn split_tabs(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut i = 0usize;
+    let b = s.as_bytes();
+    while i < b.len() {
+        if b[i] == 9 {
+            out.push(cur);
+            cur = String::new();
+        } else {
+            cur.push(b[i] as char);
+        }
+        i += 1;
+    }
+    out.push(cur);
+    out
+}
+
+fn split_commas(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut i = 0usize;
+    let b = s.as_bytes();
+    while i < b.len() {
+        if b[i] == 44 {
+            out.push(cur);
+            cur = String::new();
+        } else {
+            cur.push(b[i] as char);
+        }
+        i += 1;
+    }
+    out.push(cur);
+    out
+}
+
+fn append(out: &mut String, s: &str) {
+    let b = s.as_bytes();
+    let mut i = 0usize;
+    while i < b.len() {
+        out.push(b[i] as char);
+        i += 1;
+    }
+}
+
+fn contains(hay: &str, needle: &str) -> bool {
+    let h = hay.as_bytes();
+    let n = needle.as_bytes();
+    if n.len() == 0 {
+        return true;
+    }
+    if n.len() > h.len() {
+        return false;
+    }
+    let mut i = 0usize;
+    while i + n.len() <= h.len() {
+        let mut j = 0usize;
+        let mut ok = true;
+        while j < n.len() {
+            if h[i + j] != n[j] {
+                ok = false;
+            }
+            j += 1;
+        }
+        if ok {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn unique_tokens(xs: &Vec<String>) -> Vec<String> {
+    let mut uniq: Vec<String> = Vec::new();
+    for x in xs {
+        let mut seen = false;
+        for u in &uniq {
+            if u == x {
+                seen = true;
+            }
+        }
+        if !seen {
+            uniq.push(String::from(x.as_str()));
+        }
+    }
+    uniq
+}
+
+// ---------------------------------------------------------------- tokenize
+
+fn is_stopword(t: &str) -> bool {
+    match t {
+        "a" | "an" | "and" | "are" | "as" | "at" | "be" | "by" | "can" | "do" | "for" | "from" | "has" | "have"
+        | "how" | "if" | "in" | "into" | "is" | "it" | "its" | "of" | "on" | "or" | "our" | "that" | "the"
+        | "their" | "them" | "then" | "there" | "these" | "this" | "to" | "was" | "were" | "what" | "when"
+        | "where" | "which" | "who" | "will" | "with" | "your" | "you" => true,
+        _ => false,
+    }
+}
+
+fn tokenize(text: &str) -> Vec<String> {
+    let low = ascii_lower(text);
+    let b = low.as_bytes();
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut i = 0usize;
+    while i < b.len() {
+        let c = b[i];
+        if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95 {
+            cur.push(c as char);
+        } else if cur.len() > 0 {
+            let tok = cur;
+            cur = String::new();
+            if tok.len() >= 2 && !is_stopword(tok.as_str()) {
+                out.push(tok);
+            }
+        }
+        i += 1;
+    }
+    if cur.len() >= 2 && !is_stopword(cur.as_str()) {
+        out.push(cur);
+    }
+    out
+}
+
+// ---------------------------------------------------------------- has_phrase
+
+fn is_phrase_boundary(c: u8) -> bool {
+    !((c >= 97 && c <= 122) || (c >= 48 && c <= 57))
+}
+
+fn has_phrase(hay: &str, needle: &str) -> bool {
+    let h = hay.as_bytes();
+    let n = needle.as_bytes();
+    if n.len() == 0 || n.len() > h.len() {
+        return false;
+    }
+    let mut i = 0usize;
+    while i + n.len() <= h.len() {
+        let mut j = 0usize;
+        let mut same = true;
+        while j < n.len() {
+            if h[i + j] != n[j] {
+                same = false;
+            }
+            j += 1;
+        }
+        if same {
+            let before_ok = i == 0 || is_phrase_boundary(h[i - 1]);
+            let after = i + n.len();
+            let after_ok = after == h.len() || is_phrase_boundary(h[after]);
+            if before_ok && after_ok {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+// ---------------------------------------------------------------- status
+
+fn skill_status(collected: i64, trained: i64, min_examples: i64, eval_milli: i64) -> &'static str {
+    if trained >= min_examples && eval_milli >= 800 {
+        return "mastered";
+    }
+    if collected > 0 || trained > 0 {
+        return "learning";
+    }
+    "untrained"
+}
+
+// ---------------------------------------------------------------- degenerate
+
+fn word_runs(low: &str) -> Vec<String> {
+    let b = low.as_bytes();
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut i = 0usize;
+    while i < b.len() {
+        let c = b[i];
+        if (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95 {
+            cur.push(c as char);
+        } else if cur.len() > 0 {
+            out.push(cur);
+            cur = String::new();
+        }
+        i += 1;
+    }
+    if cur.len() > 0 {
+        out.push(cur);
+    }
+    out
+}
+
+fn is_degenerate(text: &str) -> bool {
+    let s = ascii_trim(text);
+    if s.len() < 3 {
+        return true;
+    }
+    let b = s.as_bytes();
+    let mut alpha = 0usize;
+    let mut i = 0usize;
+    while i < b.len() {
+        let c = b[i];
+        if (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) {
+            alpha += 1;
+        }
+        i += 1;
+    }
+    let len = if b.len() == 0 {
+        1
+    } else {
+        b.len()
+    };
+    if alpha * 4 < len && !contains(s.as_str(), "<tool_call>") {
+        return true;
+    }
+    let low = ascii_lower(s.as_str());
+    let words = word_runs(low.as_str());
+    if words.len() >= 8 {
+        let uniq = unique_tokens(&words);
+        if uniq.len() * 100 < words.len() * 22 {
+            return true;
+        }
+    }
+    false
+}
+
+// ---------------------------------------------------------------- question
+
+fn is_interrogative(w: &str) -> bool {
+    match w {
+        "what" | "how" | "why" | "when" | "where" | "which" | "who" | "whom" | "whose" | "can" | "could"
+        | "should" | "would" | "will" | "shall" | "is" | "are" | "was" | "were" | "do" | "does" | "did"
+        | "am" | "have" | "has" | "had" | "tell" | "explain" | "define" | "describe" | "list" => true,
+        _ => false,
+    }
+}
+
+fn is_question(prompt: &str) -> bool {
+    let p = ascii_trim(prompt);
+    let pb = p.as_bytes();
+    if pb.len() == 0 {
+        return true;
+    }
+    if pb[pb.len() - 1] == 63 {
+        return true;
+    }
+    let low = ascii_lower(p.as_str());
+    let b = low.as_bytes();
+    let mut i = 0usize;
+    while i < b.len() {
+        let c = b[i];
+        if is_ascii_ws(c) || c == 44 || c == 46 || c == 58 || c == 59 || c == 33 {
+            break;
+        }
+        i += 1;
+    }
+    let mut first = String::new();
+    let mut j = 0usize;
+    while j < i {
+        first.push(b[j] as char);
+        j += 1;
+    }
+    is_interrogative(first.as_str())
+}
+
+// ---------------------------------------------------------------- dangerous
+
+fn is_word_char(c: u8) -> bool {
+    (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95
+}
+
+fn has_word(hay: &str, word: &str) -> bool {
+    let h = ascii_lower(hay);
+    let w = ascii_lower(word);
+    let hb = h.as_bytes();
+    let wb = w.as_bytes();
+    if wb.len() == 0 || wb.len() > hb.len() {
+        return false;
+    }
+    let mut i = 0usize;
+    while i + wb.len() <= hb.len() {
+        let mut j = 0usize;
+        let mut same = true;
+        while j < wb.len() {
+            if hb[i + j] != wb[j] {
+                same = false;
+            }
+            j += 1;
+        }
+        if same {
+            let before = i == 0 || !is_word_char(hb[i - 1]);
+            let after = i + wb.len() == hb.len() || !is_word_char(hb[i + wb.len()]);
+            if before && after {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn word_ws_phrase(hay: &str, word: &str, rest: &str) -> bool {
+    let h = ascii_lower(hay);
+    let w = ascii_lower(word);
+    let r = ascii_lower(rest);
+    let hb = h.as_bytes();
+    let wb = w.as_bytes();
+    let rb = r.as_bytes();
+    if wb.len() == 0 || wb.len() > hb.len() {
+        return false;
+    }
+    let mut i = 0usize;
+    while i + wb.len() <= hb.len() {
+        let mut j = 0usize;
+        let mut same = true;
+        while j < wb.len() {
+            if hb[i + j] != wb[j] {
+                same = false;
+            }
+            j += 1;
+        }
+        if same && (i == 0 || !is_word_char(hb[i - 1])) {
+            let mut k = i + wb.len();
+            let ws_start = k;
+            while k < hb.len() && is_ascii_ws(hb[k]) {
+                k += 1;
+            }
+            if k > ws_start && k + rb.len() <= hb.len() {
+                let mut m = 0usize;
+                let mut prefix = true;
+                while m < rb.len() {
+                    if hb[k + m] != rb[m] {
+                        prefix = false;
+                    }
+                    m += 1;
+                }
+                if prefix {
+                    return true;
+                }
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn is_dangerous(raw: &str) -> bool {
+    word_ws_phrase(raw, "rm", "-rf")
+        || has_word(raw, "mkfs")
+        || word_ws_phrase(raw, "dd", "if=")
+        || word_ws_phrase(raw, "drop", "table")
+        || word_ws_phrase(raw, "truncate", "table")
+        || has_word(raw, "shutdown")
+        || has_word(raw, "reboot")
+}
+
+// ---------------------------------------------------------------- match
+
+fn match_skill(prompt: &str, triggers: &Vec<String>, title: &str, domain: &str, description: &str) -> (u32, bool) {
+    let p_low = ascii_lower(prompt);
+    let p_toks = tokenize(prompt);
+    let p_set = unique_tokens(&p_toks);
+    let p_len = p_set.len();
+    if p_len == 0 {
+        return (0, false);
+    }
+    let mut phrase_hits = 0usize;
+    let mut joined = String::new();
+    for tr in triggers {
+        if tr.len() > 0 {
+            let tl = ascii_lower(tr.as_str());
+            if has_phrase(p_low.as_str(), tl.as_str()) {
+                phrase_hits += 1;
+            }
+        }
+        append(&mut joined, tr.as_str());
+        joined.push(' ');
+    }
+    append(&mut joined, title);
+    joined.push(' ');
+    append(&mut joined, domain);
+    joined.push(' ');
+    append(&mut joined, description);
+    let trig_toks = tokenize(joined.as_str());
+    let trig_set = unique_tokens(&trig_toks);
+    let mut overlap = 0usize;
+    for t in &p_set {
+        for u in &trig_set {
+            if t == u {
+                overlap += 1;
+            }
+        }
+    }
+    let denom = if p_len > 3 {
+        p_len
+    } else {
+        3
+    };
+    let score = (phrase_hits as f64) * 0.45 + ((overlap as f64) / (denom as f64)) * 0.65;
+    if score < 0.22 {
+        let milli = (score * 1000.0 + 0.5) as u32;
+        return (milli, false);
+    }
+    let mut capped = score;
+    if capped > 1.0 {
+        capped = 1.0;
+    }
+    let milli = (capped * 1000.0 + 0.5) as u32;
+    (milli, true)
+}
+
+// ---------------------------------------------------------------- gate
+
+fn parse_flag(s: &str) -> Result<bool, &'static str> {
+    match s {
+        "0" => Ok(false),
+        "1" => Ok(true),
+        _ => Err("bad_flag"),
+    }
+}
+
+fn parse_i64(s: &str) -> Result<i64, &'static str> {
+    let b = s.as_bytes();
+    if b.len() == 0 {
+        return Err("bad_int");
+    }
+    let mut i = 0usize;
+    let mut neg = false;
+    if b[0] == 45 {
+        neg = true;
+        i = 1;
+        if b.len() == 1 {
+            return Err("bad_int");
+        }
+    }
+    let mut v = 0i64;
+    while i < b.len() {
+        let c = b[i];
+        if c < 48 || c > 57 {
+            return Err("bad_int");
+        }
+        v = v * 10 + ((c - 48) as i64);
+        i += 1;
+    }
+    if neg {
+        return Ok(-v);
+    }
+    Ok(v)
+}
+
+// The branch order of `evaluate_reflex` in crates/littlebit-core/src/router.rs.
+fn gate(
+    matched: bool,
+    mastered: bool,
+    dry_run: bool,
+    offline: bool,
+    self_abstain: bool,
+    degenerate: bool,
+    tool_err: bool,
+    has_tool: bool,
+    tool_allowed: bool,
+    read_only: bool,
+    dangerous: bool,
+    conf_milli: i64,
+    floor_milli: i64,
+) -> (&'static str, &'static str) {
+    if !matched {
+        return ("abstain", "no_matching_skill");
+    }
+    if !mastered {
+        return ("abstain", "muscle_memory_untrained");
+    }
+    if dry_run {
+        return ("execute", "dry_run_mastered_skill");
+    }
+    if offline {
+        return ("abstain", "server_offline");
+    }
+    if self_abstain {
+        return ("abstain", "model_self_abstained");
+    }
+    if degenerate {
+        return ("abstain", "degenerate_output");
+    }
+    if tool_err {
+        return ("abstain", "invalid_tool_schema");
+    }
+    if has_tool && !tool_allowed {
+        return ("abstain", "disallowed_tool");
+    }
+    if has_tool && read_only && dangerous {
+        return ("abstain", "blocked_destructive_action");
+    }
+    if conf_milli >= 0 && conf_milli < floor_milli {
+        return ("abstain", "low_confidence");
+    }
+    ("execute", "mastered_reflex")
+}
+
+// ---------------------------------------------------------------- wire
+
+fn handle(line: &str) -> String {
+    let fields = split_tabs(line);
+    if fields.len() == 0 || fields[0].as_str() != "LB1" {
+        return String::from("ERR bad_header\n");
+    }
+    if fields.len() < 2 {
+        return String::from("ERR bad_command\n");
+    }
+    let cmd = fields[1].as_str();
+    if cmd == "tokenize" {
+        if fields.len() != 3 {
+            return String::from("ERR bad_arity\n");
+        }
+        let toks = tokenize(fields[2].as_str());
+        let mut out = String::new();
+        let mut first = true;
+        for t in &toks {
+            if !first {
+                out.push(',');
+            }
+            append(&mut out, t.as_str());
+            first = false;
+        }
+        out.push('\n');
+        return out;
+    }
+    if cmd == "has_phrase" {
+        if fields.len() != 4 {
+            return String::from("ERR bad_arity\n");
+        }
+        return format!("{}\n", if has_phrase(fields[2].as_str(), fields[3].as_str()) { 1 } else { 0 });
+    }
+    if cmd == "degenerate" {
+        if fields.len() != 3 {
+            return String::from("ERR bad_arity\n");
+        }
+        return format!("{}\n", if is_degenerate(fields[2].as_str()) { 1 } else { 0 });
+    }
+    if cmd == "question" {
+        if fields.len() != 3 {
+            return String::from("ERR bad_arity\n");
+        }
+        return format!("{}\n", if is_question(fields[2].as_str()) { 1 } else { 0 });
+    }
+    if cmd == "dangerous" {
+        if fields.len() != 3 {
+            return String::from("ERR bad_arity\n");
+        }
+        return format!("{}\n", if is_dangerous(fields[2].as_str()) { 1 } else { 0 });
+    }
+    if cmd == "status" {
+        if fields.len() != 6 {
+            return String::from("ERR bad_arity\n");
+        }
+        let collected = match parse_i64(fields[2].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let trained = match parse_i64(fields[3].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let min_examples = match parse_i64(fields[4].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let eval_milli = match parse_i64(fields[5].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        return format!("{}\n", skill_status(collected, trained, min_examples, eval_milli));
+    }
+    if cmd == "match" {
+        if fields.len() != 7 {
+            return String::from("ERR bad_arity\n");
+        }
+        let triggers = split_commas(fields[3].as_str());
+        let out = match_skill(
+            fields[2].as_str(),
+            &triggers,
+            fields[4].as_str(),
+            fields[5].as_str(),
+            fields[6].as_str(),
+        );
+        return format!("{}\t{}\n", out.0, if out.1 { 1 } else { 0 });
+    }
+    if cmd == "gate" {
+        if fields.len() != 15 {
+            return String::from("ERR bad_arity\n");
+        }
+        let matched = match parse_flag(fields[2].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let mastered = match parse_flag(fields[3].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let dry_run = match parse_flag(fields[4].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let offline = match parse_flag(fields[5].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let self_abstain = match parse_flag(fields[6].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let degenerate = match parse_flag(fields[7].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let tool_err = match parse_flag(fields[8].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let has_tool = match parse_flag(fields[9].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let tool_allowed = match parse_flag(fields[10].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let read_only = match parse_flag(fields[11].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let dangerous = match parse_flag(fields[12].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let conf_milli = match parse_i64(fields[13].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let floor_milli = match parse_i64(fields[14].as_str()) {
+            Ok(v) => v,
+            Err(e) => return format!("ERR {}\n", e),
+        };
+        let out = gate(
+            matched,
+            mastered,
+            dry_run,
+            offline,
+            self_abstain,
+            degenerate,
+            tool_err,
+            has_tool,
+            tool_allowed,
+            read_only,
+            dangerous,
+            conf_milli,
+            floor_milli,
+        );
+        return format!("{}\t{}\n", out.0, out.1);
+    }
+    String::from("ERR bad_command\n")
+}
+
+fn respond_bytes(buf: &Vec<u8>) -> String {
+    if buf.len() > MAX_INPUT {
+        return String::from("ERR too_large\n");
+    }
+    let mut non_ascii = false;
+    let mut i = 0usize;
+    while i < buf.len() {
+        if buf[i] >= 128 {
+            non_ascii = true;
+        }
+        i += 1;
+    }
+    if non_ascii {
+        return String::from("ERR non_ascii\n");
+    }
+    let mut s = String::new();
+    let mut j = 0usize;
+    while j < buf.len() {
+        s.push(buf[j] as char);
+        j += 1;
+    }
+    match s.strip_suffix('\n') {
+        None => String::from("ERR bad_line\n"),
+        Some(body) => {
+            let mut has_nl = false;
+            for c in body.bytes() {
+                if c == 10 {
+                    has_nl = true;
+                }
+            }
+            if has_nl {
+                return String::from("ERR trailing_data\n");
+            }
+            handle(body)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- entry
+
+fn main() -> io::Result<ExitCode> {
+    let mut buf: Vec<u8> = Vec::new();
+    io::stdin().take((MAX_INPUT + 1) as u64).read_to_end(&mut buf)?;
+    let response = respond_bytes(&buf);
+    let mut out = io::stdout();
+    out.write_all(response.as_bytes())?;
+    out.flush()?;
+    Ok(ExitCode::SUCCESS)
+}

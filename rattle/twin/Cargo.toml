@@ -1,0 +1,14 @@
+[package]
+name = "littlebit-policy-twin"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "MIT OR Apache-2.0"
+description = "Pure-Rust differential oracle for the littlebit-hermes Rattle reflex core"
+publish = false
+
+[[bin]]
+name = "littlebit-policy-twin"
+path = "src/main.rs"
+
+[workspace]

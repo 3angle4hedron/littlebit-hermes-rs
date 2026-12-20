@@ -1,0 +1,21 @@
+[package]
+name = "littlebit-hub"
+description = "Rust port of the LittleBit-Hermes hub: mission-control HTTP API/server, local llama-server lifecycle and hardware/launch auto-tuner."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+readme = "../../README.md"
+keywords = ["hermes", "llama-server", "hub", "littlebit", "hardware"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+littlebit-core = { path = "../littlebit-core" }
+serde_json = "1"
+tiny_http = "0.12"
+
+[lints]
+workspace = true
