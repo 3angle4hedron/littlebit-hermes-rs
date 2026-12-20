@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install littlebit-hermes-rs: the `littlebit` binary (Rust -> $PREFIX/bin) and its agent skill
+# Install littlebit-rs: the `littlebit` binary (Rust -> $PREFIX/bin) and its agent skill
 # (-> ~/.agents/skills/autonomous-ai-agents/littlebit-hermes). Safe to run again; PREFIX
 # overrides ~/.local.
 #
@@ -18,7 +18,7 @@ prebuilt() {
     exit 1
   }
   command -v curl >/dev/null || { echo "missing: curl (or install Rust to build instead)" >&2; exit 1; }
-  url="https://github.com/Lobotomy-Labs/littlebit-hermes-rs/releases/download/v$version"
+  url="https://github.com/Lobotomy-Labs/littlebit-rs/releases/download/v$version"
   dir=$(mktemp -d)
   trap 'rm -rf "$dir"' EXIT
   curl -fsSL -o "$dir/littlebit-x86_64-linux" "$url/littlebit-v$version-x86_64-linux"
