@@ -40,7 +40,7 @@ The CLI also verifies packs, builds distillation datasets, manages the local `ll
 ### Linux
 
 ```sh
-git clone https://github.com/Hermes-cli-rs/littlebit-hermes-rs
+git clone https://github.com/Lobotomy-Labs/littlebit-hermes-rs
 cd littlebit-hermes-rs
 ./install.sh
 ```

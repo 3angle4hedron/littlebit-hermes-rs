@@ -12,7 +12,7 @@
 Install (Linux):
 
 ```sh
-git clone https://github.com/Hermes-cli-rs/littlebit-hermes-rs
+git clone https://github.com/Lobotomy-Labs/littlebit-hermes-rs
 cd littlebit-hermes-rs
 ./install.sh
 ```
