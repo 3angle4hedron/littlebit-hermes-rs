@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
     // Qwen3-0.6B fine-tune of the same 378 MiB class, trained on 59 teacher rows.
     // The gate in assets/chat.html is written for this pack.
     private static final String MODEL_URL =
-            "https://github.com/Hermes-cli-rs/littlebit-hermes/releases/download/v0.1.3/support-triage-teacher-v2-q4_k_m.gguf";
+            "https://github.com/Lobotomy-Labs/littlebit-hermes/releases/download/v0.1.3/support-triage-teacher-v2-q4_k_m.gguf";
     private static final String MODEL_SHA =
             "68cf588d0b7e419d615859bac4e6c8b41f457d37ad204e9ee9c19a3ba9cfd678";
     private static final String MODEL_NAME = "support-triage-teacher-v2-q4_k_m.gguf";
