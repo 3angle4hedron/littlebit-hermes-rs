@@ -1,6 +1,6 @@
 # A LittleBit Of Hermes
 
-[![CI](https://github.com/Hermes-cli-rs/littlebit-hermes/actions/workflows/ci.yml/badge.svg)](https://github.com/Hermes-cli-rs/littlebit-hermes/actions/workflows/ci.yml)
+[![CI](https://github.com/Lobotomy-Labs/littlebit-hermes/actions/workflows/ci.yml/badge.svg)](https://github.com/Lobotomy-Labs/littlebit-hermes/actions/workflows/ci.yml)
   [Python 3.10+](https://www.python.org/downloads/) · Apache-2.0 · no third-party packages to run the console
 
 **Teach it a job once with the cloud. Then it does that job forever for $0/token — and refuses to *act* on anything you never taught it.**
@@ -244,7 +244,7 @@ Benchmarks are measured on the named hardware, not vendor numbers: tables 1 and 
 Mission Control is stdlib-only. There is nothing to `pip install` to run it.
 
 ```bash
-git clone https://github.com/Hermes-cli-rs/littlebit-hermes.git littlebit && cd littlebit
+git clone https://github.com/Lobotomy-Labs/littlebit-hermes.git littlebit && cd littlebit
 bash scripts/install.sh   # one go: venv + prebuilt llama-server + 378 MiB model, no cmake (~45 s)
 make setup      # or step by step: creates .venv, checks Python >= 3.10, prints a preflight report
 make test       # the full suite; no GPU, no network, no model weights needed
@@ -276,7 +276,7 @@ in an `ABSTAIN:` line. The cases are the packs' own smoke tests, not a benchmark
 with "not measured".
 
 Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Windows
-x86_64 has two zips, both on the [v0.1.3 release](https://github.com/Hermes-cli-rs/littlebit-hermes/releases/tag/v0.1.3):
+x86_64 has two zips, both on the [v0.1.3 release](https://github.com/Lobotomy-Labs/littlebit-hermes/releases/tag/v0.1.3):
 a chat-only one (`littlebit-hermes-windows-x86_64.zip`, LittleBit-patched llama-server +
 bundled chat page) and a **console** one (`littlebit-hermes-console-windows-x86_64.zip`,
 embeddable CPython 3.12 + `hub/ reflex/ packs/` + the LittleBit-patched server) exercised under Wine 12
@@ -358,7 +358,7 @@ libgomp and nothing else from the repo; it loads the LittleBit format as well as
 GGUF.
 
 ```bash
-curl -LO https://github.com/Hermes-cli-rs/littlebit-hermes/releases/download/v0.1.3/llama-server-linux-x86_64.tar.gz
+curl -LO https://github.com/Lobotomy-Labs/littlebit-hermes/releases/download/v0.1.3/llama-server-linux-x86_64.tar.gz
 mkdir -p dist/linux-x86_64
 tar xzf llama-server-linux-x86_64.tar.gz -C dist/linux-x86_64/
 (cd dist/linux-x86_64 && sha256sum -c SHA256SUMS)

@@ -1,6 +1,6 @@
 # Android app
 
-**Download:** [`littlebit-hermes.apk`](https://github.com/Hermes-cli-rs/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes.apk)
+**Download:** [`littlebit-hermes.apk`](https://github.com/Lobotomy-Labs/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes.apk)
 from the v0.1.3 release — 5.1 MB, arm64, sha256 `39625f4f1dac1a8431c1eba73ec750283ed79041a215c4723504ca2ff84fe864`.
 Ran on a **Galaxy S25 Ultra (SM-S938W, Android 17, arm64-v8a)**: `adb install -r`
 → first launch download → `/health` ok → a ticket gets the skill's JSON, anything

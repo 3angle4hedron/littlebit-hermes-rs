@@ -11,7 +11,7 @@
 set -euo pipefail
 
 ROOT="${LITTLEBIT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-RELEASE="https://github.com/Hermes-cli-rs/littlebit-hermes/releases/download/v0.1.3"
+RELEASE="https://github.com/Lobotomy-Labs/littlebit-hermes/releases/download/v0.1.3"
 TAR_URL="$RELEASE/llama-server-linux-x86_64.tar.gz"
 TAR_SHA="596acc7713ac7ac26dc495a27c1e011094d5f2709a0a97b96b64f7f3a8ee9f34"
 DIST="$ROOT/dist/linux-x86_64"

@@ -1,6 +1,6 @@
 # Windows
 
-**Download:** [`littlebit-hermes-windows-x86_64.zip`](https://github.com/Hermes-cli-rs/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes-windows-x86_64.zip)
+**Download:** [`littlebit-hermes-windows-x86_64.zip`](https://github.com/Lobotomy-Labs/littlebit-hermes/releases/download/v0.1.3/littlebit-hermes-windows-x86_64.zip)
 from the v0.1.3 release — 4.5 MB, sha256 `1becaee04019b5552fcce859f7d63696a46d84feb759a52d180dcc58eb26c79a`.
 Exercised under Wine 12, built and run on a GitHub `windows-latest` runner (Windows Server), and
 run once on a Windows 11 image (tiny11 build 10.0.22000.708) in QEMU/KVM — not yet on physical
