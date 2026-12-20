@@ -71,13 +71,12 @@ impl SkillRecord {
 
     /// `SkillRecord.status`: mastered / learning / untrained.
     pub fn status(&self) -> &'static str {
-        if self.examples_trained >= self.min_examples_required && self.eval_pass_rate >= DEFAULT_MIN_EVAL_PASS {
-            return "mastered";
-        }
-        if self.examples_collected > 0 || self.examples_trained > 0 {
-            return "learning";
-        }
-        "untrained"
+        crate::policy::status(
+            self.examples_collected,
+            self.examples_trained,
+            self.min_examples_required,
+            self.eval_pass_rate,
+        )
     }
 
     pub fn can_execute(&self) -> bool {
@@ -85,58 +84,15 @@ impl SkillRecord {
     }
 }
 
-const STOPWORDS: &[&str] = &[
-    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "for", "from", "has", "have", "how", "if", "in",
-    "into", "is", "it", "its", "of", "on", "or", "our", "that", "the", "their", "them", "then", "there", "these",
-    "this", "to", "was", "were", "what", "when", "where", "which", "who", "will", "with", "your", "you",
-];
-
 /// `_tokenize`: `re.findall(r"[a-z0-9_]+", text.lower())`, len >= 2, minus stopwords.
 pub fn tokenize(text: &str) -> Vec<String> {
-    let low = text.to_lowercase();
-    let mut out: Vec<String> = Vec::new();
-    let mut cur = String::new();
-    for ch in low.chars() {
-        if ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_' {
-            cur.push(ch);
-        } else if !cur.is_empty() {
-            let tok = std::mem::take(&mut cur);
-            if tok.len() >= 2 && !STOPWORDS.contains(&tok.as_str()) {
-                out.push(tok);
-            }
-        }
-    }
-    if !cur.is_empty() && cur.len() >= 2 && !STOPWORDS.contains(&cur.as_str()) {
-        out.push(cur);
-    }
-    out
+    crate::policy::tokenize(text)
 }
 
 /// `re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", hay)`.
 /// The boundaries are ASCII alnum only — Python's character class is `[a-z0-9]`, not `\w`.
 pub fn has_phrase(hay: &str, needle: &str) -> bool {
-    if needle.is_empty() {
-        return false;
-    }
-    let h = hay.as_bytes();
-    let n = needle.as_bytes();
-    if n.len() > h.len() {
-        return false;
-    }
-    let is_b = |c: u8| c.is_ascii_lowercase() || c.is_ascii_digit();
-    let mut i = 0;
-    while i + n.len() <= h.len() {
-        if &h[i..i + n.len()] == n {
-            let before_ok = i == 0 || !is_b(h[i - 1]);
-            let after = i + n.len();
-            let after_ok = after == h.len() || !is_b(h[after]);
-            if before_ok && after_ok {
-                return true;
-            }
-        }
-        i += 1;
-    }
-    false
+    crate::policy::has_phrase(hay, needle)
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -238,36 +194,15 @@ impl Ledger {
 
     /// `match_skill`: trigger phrase hits + token overlap; below the floor -> None.
     pub fn match_skill(&self, prompt: &str) -> (Option<&SkillRecord>, f64) {
-        let p_low = prompt.to_lowercase();
-        let p_toks = tokenize(&p_low);
-        let p_set: std::collections::BTreeSet<&String> = p_toks.iter().collect();
-        let p_len = p_set.len();
-        if p_len == 0 || self.skills.is_empty() {
+        if self.skills.is_empty() {
             return (None, 0.0);
         }
         let mut best: Option<&SkillRecord> = None;
         let mut best_score = 0.0_f64;
         for rec in &self.skills {
-            let phrase_hits =
-                rec.triggers.iter().filter(|tr| !tr.is_empty() && has_phrase(&p_low, &tr.to_lowercase())).count()
-                    as f64;
-            let mut joined = String::new();
-            for tr in &rec.triggers {
-                joined.push_str(tr);
-                joined.push(' ');
-            }
-            joined.push_str(&rec.title);
-            joined.push(' ');
-            joined.push_str(&rec.domain);
-            joined.push(' ');
-            joined.push_str(&rec.description);
-            let trig_toks = tokenize(&joined);
-            let trig_set: std::collections::BTreeSet<&String> = trig_toks.iter().collect();
-            let overlap = p_set.intersection(&trig_set).count() as f64;
-            let denom = if p_len > 3 { p_len as f64 } else { 3.0 };
-            let score = (phrase_hits * 0.45) + (overlap / denom) * 0.65;
-            if score > best_score {
-                best_score = score;
+            let out = crate::policy::match_skill(prompt, &rec.triggers, &rec.title, &rec.domain, &rec.description);
+            if out.score > best_score {
+                best_score = out.score;
                 best = Some(rec);
             }
         }

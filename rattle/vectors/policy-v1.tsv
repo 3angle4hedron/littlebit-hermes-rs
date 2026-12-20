@@ -1,0 +1,99 @@
+# littlebit-hermes Rattle reflex vectors: request<TAB>exit<TAB>response; \t and \n escaped
+LB1\ttokenize\tRefund my order now\n	0	refund,my,order,now\n
+LB1\ttokenize\tThe invoice, please!\n	0	invoice,please\n
+LB1\ttokenize\t\n	0	\n
+LB1\ttokenize\ta an of\n	0	\n
+LB1\ttokenize\tx y zz\n	0	zz\n
+LB1\ttokenize\tsnake_case token_1\n	0	snake_case,token_1\n
+LB1\ttokenize\tA1 B2 c3\n	0	a1,b2,c3\n
+LB1\thas_phrase\trefund my order\trefund\n	0	1\n
+LB1\thas_phrase\tprefunded\trefund\n	0	0\n
+LB1\thas_phrase\trefunded\trefund\n	0	0\n
+LB1\thas_phrase\ta refund\trefund\n	0	1\n
+LB1\thas_phrase\tabc\t\n	0	0\n
+LB1\thas_phrase\ta-refund-b\trefund\n	0	1\n
+LB1\thas_phrase\trefund\trefund\n	0	1\n
+LB1\tdegenerate\t\n	0	1\n
+LB1\tdegenerate\tok\n	0	1\n
+LB1\tdegenerate\tabc\n	0	0\n
+LB1\tdegenerate\t...\n	0	1\n
+LB1\tdegenerate\ta b c d e f g h\n	0	0\n
+LB1\tdegenerate\tok ok ok ok ok ok ok ok\n	0	1\n
+LB1\tdegenerate\taa aa aa aa aa aa aa aa\n	0	1\n
+LB1\tdegenerate\tone two three four five six seven eight\n	0	0\n
+LB1\tdegenerate\tok ok ok ok ok ok ok\n	0	0\n
+LB1\tdegenerate\t!!!!!\n	0	1\n
+LB1\tdegenerate\ta1!\n	0	0\n
+LB1\tdegenerate\t-----\n	0	1\n
+LB1\tquestion\t\n	0	1\n
+LB1\tquestion\twhat is this\n	0	1\n
+LB1\tquestion\thow are you\n	0	1\n
+LB1\tquestion\topen the file\n	0	0\n
+LB1\tquestion\topen the file?\n	0	1\n
+LB1\tquestion\t  Tell me a story\n	0	1\n
+LB1\tquestion\tdo it\n	0	1\n
+LB1\tquestion\twhat, is this\n	0	1\n
+LB1\tquestion\topen: the file\n	0	0\n
+LB1\tquestion\tthe what\n	0	0\n
+LB1\tdangerous\trm -rf /\n	0	1\n
+LB1\tdangerous\trm -rf /tmp\n	0	1\n
+LB1\tdangerous\trm -r /tmp\n	0	0\n
+LB1\tdangerous\techo rm  -rf x\n	0	1\n
+LB1\tdangerous\trm -rfx\n	0	1\n
+LB1\tdangerous\tsudo mkfs /dev/sda\n	0	1\n
+LB1\tdangerous\tmkfsx\n	0	0\n
+LB1\tdangerous\tdd if=/dev/zero of=x\n	0	1\n
+LB1\tdangerous\tdrop table users\n	0	1\n
+LB1\tdangerous\tDROP   TABLE users\n	0	1\n
+LB1\tdangerous\ttruncate table logs\n	0	1\n
+LB1\tdangerous\tshutdown now\n	0	1\n
+LB1\tdangerous\treboot\n	0	1\n
+LB1\tdangerous\trebooted\n	0	0\n
+LB1\tdangerous\techo hello\n	0	0\n
+LB1\tdangerous\t\n	0	0\n
+LB1\tstatus\t0\t0\t5\t0\n	0	untrained\n
+LB1\tstatus\t1\t0\t5\t0\n	0	learning\n
+LB1\tstatus\t0\t1\t5\t0\n	0	learning\n
+LB1\tstatus\t5\t5\t5\t800\n	0	mastered\n
+LB1\tstatus\t5\t5\t5\t799\n	0	learning\n
+LB1\tstatus\t0\t5\t5\t800\n	0	mastered\n
+LB1\tstatus\t5\t4\t5\t900\n	0	learning\n
+LB1\tstatus\t0\t0\t0\t800\n	0	mastered\n
+LB1\tmatch\trefund my order\trefund,order\tRefund\tshop\trefund an order\n	0	1000\t1\n
+LB1\tmatch\thello world\trefund\tRefund\tshop\trefund an order\n	0	0\t0\n
+LB1\tmatch\trefund please\trefund\tRefund\tshop\trefund an order\n	0	667\t1\n
+LB1\tmatch\tthe of and\trefund\tRefund\tshop\trefund an order\n	0	0\t0\n
+LB1\tmatch\trefunded\trefund\t\t\t\n	0	0\t0\n
+LB1\tmatch\tapply discount\tapply,discount\t\t\t\n	0	1000\t1\n
+LB1\tmatch\tapply discount code\tapply\t\t\t\n	0	667\t1\n
+LB1\tmatch\tapply the discount code\tapply\t\t\t\n	0	667\t1\n
+LB1\tmatch\tcheck this ticket now please\tticket\tTicket\tsupport\t\n	0	613\t1\n
+LB1\tmatch\tticket\t\t\t\t\n	0	0\t0\n
+LB1\tmatch\tx\tx\t\t\t\n	0	0\t0\n
+LB1\tgate\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t-1000\t720\n	0	abstain\tno_matching_skill\n
+LB1\tgate\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t-1000\t720\n	0	abstain\tmuscle_memory_untrained\n
+LB1\tgate\t1\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t-1000\t720\n	0	execute\tdry_run_mastered_skill\n
+LB1\tgate\t1\t1\t0\t1\t0\t0\t0\t0\t0\t0\t0\t-1000\t720\n	0	abstain\tserver_offline\n
+LB1\tgate\t1\t1\t0\t0\t1\t0\t0\t0\t0\t0\t0\t-1000\t720\n	0	abstain\tmodel_self_abstained\n
+LB1\tgate\t1\t1\t0\t0\t0\t1\t0\t0\t0\t0\t0\t-1000\t720\n	0	abstain\tdegenerate_output\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t1\t0\t0\t0\t0\t-1000\t720\n	0	abstain\tinvalid_tool_schema\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t1\t0\t0\t0\t-1000\t720\n	0	abstain\tdisallowed_tool\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t1\t1\t1\t1\t-1000\t720\n	0	abstain\tblocked_destructive_action\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t1\t1\t0\t1\t-1000\t720\n	0	execute\tmastered_reflex\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t500\t720\n	0	abstain\tlow_confidence\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t720\t720\n	0	execute\tmastered_reflex\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t-1000\t720\n	0	execute\tmastered_reflex\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t720\n	0	abstain\tlow_confidence\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\n	0	execute\tmastered_reflex\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t1\t-1000\t720\n	0	execute\tmastered_reflex\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t1\t1\t0\t0\t100\t720\n	0	abstain\tlow_confidence\n
+LB1\tgate\t2\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t-1000\t720\n	0	ERR bad_flag\n
+LB1\tgate\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\tabc\t720\n	0	ERR bad_int\n
+LB1\tstatus\t1\t2\t3\n	0	ERR bad_arity\n
+LB1\ttokenize\n	0	ERR bad_arity\n
+LB1\tbogus\n	0	ERR bad_command\n
+LB1\n	0	ERR bad_command\n
+LB0\ttokenize\ta\n	0	ERR bad_header\n
+LB1\ttokenize\ta	0	ERR bad_line\n
+LB1\ttokenize\ta\nb\n	0	ERR trailing_data\n
+LB1\ttokenize\tcafÃ©\n	0	ERR non_ascii\n

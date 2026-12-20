@@ -24,6 +24,10 @@ pub mod packs;
 pub mod profile_pack;
 pub mod router;
 
+/// Pure-Rust twin of the Rattle reflex core (`rattle/core/src/main.rt`).
+#[path = "../../../rattle/twin/src/policy.rs"]
+pub mod policy;
+
 pub use compound::{build_compound, list_compounds, quant_estimate, verify_compounds, CompoundOpts};
 pub use hotload::{
     capture_cloud_turn, default_hermes_profile_home, extract_triggers, hotload_status, sync_existing_skills,

@@ -115,40 +115,7 @@ pub fn py_list(items: &[String]) -> String {
 
 /// `_is_degenerate`: dash loops, punctuation collapse, repeated single word, empty.
 pub fn is_degenerate(text: &str) -> bool {
-    let s = text.trim();
-    if s.chars().count() < 3 {
-        return true;
-    }
-    let alpha = s.chars().filter(|c| c.is_alphanumeric()).count() as f64;
-    let len = s.chars().count().max(1) as f64;
-    if alpha / len < 0.25 && !s.contains("<tool_call>") {
-        return true;
-    }
-    let words = word_runs(&s.to_lowercase());
-    if words.len() >= 8 {
-        let uniq: std::collections::BTreeSet<&String> = words.iter().collect();
-        if (uniq.len() as f64) / (words.len() as f64) < 0.22 {
-            return true;
-        }
-    }
-    false
-}
-
-/// `re.findall(r"[A-Za-z0-9_]+", text)`.
-fn word_runs(low: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    for ch in low.chars() {
-        if ch.is_ascii_alphanumeric() || ch == '_' {
-            cur.push(ch);
-        } else if !cur.is_empty() {
-            out.push(std::mem::take(&mut cur));
-        }
-    }
-    if !cur.is_empty() {
-        out.push(cur);
-    }
-    out
+    crate::policy::is_degenerate(text)
 }
 
 /// `_extract_tool_call` returns (parsed, parse_error).
@@ -224,12 +191,6 @@ pub fn mean_confidence_from_logprobs(choice: &Value) -> f64 {
     round_to(mean.exp(), 4)
 }
 
-const CHAT_INTERROGATIVES: &[&str] = &[
-    "what", "how", "why", "when", "where", "which", "who", "whom", "whose", "can", "could", "should", "would", "will",
-    "shall", "is", "are", "was", "were", "do", "does", "did", "am", "have", "has", "had", "tell", "explain", "define",
-    "describe", "list",
-];
-
 pub const CHAT_ACTION_HINTS: &[&str] = &[
     "open ",
     "launch ",
@@ -273,75 +234,14 @@ pub const CHAT_ACTION_HINTS: &[&str] = &[
 
 /// `_is_question`.
 pub fn is_question(prompt: &str) -> bool {
-    let p = prompt.trim();
-    if p.is_empty() {
-        return true;
-    }
-    if p.ends_with('?') {
-        return true;
-    }
-    let low = p.to_lowercase();
-    let first: String =
-        low.chars().take_while(|c| !(c.is_whitespace() || matches!(c, ',' | '.' | ':' | ';' | '!'))).collect();
-    CHAT_INTERROGATIVES.contains(&first.as_str())
+    crate::policy::is_question(prompt)
 }
 
 // ------------------------------------------------------------------ dangerous patterns
 
-// ------------------------------------------------------------------ evaluate_reflex
-
-fn is_word_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
-}
-
-fn has_word(hay: &str, word: &str) -> bool {
-    let chars: Vec<char> = hay.to_lowercase().chars().collect();
-    let w: Vec<char> = word.to_lowercase().chars().collect();
-    let mut i = 0;
-    while i + w.len() <= chars.len() {
-        if chars[i..i + w.len()] == w[..] {
-            let before = i == 0 || !is_word_char(chars[i - 1]);
-            let after = i + w.len() == chars.len() || !is_word_char(chars[i + w.len()]);
-            if before && after {
-                return true;
-            }
-        }
-        i += 1;
-    }
-    false
-}
-
-/// `\b<word>\s+<rest>` — word boundary before, one-or-more whitespace, then the rest.
-fn word_ws_phrase(hay: &str, word: &str, rest: &str) -> bool {
-    let low: Vec<char> = hay.to_lowercase().chars().collect();
-    let w: Vec<char> = word.to_lowercase().chars().collect();
-    let r: Vec<char> = rest.to_lowercase().chars().collect();
-    let mut i = 0;
-    while i + w.len() <= low.len() {
-        if low[i..i + w.len()] == w[..] && (i == 0 || !is_word_char(low[i - 1])) {
-            let mut k = i + w.len();
-            let ws_start = k;
-            while k < low.len() && low[k].is_whitespace() {
-                k += 1;
-            }
-            if k > ws_start && k + r.len() <= low.len() && low[k..k + r.len()] == r[..] {
-                return true;
-            }
-        }
-        i += 1;
-    }
-    false
-}
-
 /// DANGEROUS_PATTERNS from router.py: rm -rf, mkfs, dd if=, drop/truncate table, shutdown, reboot.
 pub fn is_dangerous(raw: &str) -> bool {
-    word_ws_phrase(raw, "rm", "-rf")
-        || has_word(raw, "mkfs")
-        || word_ws_phrase(raw, "dd", "if=")
-        || word_ws_phrase(raw, "drop", "table")
-        || word_ws_phrase(raw, "truncate", "table")
-        || has_word(raw, "shutdown")
-        || has_word(raw, "reboot")
+    crate::policy::is_dangerous(raw)
 }
 
 #[derive(Clone, Debug, Default)]

@@ -1,4 +1,6 @@
 /target/
+/rattle/build/
+/rattle/twin/target/
 *~
 *.tmp
 *.swp
