@@ -132,7 +132,7 @@ the rest is the gate saying "I won't" rather than "I might guess".
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3 0.6B Q1_0` (LittleBit format 1, 10 threads) — no `.gguf` named in the log, so no filename | — | **14,490 tok/s** | **199.9 tok/s** |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3 0.6B Q4_K - Medium` (10 threads) — file from the launch command: `qwen3-0.6b-lb35-skeleton-q4_k.gguf` | — | **11,909 tok/s** | **248.4 tok/s** |
 | **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lb35-skeleton-140` (140-step) | 230 MiB | not captured | not captured |
-| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-hermes-lb3-q4_k.gguf` (LittleBit-3, quantized `2.52 BPW`, `123.2 MiB` on disk) | 123 MiB | **14,427 tok/s** | **199.6 tok/s** |
+| **Linux RTX 3060 Ti (Vulkan `-ngl 99`)** | `qwen3-0.6b-lobotomy-lb3-q4_k.gguf` (LittleBit-3, quantized `2.52 BPW`, `123.2 MiB` on disk) | 123 MiB | **14,427 tok/s** | **199.6 tok/s** |
 | **Linux Ryzen 9 3900X + RTX 3060 Ti Hybrid** | [`Qwen4-35B-A3B-Uncensored-AD-Q4_K_M`](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) (`--cpu-moe`) | 35.93 GiB | 1.71 tok/s (cold) | **3.70 tok/s** (`6.11 GiB` VRAM) |
 | **Samsung Galaxy S25 Ultra (`SM-S938W`, 6T `i8mm`)** | `littlebit-qwen3-0.6b-q4_k.gguf` (pushed file, `125.1 MiB`; log description `qwen3 0.6B Q1_0`, 6 threads) | 125 MiB | **944.8 tok/s** | **133.7 tok/s** |
 
@@ -143,9 +143,9 @@ so the median is the figure and the range is quoted beside it.
 
 | Arm | Model file | Offload | Runs | Decode median (range) | Ratio (decode) |
 |---|---|---:|---:|---:|---:|
-| F16 / CPU | `qwen3-0.6b-hermes-fluent-f16.gguf` | `-ngl 0` | 7 | **19.01** (15.04–19.45) | baseline |
-| Q4_K_M / CPU | `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` | `-ngl 0` | 7 | **46.30** (37.84–48.91) | **2.44×** — quant only |
-| Q4_K_M / Vulkan | `qwen3-0.6b-hermes-fluent-q4_k_m.gguf` | `-ngl 99` | 9 | **276.28** (246.37–299.85) | **5.97×** — offload only; **14.53×** bundle |
+| F16 / CPU | `qwen3-0.6b-lobotomy-fluent-f16.gguf` | `-ngl 0` | 7 | **19.01** (15.04–19.45) | baseline |
+| Q4_K_M / CPU | `qwen3-0.6b-lobotomy-fluent-q4_k_m.gguf` | `-ngl 0` | 7 | **46.30** (37.84–48.91) | **2.44×** — quant only |
+| Q4_K_M / Vulkan | `qwen3-0.6b-lobotomy-fluent-q4_k_m.gguf` | `-ngl 99` | 9 | **276.28** (246.37–299.85) | **5.97×** — offload only; **14.53×** bundle |
 
 One question, one variable per ratio. Against the 5/24 run, the longer window
 moves the CPU arms more than the card (F16 `22.17 → 19.01`, Q4_K_M CPU `59.76 →
@@ -277,8 +277,8 @@ with "not measured".
 
 Supported today: **Linux x86_64** with `bash`, GNU `make` and Python ≥ 3.10. Windows
 x86_64 has two zips, both on the [v0.1.3 release](https://github.com/Lobotomy-Labs/littlebit/releases/tag/v0.1.3):
-a chat-only one (`littlebit-hermes-windows-x86_64.zip`, LittleBit-patched llama-server +
-bundled chat page) and a **console** one (`littlebit-hermes-console-windows-x86_64.zip`,
+a chat-only one (`littlebit-lobotomy-windows-x86_64.zip`, LittleBit-patched llama-server +
+bundled chat page) and a **console** one (`littlebit-lobotomy-console-windows-x86_64.zip`,
 embeddable CPython 3.12 + `hub/ reflex/ packs/` + the LittleBit-patched server) exercised under Wine 12
 and, for the chat server and launcher, on a GitHub `windows-latest` runner — not yet on a
 physical Windows machine; see `docs/WINDOWS.md`. Build inputs and scripts are in
@@ -311,10 +311,10 @@ time with `make doctor`; nothing in it is assumed.
 
 ### The Hermes plugin
 
-Two directories, one copy each: `hermes-plugin/littlebit-runtime/` (tools and the
-`post_llm_call` hook) and `hermes-plugin/model-providers/littlebit/` (the
+Two directories, one copy each: `lobotomy-plugin/littlebit-runtime/` (tools and the
+`post_llm_call` hook) and `lobotomy-plugin/model-providers/littlebit/` (the
 `littlebit` OpenAI-compatible provider). Install by copying each under
-`~/.hermes/plugins/` at the same relative path; `python3 hub/verify_provider.py`
+`~/.lobotomy/plugins/` at the same relative path; `python3 hub/verify_provider.py`
 then probes the installed provider. Layout table: `docs/ARCHITECTURE.md`.
 
 ### Getting weights and the inference binary
@@ -435,10 +435,10 @@ call time, so a stack moved off 11435/11436 moves as one piece.
 
 Hermes-side paths read `HERMES_HOME`; when it is unset, the hot-loader
 (`reflex/hotload.py`) and the dataset builder (`littlebit3/trainer.py`) use the
-single profile under `~/.hermes/profiles`, or `~/.hermes` when there are zero or
+single profile under `~/.lobotomy/profiles`, or `~/.lobotomy` when there are zero or
 several — never a named profile.
 
-### Using Inside Hermes Agent (`a-littlebit-of-hermes`)
+### Using Inside Hermes Agent (`a-littlebit-of-lobotomy`)
 * Switch Hermes to your running local model: `/model qwen4-local` (or `/model s25-ultra`)
 * Import all existing `~/.agents/skills` & session history: `/littlebit reflex ledger` or `littlebit_reflex(action="hotload_sync")`
 * Crystallize a workflow into a reusable multi-client skill: `littlebit_reflex(action="crystallize", skill_id="client-website-builder", ...)`
@@ -508,7 +508,7 @@ it is the job of a deterministic rule, which is what the phone gate's regex is.
 * **`support-triage`** — Ticket classification, SLA severity JSON, and mandatory escalation on legal/chargeback disputes.
 * **`devops-ops`** — Strictly read-only log & service diagnostics (blocks destructive commands).
 * **`sales-crm`** — Private on-prem call-notes-to-CRM BANT JSON extraction.
-* **`hermes-coder`** — Schema-locked codebase search, file reads, and REA verification reflexes.
+* **`lobotomy-coder`** — Schema-locked codebase search, file reads, and REA verification reflexes.
 * **`mimic-s25-phone`** — "Hey Mimic" voice control for a Galaxy S25 Ultra and the PC beside it: apps, timers, Maps, media, camera.
 * **Security Swarm** — `sec-code-audit` (vulnerability review over snippets with an LSP gate), `sec-log-watch` (auth/SIEM log anomalies as alert JSON), `sec-recon` (nmap/ss output into asset inventory JSON).
 

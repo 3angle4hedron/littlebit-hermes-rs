@@ -1,7 +1,7 @@
 # Architecture
 
 `littlebit-hermes-rs` is a three-crate Rust workspace that compiles to one binary, `littlebit`.
-It is the abstain-first local skill runtime for Hermes Agent: a prompt is matched against a
+It is the abstain-first local skill runtime for Lobotomy Labs Agent: a prompt is matched against a
 competence ledger, and anything not trained and eval-verified abstains with an honest reason.
 
 ```

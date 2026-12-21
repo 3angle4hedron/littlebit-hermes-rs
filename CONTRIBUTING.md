@@ -25,7 +25,7 @@ Optional, for a live chat server:
 
 Optional, for the application-menu entry:
 
-- `scripts/install-desktop.sh` writes `~/.local/share/applications/littlebit-hermes.desktop`
+- `scripts/install-desktop.sh` writes `~/.local/share/applications/littlebit-lobotomy.desktop`
   and copies the icon — no root, no desktop session needed to install
 - `xdg-open` launches the console from the entry; `desktop-file-validate` checks it
   when it is on PATH (`tests/test_desktop_entry.py` installs into a fake
@@ -61,7 +61,7 @@ until a phone or a Windows box says otherwise. See `docs/ANDROID.md` and
 
 ```bash
 git clone https://github.com/Lobotomy-Labs/littlebit
-cd littlebit-hermes
+cd littlebit-lobotomy
 make setup      # checks Python, creates .venv, prints the preflight report
 make test       # stdlib unittest, no GPU, no network, no weights
 make doctor     # prints every piece of the stack as measured right now
@@ -184,7 +184,7 @@ the repo. The path is always **fork → branch → pull request**.
 
 ```sh
 # 1. fork on GitHub, clone your fork
-git clone git@github.com:<you>/littlebit-hermes-rs.git && cd littlebit-hermes-rs
+git clone git@github.com:<you>/littlebit-lobotomy-rs.git && cd littlebit-lobotomy-rs
 git remote add upstream https://github.com/Lobotomy-Labs/littlebit-rs.git
 # 2. short-lived branch off main
 git switch -c feat/my-change
