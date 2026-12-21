@@ -75,7 +75,7 @@ through. Treat a training set as sensitive, not as sanitised.
 Open a private report through GitHub:
 
 **Security → Report a vulnerability** on
-[the repository](https://github.com/Lobotomy-Labs/littlebit-hermes/security/advisories/new).
+[the repository](https://github.com/Lobotomy-Labs/littlebit/security/advisories/new).
 
 Do not open a public issue for an unfixed vulnerability. There is no paid bounty
 and no formal SLA — this is a pre-1.0 project with a single maintainer. Expect an

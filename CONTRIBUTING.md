@@ -60,7 +60,7 @@ until a phone or a Windows box says otherwise. See `docs/ANDROID.md` and
 ## Getting set up
 
 ```bash
-git clone https://github.com/Lobotomy-Labs/littlebit-hermes
+git clone https://github.com/Lobotomy-Labs/littlebit
 cd littlebit-hermes
 make setup      # checks Python, creates .venv, prints the preflight report
 make test       # stdlib unittest, no GPU, no network, no weights
@@ -185,14 +185,14 @@ the repo. The path is always **fork → branch → pull request**.
 ```sh
 # 1. fork on GitHub, clone your fork
 git clone git@github.com:<you>/littlebit-hermes-rs.git && cd littlebit-hermes-rs
-git remote add upstream https://github.com/Lobotomy-Labs/littlebit-hermes-rs.git
+git remote add upstream https://github.com/Lobotomy-Labs/littlebit-rs.git
 # 2. short-lived branch off main
 git switch -c feat/my-change
 # 3. commit with a DCO sign-off and a Conventional Commit subject
 git commit -s -m "feat(scope): imperative summary"
 # 4. push to your fork and open the PR
 git push -u origin feat/my-change
-gh pr create --repo Lobotomy-Labs/littlebit-hermes-rs --base main --fill
+gh pr create --repo Lobotomy-Labs/littlebit-rs --base main --fill
 ```
 
 - **Branches:** `feat/<slug>`, `fix/<slug>`, `docs/<slug>`, `chore/<slug>`, `refactor/<slug>`,
