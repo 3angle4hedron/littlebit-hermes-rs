@@ -333,7 +333,9 @@ fn compound_refuses_overwrite_and_force_archives_to_attic() {
     let dry_rep = build_compound(&dry);
     assert_eq!(dry_rep["ok"], true, "{dry_rep}");
     assert_eq!(dry_rep["status"], "would_replace");
-    assert!(dry_rep["archive_to"].as_str().unwrap().contains("attic/compound-compound-force-"));
+    assert!(
+        dry_rep["archive_to"].as_str().unwrap().replace('\\', "/").contains("attic/compound-compound-force-")
+    );
     assert!(!attic.exists());
 
     // --force archives the old pack and skills dir, then rebuilds.
@@ -341,7 +343,10 @@ fn compound_refuses_overwrite_and_force_archives_to_attic() {
     let frep = build_compound(&forced);
     assert_eq!(frep["ok"], true, "{frep}");
     let archived = frep["archived_to"].as_str().unwrap();
-    assert!(archived.contains("attic/compound-compound-force-"), "{archived}");
+    assert!(
+        archived.replace('\\', "/").contains("attic/compound-compound-force-"),
+        "{archived}"
+    );
     let archive_dir = PathBuf::from(archived);
     assert!(archive_dir.join("compound-force.json").is_file());
     assert!(archive_dir.join("compound-force/skills").is_dir());

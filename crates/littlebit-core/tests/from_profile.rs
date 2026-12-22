@@ -183,10 +183,15 @@ fn dry_run_reports_writes_and_touches_nothing() {
     assert_eq!(rep["ok"], true, "{rep}");
     assert_eq!(rep["status"], "would_create");
     assert_eq!(rep["dry_run"], true);
-    let writes: Vec<&str> = rep["writes"].as_array().unwrap().iter().map(|w| w.as_str().unwrap()).collect();
+    let writes: Vec<String> = rep["writes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w.as_str().unwrap().replace('\\', "/"))
+        .collect();
     assert_eq!(writes[0], "demo.json");
-    assert!(writes.contains(&"demo/skills/web/alpha/SKILL.md"));
-    assert!(writes.contains(&"demo/skills/web/alpha/references/checklist.md"));
+    assert!(writes.contains(&"demo/skills/web/alpha/SKILL.md".to_string()));
+    assert!(writes.contains(&"demo/skills/web/alpha/references/checklist.md".to_string()));
     assert!(!packs_dir.exists());
     assert!(!root.join("attic").exists());
 
